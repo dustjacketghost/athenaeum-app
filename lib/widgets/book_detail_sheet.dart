@@ -45,6 +45,8 @@ import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
 import 'card_buttons.dart';
 import '../services/api_service.dart';
+import '../stacks/story/story_client.dart';
+import '../stacks/story/story_guide_card.dart';
 import '../services/bookmark_preview_player.dart';
 import '../services/bookmark_service.dart';
 import '../services/download_service.dart';
@@ -1499,6 +1501,13 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       if (bookOrbitOnline) ...[
         const SizedBox(height: 16),
         _personalNoteBlock(cs, tt, auth),
+      ],
+      if (bookOrbitOnline && auth.apiService is BookOrbitApiService && int.tryParse(widget.itemId) != null) ...[
+        const SizedBox(height: 16),
+        StoryGuideCard(
+          client: BookOrbitStoryClient(auth.apiService as BookOrbitApiService),
+          bookId: int.parse(widget.itemId),
+        ),
       ],
       if (chapters.isNotEmpty) ...[const SizedBox(height: 16),
         Text(l.chaptersCount(chapters.length), style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
