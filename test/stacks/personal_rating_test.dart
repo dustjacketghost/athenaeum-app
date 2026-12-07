@@ -225,6 +225,18 @@ void main() {
       c.dispose();
     });
 
+    test('two quick retries share one load', () async {
+      final fake = FlakyLoad('ten', 3.5);
+      final c = PersonalRatingController(client: fake, bookId: 7);
+      await c.load();
+      final a = c.load();
+      final b = c.load();
+      await Future.wait([a, b]);
+      expect(fake.calls, 2);
+      expect(c.loaded, isTrue);
+      c.dispose();
+    });
+
     test('a second rating during a slow save ends on the latest choice', () async {
       final fake = SlowSave('ten');
       final c = PersonalRatingController(client: fake, bookId: 7);

@@ -32,7 +32,14 @@ class PersonalRatingController extends ChangeNotifier {
   /// Completes once the first load (or the latest retry) has finished.
   Future<void> get ready => _loading ?? load();
 
-  Future<void> load() => _loading = _load();
+  bool _loadActive = false;
+
+  /// Reuses a load still running, so two quick retries can't race.
+  Future<void> load() {
+    if (_loadActive && _loading != null) return _loading!;
+    _loadActive = true;
+    return _loading = _load().whenComplete(() => _loadActive = false);
+  }
 
   Future<void> _load() async {
     failed = false;

@@ -3935,6 +3935,19 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         coverUrl: _coverUrl, duration: duration, chapters: chapters, startTime: start);
   }
 
+  /// Kept outside the finish's error handling, so a problem here never
+  /// requeues a finish the server already accepted.
+  Future<void> _offerRating(PersonalRatingController rating) async {
+    try {
+      await rating.ready;
+      if (!mounted) return;
+      final title = ((_item?['media'] as Map?)?['metadata'] as Map?)?['title'];
+      await askForRatingAfterFinish(context, rating, title is String ? title : '');
+    } catch (e) {
+      debugPrint('[Stacks] rating prompt: $e');
+    }
+  }
+
   Future<void> _markFinished(BuildContext context, AuthProvider auth, double duration) async {
     final l = AppLocalizations.of(context)!;
     final w = Wording.of(context);
@@ -3971,12 +3984,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         if (context.mounted) {
           showOverlayToast(context, l.markedAsFinishedNiceWork, icon: Icons.check_circle_rounded);
           final rating = _myRatingFor(auth, auth.isBookOrbit && !lib.isOffline);
-          if (rating != null) {
-            await rating.ready;
-            if (!context.mounted) return;
-            final meta = ((_item?['media'] as Map?)?['metadata'] as Map?) ?? const {};
-            await askForRatingAfterFinish(context, rating, meta['title'] as String? ?? '');
-          }
+          if (rating != null) unawaited(_offerRating(rating));
         }
       }
     } catch (_) {
