@@ -50,6 +50,7 @@ jobs:
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
           echo "tag=v${VERSION_NAME}-${BUILD}" >> "$GITHUB_OUTPUT"
           echo "file=athenaeum-${VERSION_NAME}-${BUILD}-universal.apk" >> "$GITHUB_OUTPUT"
+          echo "arm=athenaeum-${VERSION_NAME}-${BUILD}-arm64-v8a.apk" >> "$GITHUB_OUTPUT"
 
       - name: Rename the app in its English text
         run: python3 scripts/stacks/rebrand.py
@@ -68,39 +69,55 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: bash scripts/stacks/setup-signing
 
-      - name: Build the install file
+      - name: Build the install files
         env:
           BUILD: ${{ steps.version.outputs.build }}
           FILE: ${{ steps.version.outputs.file }}
+          ARM: ${{ steps.version.outputs.arm }}
         run: |
+          OUT=build/app/outputs/apk/stacks/release
+          shopt -s nullglob
+          mkdir -p dist
+          # One APK for every phone (large), then one for 64-bit ARM phones only
+          # (nearly all phones, about a third of the size). The in-app updater
+          # picks the arm64-v8a file when the phone supports it.
           flutter build apk --release --flavor stacks \
             --dart-define=GITHUB_BUILD=true \
             --build-number="$BUILD"
-          shopt -s nullglob
-          APKS=(build/app/outputs/apk/stacks/release/*-all-universal.apk)
-          [ "${#APKS[@]}" -eq 1 ] || { echo "Expected one APK, found ${#APKS[@]}"; ls -R build/app/outputs/apk || true; exit 1; }
-          mkdir -p dist
+          APKS=("$OUT"/*-all-universal.apk)
+          [ "${#APKS[@]}" -eq 1 ] || { echo "Expected one universal APK, found ${#APKS[@]}"; ls -R build/app/outputs/apk || true; exit 1; }
           mv "${APKS[0]}" "dist/$FILE"
+          flutter build apk --release --flavor stacks \
+            --dart-define=GITHUB_BUILD=true \
+            --build-number="$BUILD" \
+            --split-per-abi
+          APKS=("$OUT"/*-arm64-v8a.apk)
+          [ "${#APKS[@]}" -eq 1 ] || { echo "Expected one arm64-v8a APK, found ${#APKS[@]}"; ls -R build/app/outputs/apk || true; exit 1; }
+          mv "${APKS[0]}" "dist/$ARM"
           ls -la dist
 
       - name: Check the app id and signature
         env:
-          FILE: ${{ steps.version.outputs.file }}
+          BUILD: ${{ steps.version.outputs.build }}
         run: |
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          BADGING=$("$AAPT" dump badging "dist/$FILE")
-          grep -E "^package:|^application-label:" <<<"$BADGING"
-          grep -q "package: name='com.hadsdawson.stacks'" <<<"$BADGING"
-          CERTS=$("$APKSIGNER" verify --print-certs "dist/$FILE" 2>&1) || { echo "$CERTS"; exit 1; }
-          grep -E "certificate (DN|SHA-256)" <<<"$CERTS" || echo "$CERTS"
+          for APK in dist/*.apk; do
+            echo "== $APK"
+            BADGING=$("$AAPT" dump badging "$APK")
+            grep -E "^package:|^application-label:" <<<"$BADGING"
+            grep -q "package: name='com.hadsdawson.stacks'" <<<"$BADGING"
+            grep -q "versionCode='$BUILD'" <<<"$BADGING"
+            CERTS=$("$APKSIGNER" verify --print-certs "$APK" 2>&1) || { echo "$CERTS"; exit 1; }
+            grep -E "certificate (DN|SHA-256)" <<<"$CERTS" || echo "$CERTS"
+          done
 
       - name: Attach the install file to this run
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ steps.version.outputs.file }}
-          path: dist/${{ steps.version.outputs.file }}
+          path: dist/*.apk
           retention-days: 14
 
       - name: Publish a release
@@ -111,13 +128,14 @@ jobs:
           NAME: ${{ steps.version.outputs.name }}
           BUILD: ${{ steps.version.outputs.build }}
           FILE: ${{ steps.version.outputs.file }}
+          ARM: ${{ steps.version.outputs.arm }}
         run: |
           {
             echo "Athenaeum $NAME, build $BUILD."
             echo
             echo "Built from $(git log -1 --format='%h: %s')."
           } > notes.md
-          gh release create "$TAG" "dist/$FILE" \
+          gh release create "$TAG" "dist/$ARM" "dist/$FILE" \
             --title "Athenaeum $NAME (build $BUILD)" \
             --notes-file notes.md \
             --target "$GITHUB_SHA" \
