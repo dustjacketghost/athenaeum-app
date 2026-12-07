@@ -7,8 +7,16 @@ class FakeStoryClient implements StoryClient {
   final List<String> calls = [];
   Map<String, dynamic>? Function(String call)? answer;
 
-  FakeStoryClient({this.books = const {}, Map<int, Map<String, dynamic>>? statuses})
-      : statuses = statuses ?? {};
+  Map<int, Map<String, dynamic>> recaps;
+  Map<int, Map<String, dynamic>> contents;
+  Object? writeError;
+
+  FakeStoryClient({
+    this.books = const {},
+    Map<int, Map<String, dynamic>>? statuses,
+    this.recaps = const {},
+    this.contents = const {},
+  }) : statuses = statuses ?? {};
 
   @override
   Future<Map<String, dynamic>> book(int bookId) async {
@@ -41,6 +49,25 @@ class FakeStoryClient implements StoryClient {
     final call = 'match $bookId $fileId $use';
     calls.add(call);
     return answer?.call(call) ?? statuses[bookId]!;
+  }
+
+  @override
+  Future<Map<String, dynamic>> seriesRecap(int bookId) async {
+    calls.add('recap $bookId');
+    return recaps[bookId] ?? {'series': [], 'canWrite': false};
+  }
+
+  @override
+  Future<Map<String, dynamic>> writeRecap(int bookId) async {
+    calls.add('write $bookId');
+    if (writeError != null) throw writeError!;
+    return {'text': 'Fresh recap of $bookId.', 'writtenAt': '2026-12-07T05:00:00Z', 'outdated': false};
+  }
+
+  @override
+  Future<Map<String, dynamic>> guideContent(int bookId) async {
+    calls.add('content $bookId');
+    return contents[bookId] ?? {'bookId': bookId, 'fileId': 1, 'guide': {'sections': [], 'summaries': []}};
   }
 }
 
