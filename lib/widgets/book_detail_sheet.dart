@@ -3970,8 +3970,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         if (mounted) setState(() {});
         if (context.mounted) {
           showOverlayToast(context, l.markedAsFinishedNiceWork, icon: Icons.check_circle_rounded);
-          final rating = _myRating;
+          final rating = _myRatingFor(auth, auth.isBookOrbit && !lib.isOffline);
           if (rating != null) {
+            await rating.ready;
+            if (!context.mounted) return;
             final meta = ((_item?['media'] as Map?)?['metadata'] as Map?) ?? const {};
             await askForRatingAfterFinish(context, rating, meta['title'] as String? ?? '');
           }

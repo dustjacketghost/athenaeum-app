@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:absorb/stacks/rating/my_rating_display.dart';
 import 'package:absorb/stacks/rating/personal_rating.dart';
 import 'package:absorb/stacks/rating/personal_rating_card.dart';
@@ -208,4 +210,94 @@ void main() {
       expect(find.textContaining('Finished!'), findsNothing);
     });
   });
+
+  group('controller', () {
+    test('a failed load can be retried', () async {
+      final fake = FlakyLoad('ten', 3.5);
+      final c = PersonalRatingController(client: fake, bookId: 7);
+      await c.load();
+      expect(c.failed, isTrue);
+      expect(c.loaded, isFalse);
+      await c.load();
+      expect(c.failed, isFalse);
+      expect(c.loaded, isTrue);
+      expect(c.shown, 3.5);
+      c.dispose();
+    });
+
+    test('a second rating during a slow save ends on the latest choice', () async {
+      final fake = SlowSave('ten');
+      final c = PersonalRatingController(client: fake, bookId: 7);
+      await c.load();
+      c.commit(2);
+      await Future<void>.delayed(Duration.zero);
+      expect(fake.started, [2]);
+      c.commit(4);
+      await Future<void>.delayed(Duration.zero);
+      expect(fake.started, [2], reason: 'waits for the first save');
+      fake.finishNext();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(fake.started, [2, 4]);
+      fake.finishNext();
+      await Future<void>.delayed(Duration.zero);
+      expect(c.shown, 4);
+      expect(c.saving, isFalse);
+      c.dispose();
+    });
+
+    test('a failed older save does not undo a newer choice', () async {
+      final fake = SlowSave('ten');
+      final c = PersonalRatingController(client: fake, bookId: 7);
+      await c.load();
+      c.commit(2);
+      await Future<void>.delayed(Duration.zero);
+      c.commit(4);
+      fake.failNext();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(c.shown, 4);
+      expect(fake.started, [2, 4]);
+      fake.finishNext();
+      await Future<void>.delayed(Duration.zero);
+      expect(c.shown, 4);
+      c.dispose();
+    });
+
+    test('closing right after rating still saves it', () async {
+      final fake = FakeRating('ten');
+      final c = PersonalRatingController(client: fake, bookId: 7);
+      await c.load();
+      c.commit(3, delay: const Duration(seconds: 1));
+      c.dispose();
+      await Future<void>.delayed(Duration.zero);
+      expect(fake.saves, [3]);
+    });
+  });
+}
+
+class FlakyLoad extends FakeRating {
+  int calls = 0;
+  FlakyLoad(super.scaleValue, [super.stored]);
+  @override
+  Future<String> scale() async {
+    if (calls++ == 0) throw Exception('offline');
+    return scaleValue;
+  }
+}
+
+class SlowSave extends FakeRating {
+  final started = <double?>[];
+  final _pending = <Completer<void>>[];
+  SlowSave(super.scaleValue);
+  @override
+  Future<void> save(int bookId, double? stars) {
+    started.add(stars);
+    final done = Completer<void>();
+    _pending.add(done);
+    return done.future;
+  }
+
+  void finishNext() => _pending.removeAt(0).complete();
+  void failNext() => _pending.removeAt(0).completeError(Exception('nope'));
 }

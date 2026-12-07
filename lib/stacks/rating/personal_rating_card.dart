@@ -4,15 +4,21 @@ import 'package:flutter/material.dart';
 
 import 'personal_rating.dart';
 
-/// Loads and saves one book's personal rating so the chip near the other
-/// ratings and the rating sheet always agree.
+/// Loads and saves one book's personal rating so the "My rating" line and
+/// the rating sheet always agree. Saves run one at a time and always end on
+/// the latest selection.
 class PersonalRatingController extends ChangeNotifier {
   final RatingClient client;
   final int bookId;
   PersonalRatingController({required this.client, required this.bookId});
 
   RatingScale scale = RatingScale.five;
-  double? _saved;
+
+  /// What the server last confirmed.
+  double? _acked;
+
+  /// The latest selection, which the server should end up holding.
+  double? _wanted;
   double? shown;
   bool loaded = false;
   bool failed = false;
@@ -20,14 +26,24 @@ class PersonalRatingController extends ChangeNotifier {
   String? error;
   Timer? _debounce;
   bool _disposed = false;
+  bool _inFlight = false;
+  Future<void>? _loading;
 
-  Future<void> load() async {
+  /// Completes once the first load (or the latest retry) has finished.
+  Future<void> get ready => _loading ?? load();
+
+  Future<void> load() => _loading = _load();
+
+  Future<void> _load() async {
+    failed = false;
+    _notify();
     try {
       final results = await Future.wait<Object?>([client.scale(), client.rating(bookId)]);
       if (_disposed) return;
       scale = RatingScale.of(results[0] as String);
-      _saved = results[1] as double?;
-      shown = _saved;
+      _acked = results[1] as double?;
+      _wanted = _acked;
+      shown = _acked;
       loaded = true;
     } catch (e) {
       debugPrint('[Stacks] personal rating: $e');
@@ -36,15 +52,17 @@ class PersonalRatingController extends ChangeNotifier {
     _notify();
   }
 
+  /// Shows [stars] without saving, while a finger drags along the stars.
   void preview(double? stars) {
-    _debounce?.cancel();
     shown = stars;
     _notify();
   }
 
   void commit(double? stars, {Duration delay = Duration.zero}) {
+    _debounce?.cancel();
+    _wanted = stars;
     preview(stars);
-    _debounce = Timer(delay, () => _save(stars));
+    _debounce = Timer(delay, _flush);
   }
 
   void nudge(int quarters) {
@@ -54,23 +72,32 @@ class PersonalRatingController extends ChangeNotifier {
 
   void clear() => commit(null);
 
-  Future<void> _save(double? stars) async {
-    if (stars == _saved) return;
-    final before = _saved;
-    saving = true;
-    error = null;
-    _notify();
-    try {
-      await client.save(bookId, stars);
-      _saved = stars;
-    } catch (e) {
-      debugPrint('[Stacks] save rating: $e');
-      shown = before;
-      error = "Couldn't save your rating. Try again.";
-    } finally {
-      saving = false;
+  Future<void> _flush() async {
+    _debounce = null;
+    if (_inFlight) return;
+    _inFlight = true;
+    // Keeps going after dispose so the latest choice still reaches the server.
+    while (_wanted != _acked) {
+      final target = _wanted;
+      saving = true;
+      error = null;
       _notify();
+      try {
+        await client.save(bookId, target);
+        _acked = target;
+      } catch (e) {
+        debugPrint('[Stacks] save rating: $e');
+        if (_wanted == target) {
+          _wanted = _acked;
+          shown = _acked;
+          error = "Couldn't save your rating. Try again.";
+          break;
+        }
+      }
     }
+    _inFlight = false;
+    saving = false;
+    _notify();
   }
 
   void _notify() {
@@ -81,6 +108,11 @@ class PersonalRatingController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _debounce?.cancel();
+    // A committed edit still waiting out its delay is sent anyway, so closing
+    // the book's page right after rating doesn't lose it.
+    if (loaded && !_inFlight && _wanted != _acked) {
+      client.save(bookId, _wanted).catchError((Object e) => debugPrint('[Stacks] save rating on close: $e'));
+    }
     super.dispose();
   }
 }

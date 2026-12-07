@@ -8,11 +8,25 @@ class MyRatingLine extends StatelessWidget {
   final PersonalRatingController controller;
   const MyRatingLine({super.key, required this.controller});
 
+  Widget _retry(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Center(
+      child: TextButton.icon(
+        key: const ValueKey('my-rating-retry'),
+        onPressed: controller.load,
+        style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: cs.onSurfaceVariant),
+        icon: const Icon(Icons.refresh_rounded, size: 14),
+        label: const Text("My rating didn't load. Tap to retry", style: TextStyle(fontSize: 12)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
+        if (controller.failed) return _retry(context);
         if (!controller.loaded) return const SizedBox.shrink();
         final cs = Theme.of(context).colorScheme;
         final stars = controller.shown;
