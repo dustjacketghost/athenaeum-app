@@ -63,7 +63,7 @@ jobs:
         env:
           PASSPHRASE: ${{ secrets.STACKS_SIGNING_PASSPHRASE }}
           EVENT: ${{ github.event_name }}
-        run: bash scripts/stacks/signing.sh
+        run: bash scripts/stacks/setup-signing
 
       - name: Build the install file
         env:

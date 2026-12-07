@@ -47,7 +47,7 @@ Updates only install over the app if they are signed with the same key.
 - It is locked with the `STACKS_SIGNING_PASSPHRASE` repository secret, which is
   also the keystore and key password (alias `stacks`).
 - The first build on `main` makes the key if it is missing and commits the
-  encrypted file. See `scripts/stacks/signing.sh`.
+  encrypted file. See `scripts/stacks/setup-signing`.
 - Keep a copy of the passphrase somewhere safe. Without it, a new key has to be
   made, and the app has to be uninstalled and reinstalled once.
 
