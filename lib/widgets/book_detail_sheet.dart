@@ -45,6 +45,9 @@ import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
 import 'card_buttons.dart';
 import '../services/api_service.dart';
+import '../stacks/rating/personal_rating.dart';
+import '../stacks/rating/personal_rating_card.dart';
+import '../stacks/rating/my_rating_display.dart';
 import '../stacks/story/constellations_screen.dart';
 import '../stacks/story/series_recap_card.dart';
 import '../stacks/story/story_client.dart';
@@ -375,6 +378,15 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         ),
       );
 
+  PersonalRatingController? _myRating;
+
+  PersonalRatingController? _myRatingFor(AuthProvider auth, bool bookOrbitOnline) {
+    final id = int.tryParse(widget.itemId);
+    final api = auth.apiService;
+    if (!bookOrbitOnline || id == null || api is! BookOrbitApiService) return null;
+    return _myRating ??= PersonalRatingController(client: BookOrbitRatingClient(api), bookId: id)..load();
+  }
+
   @override void initState() {
     super.initState();
     // Quick-actions sheet seeds from the tile's item map so it paints instantly
@@ -418,6 +430,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     _dockPoll?.cancel();
     _preview?.removeListener(_onPreviewChanged);
     _preview?.dispose();
+    _myRating?.dispose();
     super.dispose();
   }
 
@@ -814,6 +827,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     final bookOrbitOnline = auth.isBookOrbit && !lib.isOffline;
     final readStatus = _displayReadStatus(isFinished);
     final providerBadges = auth.isBookOrbit ? _providerBadges() : const <Map<String, dynamic>>[];
+    final myRating = _myRatingFor(auth, bookOrbitOnline);
 
     final isEbookOnly = PlayerSettings.isEbookOnly(_item!);
     // Preview only makes sense before the book has been started. The 60s
@@ -924,6 +938,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       ],
       // ─── AUDIBLE RATING (space always reserved) ─────────
       const SizedBox(height: 8),
+      if (myRating != null) ...[
+        MyRatingLine(controller: myRating),
+        const SizedBox(height: 4),
+      ],
       if (providerBadges.isNotEmpty)
         _providerBadgeRow(cs, lib, providerBadges)
       else if (_rating != null && (_rating!['rating'] as num).toDouble() > 0)
@@ -3919,6 +3937,19 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         coverUrl: _coverUrl, duration: duration, chapters: chapters, startTime: start);
   }
 
+  /// Kept outside the finish's error handling, so a problem here never
+  /// requeues a finish the server already accepted.
+  Future<void> _offerRating(PersonalRatingController rating) async {
+    try {
+      await rating.ready;
+      if (!mounted) return;
+      final title = ((_item?['media'] as Map?)?['metadata'] as Map?)?['title'];
+      await askForRatingAfterFinish(context, rating, title is String ? title : '');
+    } catch (e) {
+      debugPrint('[Stacks] rating prompt: $e');
+    }
+  }
+
   Future<void> _markFinished(BuildContext context, AuthProvider auth, double duration) async {
     final l = AppLocalizations.of(context)!;
     final w = Wording.of(context);
@@ -3954,6 +3985,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         if (mounted) setState(() {});
         if (context.mounted) {
           showOverlayToast(context, l.markedAsFinishedNiceWork, icon: Icons.check_circle_rounded);
+          final rating = _myRatingFor(auth, auth.isBookOrbit && !lib.isOffline);
+          if (rating != null) unawaited(_offerRating(rating));
         }
       }
     } catch (_) {
