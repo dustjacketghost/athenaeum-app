@@ -1,0 +1,250 @@
+import 'package:absorb/stacks/releases/new_releases.dart';
+import 'package:absorb/stacks/releases/new_releases_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Map<String, dynamic> release(int id, String title, String date,
+        {String? ebook, String? audio, String? series, num? index, String? state, List<Map<String, Object>>? follows}) =>
+    {
+      'id': id,
+      'title': title,
+      'authors': ['Ada Lin'],
+      'seriesName': series,
+      'seriesIndex': index,
+      'coverUrl': null,
+      'ebookDate': ebook,
+      'audiobookDate': audio,
+      'releaseDate': date,
+      'matchedFollows': follows ?? [{'id': 7, 'kind': 'author', 'name': 'Ada Lin'}],
+      'state': state,
+      'authorLinks': [],
+      'seriesId': null,
+      'providerIds': {},
+      'isbn13': null,
+    };
+
+Map<String, dynamic> overview(List<Map<String, dynamic>> items, {bool sources = true, int authors = 3, int series = 2}) => {
+      'items': items,
+      'followCounts': {'author': authors, 'series': series},
+      'sources': {'hardcover': sources, 'audible': false, 'google': false},
+      'server': {'defaultFormat': 'both', 'defaultDelivery': 'suggest', 'language': 'en', 'languageStrict': false},
+      'user': {'delivery': null, 'retentionDays': 30},
+      'effectiveDelivery': 'suggest',
+      'lastCheckedAt': '2026-12-06T10:00:00Z',
+      'checking': false,
+      'pendingChecks': 0,
+    };
+
+class FakeReleases implements NewReleasesClient {
+  Map<String, dynamic> answer;
+  final calls = <String>[];
+  Map<String, dynamic> followAllAnswer = {'added': 4, 'skipped': 0, 'skippedNames': []};
+  FakeReleases(this.answer);
+
+  @override
+  Future<Map<String, dynamic>> overview({bool includeHidden = false}) async {
+    calls.add('overview hidden=$includeHidden');
+    return answer;
+  }
+
+  @override
+  Future<Map<String, dynamic>> follows({String? kind, String? search, int offset = 0, int limit = 50}) async {
+    calls.add('follows kind=$kind search=$search offset=$offset');
+    final all = [
+      {'id': 7, 'kind': 'author', 'name': 'Ada Lin', 'authorHint': null},
+      {'id': 8, 'kind': 'series', 'name': 'Salt Road', 'authorHint': 'Ada Lin'},
+    ].where((f) => kind == null || f['kind'] == kind).toList();
+    return {'items': all, 'total': all.length};
+  }
+
+  @override
+  Future<Map<String, dynamic>> followAll(String kind, {bool includeUnfollowed = false}) async {
+    calls.add('followAll $kind again=$includeUnfollowed');
+    return includeUnfollowed ? {'added': 2, 'skipped': 0, 'skippedNames': []} : followAllAnswer;
+  }
+
+  @override
+  Future<void> unfollow(int followId) async => calls.add('unfollow $followId');
+
+  @override
+  Future<void> setHidden(int releaseId, bool hidden) async => calls.add('hide $releaseId $hidden');
+
+  @override
+  Future<Map<String, dynamic>> request(int releaseId, List<String> formats) async {
+    calls.add('request $releaseId ${formats.join('+')}');
+    return {'requested': formats};
+  }
+
+  @override
+  Future<Map<String, dynamic>> saveSettings(Map<String, dynamic> settings) async {
+    calls.add('settings $settings');
+    return {'delivery': settings['delivery'], 'retentionDays': settings['retentionDays'] ?? 30};
+  }
+}
+
+final today = DateTime(2026, 12, 7);
+
+Future<FakeReleases> pump(WidgetTester tester, Map<String, dynamic> answer) async {
+  tester.view.physicalSize = const Size(1200, 2400);
+  tester.view.devicePixelRatio = 2;
+  addTearDown(tester.view.reset);
+  final fake = FakeReleases(answer);
+  await tester.pumpWidget(MaterialApp(home: NewReleasesScreen(client: fake, today: today)));
+  await tester.pumpAndSettle();
+  return fake;
+}
+
+void main() {
+  group('models', () {
+    test('groups by month, soonest first', () {
+      final o = NewReleasesOverview.fromJson(overview([
+        release(1, 'A', '2026-12-20'),
+        release(2, 'B', '2026-12-28'),
+        release(3, 'C', '2027-01-04'),
+      ]));
+      final groups = groupByMonth(o.items);
+      expect(groups.map((g) => monthLabel(g.date)), ['December 2026', 'January 2027']);
+      expect(groups.first.items.map((i) => i.title), ['A', 'B']);
+    });
+
+    test('series line, because line and out-now', () {
+      final r = NewRelease.fromJson(release(1, 'A', '2026-12-07', series: 'Salt Road', index: 3));
+      expect(r.seriesLine, 'Salt Road #3');
+      expect(NewRelease.fromJson(release(2, 'B', '2026-12-08', series: 'S', index: 2.5)).seriesLine, 'S #2.5');
+      expect(r.becauseLine, 'Because you follow Ada Lin');
+      expect(r.isOut(today), isTrue);
+      expect(NewRelease.fromJson(release(2, 'B', '2026-12-08')).isOut(today), isFalse);
+    });
+
+    test('overview fields and labels', () {
+      final o = NewReleasesOverview.fromJson(overview([], sources: false, authors: 1, series: 4));
+      expect(o.anySource, isFalse);
+      expect(o.followSummary, 'Following 1 author and 4 series');
+      expect(o.defaultFormats, ['ebook', 'audiobook']);
+      expect(dayLabel('2027-01-04'), 'Jan 4, 2027');
+      expect(lastCheckedLabel(DateTime(2026, 12, 6, 10), DateTime(2026, 12, 7, 12)), 'Last checked 1 day ago');
+    });
+  });
+
+  group('screen', () {
+    testWidgets('lists books under their month with dates and follow reason', (tester) async {
+      await pump(
+          tester,
+          overview([
+            release(1, 'The Salt Road', '2026-12-20', ebook: '2026-12-20', audio: '2027-01-02', series: 'Salt', index: 2),
+            release(2, 'Glass Harbour', '2027-01-15', audio: '2027-01-15'),
+          ]));
+      expect(find.text('DECEMBER 2026'), findsOneWidget);
+      expect(find.text('JANUARY 2027'), findsOneWidget);
+      expect(find.text('Ebook Dec 20, 2026'), findsOneWidget);
+      expect(find.text('Audiobook Jan 2, 2027'), findsOneWidget);
+      expect(find.text('Salt #2'), findsOneWidget);
+      expect(find.text('Following 3 authors and 2 series'), findsOneWidget);
+      expect(find.text('Because you follow Ada Lin'), findsNWidgets(2));
+    });
+
+    testWidgets('Request asks for the default formats and shows Requested', (tester) async {
+      final fake = await pump(tester, overview([release(1, 'The Salt Road', '2026-12-20')]));
+      await tester.tap(find.text('Request both'));
+      await tester.pumpAndSettle();
+      expect(fake.calls, contains('request 1 ebook+audiobook'));
+      expect(find.text('Requested'), findsOneWidget);
+      expect(find.text('Request both'), findsNothing);
+    });
+
+    testWidgets('other formats from the menu', (tester) async {
+      final fake = await pump(tester, overview([release(1, 'The Salt Road', '2026-12-20')]));
+      await tester.tap(find.byTooltip('Other formats for The Salt Road'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Audiobook').last);
+      await tester.pumpAndSettle();
+      expect(fake.calls, contains('request 1 audiobook'));
+    });
+
+    testWidgets('out-now and requested books have no Request button', (tester) async {
+      await pump(
+          tester,
+          overview([
+            release(1, 'Out', '2026-12-01'),
+            release(2, 'Asked', '2026-12-20', state: 'requested'),
+          ]));
+      expect(find.text('Out now'), findsOneWidget);
+      expect(find.text('Request both'), findsNothing);
+    });
+
+    testWidgets('Hide removes the book and Undo shows it again', (tester) async {
+      final fake = await pump(tester, overview([release(1, 'The Salt Road', '2026-12-20')]));
+      await tester.tap(find.byTooltip('Hide'));
+      await tester.pumpAndSettle();
+      expect(find.text('The Salt Road'), findsNothing);
+      expect(fake.calls, contains('hide 1 true'));
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(fake.calls, contains('hide 1 false'));
+    });
+
+    testWidgets('Show hidden reloads with hidden books', (tester) async {
+      final fake = await pump(tester, overview([release(1, 'Gone', '2026-12-20', state: 'dismissed')]));
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(fake.calls, contains('overview hidden=true'));
+      expect(find.text('Hidden'), findsOneWidget);
+      expect(find.byTooltip('Show again'), findsOneWidget);
+    });
+
+    testWidgets('Unfollow author on a book', (tester) async {
+      final fake = await pump(tester, overview([release(1, 'The Salt Road', '2026-12-20')]));
+      await tester.tap(find.text('Unfollow author'));
+      await tester.pumpAndSettle();
+      expect(fake.calls, contains('unfollow 7'));
+    });
+
+    testWidgets('Follow all asks before re-following skipped names', (tester) async {
+      final fake = await pump(tester, overview([]));
+      fake.followAllAnswer = {'added': 0, 'skipped': 2, 'skippedNames': ['Ada Lin', 'Bo Park']};
+      await tester.tap(find.text('Follow all authors'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Follow these again?'), findsOneWidget);
+      await tester.tap(find.text('Follow again'));
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(fake.calls, containsAllInOrder(['followAll author again=false', 'followAll author again=true']));
+    });
+
+    testWidgets('empty states', (tester) async {
+      await pump(tester, overview([], authors: 0, series: 0, sources: false));
+      expect(find.text("You're not following anyone yet"), findsOneWidget);
+      expect(find.textContaining('No book sites are turned on'), findsOneWidget);
+    });
+
+    testWidgets('settings save retention and delivery', (tester) async {
+      final fake = await pump(tester, overview([]));
+      await tester.tap(find.byTooltip('New Releases settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('60 days'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Request it for me'));
+      await tester.pumpAndSettle();
+      expect(fake.calls, contains('settings {retentionDays: 60}'));
+      expect(fake.calls, contains('settings {delivery: request}'));
+    });
+
+    testWidgets('Following tab lists, filters and unfollows', (tester) async {
+      final fake = await pump(tester, overview([]));
+      await tester.tap(find.text('Following'));
+      await tester.pumpAndSettle();
+      expect(find.text('Salt Road'), findsOneWidget);
+      expect(find.text('by Ada Lin'), findsOneWidget);
+      expect(find.text('Showing 2 of 2'), findsOneWidget);
+      await tester.tap(find.text('Series'));
+      await tester.pumpAndSettle();
+      expect(fake.calls, contains('follows kind=series search= offset=0'));
+      expect(find.text('Showing 1 of 1'), findsOneWidget);
+      await tester.tap(find.text('Unfollow'));
+      await tester.pumpAndSettle();
+      expect(fake.calls, contains('unfollow 8'));
+      expect(find.text('Salt Road'), findsNothing);
+    });
+  });
+}

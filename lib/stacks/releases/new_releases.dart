@@ -1,0 +1,266 @@
+import '../../services/api_service.dart';
+
+/// The fork's New Releases answers, parsed. Mirrors packages/types
+/// new-releases.ts on the server.
+
+class MatchedFollow {
+  final int id;
+  final String kind;
+  final String name;
+  const MatchedFollow(this.id, this.kind, this.name);
+
+  bool get isAuthor => kind == 'author';
+  String get unfollowLabel => isAuthor ? 'Unfollow author' : 'Unfollow series';
+}
+
+class NewRelease {
+  final int id;
+  final String title;
+  final List<String> authors;
+  final String? seriesName;
+  final num? seriesIndex;
+  final String? coverUrl;
+  final String? ebookDate;
+  final String? audiobookDate;
+  final String releaseDate;
+  final List<MatchedFollow> matchedFollows;
+
+  /// `requested`, `dismissed` or null.
+  final String? state;
+
+  const NewRelease({
+    required this.id,
+    required this.title,
+    required this.authors,
+    required this.releaseDate,
+    this.seriesName,
+    this.seriesIndex,
+    this.coverUrl,
+    this.ebookDate,
+    this.audiobookDate,
+    this.matchedFollows = const [],
+    this.state,
+  });
+
+  factory NewRelease.fromJson(Map<String, dynamic> j) => NewRelease(
+        id: (j['id'] as num).toInt(),
+        title: '${j['title'] ?? ''}',
+        authors: [for (final a in (j['authors'] as List? ?? const [])) '$a'],
+        seriesName: j['seriesName'] as String?,
+        seriesIndex: j['seriesIndex'] as num?,
+        coverUrl: j['coverUrl'] as String?,
+        ebookDate: j['ebookDate'] as String?,
+        audiobookDate: j['audiobookDate'] as String?,
+        releaseDate: '${j['releaseDate'] ?? ''}',
+        matchedFollows: [
+          for (final f in (j['matchedFollows'] as List? ?? const []))
+            if (f is Map && f['id'] is num)
+              MatchedFollow((f['id'] as num).toInt(), '${f['kind']}', '${f['name'] ?? ''}'),
+        ],
+        state: j['state'] as String?,
+      );
+
+  NewRelease withState(String? next) => NewRelease(
+        id: id,
+        title: title,
+        authors: authors,
+        releaseDate: releaseDate,
+        seriesName: seriesName,
+        seriesIndex: seriesIndex,
+        coverUrl: coverUrl,
+        ebookDate: ebookDate,
+        audiobookDate: audiobookDate,
+        matchedFollows: matchedFollows,
+        state: next,
+      );
+
+  bool get requested => state == 'requested';
+  bool get hidden => state == 'dismissed';
+
+  String? get seriesLine {
+    final name = seriesName;
+    if (name == null || name.isEmpty) return null;
+    final n = seriesIndex;
+    if (n == null) return name;
+    return '$name #${n == n.roundToDouble() ? n.toInt() : n}';
+  }
+
+  String get becauseLine => 'Because you follow ${matchedFollows.map((f) => f.name).join(', ')}';
+
+  bool isOut([DateTime? today]) => releasedBy(releaseDate, today);
+}
+
+class ReleaseFollow {
+  final int id;
+  final String kind;
+  final String name;
+  final String? authorHint;
+  const ReleaseFollow(this.id, this.kind, this.name, this.authorHint);
+
+  factory ReleaseFollow.fromJson(Map<String, dynamic> j) =>
+      ReleaseFollow((j['id'] as num).toInt(), '${j['kind']}', '${j['name'] ?? ''}', j['authorHint'] as String?);
+
+  bool get isAuthor => kind == 'author';
+}
+
+class NewReleasesOverview {
+  final List<NewRelease> items;
+  final int followedAuthors;
+  final int followedSeries;
+  final bool anySource;
+
+  /// The server's "Format to request": `ebook`, `audiobook` or `both`.
+  final String defaultFormat;
+
+  /// This user's choice, or null to follow the server default.
+  final String? delivery;
+  final String serverDelivery;
+  final int retentionDays;
+  final DateTime? lastCheckedAt;
+  final int pendingChecks;
+
+  const NewReleasesOverview({
+    required this.items,
+    this.followedAuthors = 0,
+    this.followedSeries = 0,
+    this.anySource = true,
+    this.defaultFormat = 'both',
+    this.delivery,
+    this.serverDelivery = 'suggest',
+    this.retentionDays = 30,
+    this.lastCheckedAt,
+    this.pendingChecks = 0,
+  });
+
+  factory NewReleasesOverview.fromJson(Map<String, dynamic> j) {
+    final counts = j['followCounts'] as Map? ?? const {};
+    final sources = j['sources'] as Map? ?? const {};
+    final server = j['server'] as Map? ?? const {};
+    final user = j['user'] as Map? ?? const {};
+    return NewReleasesOverview(
+      items: [
+        for (final i in (j['items'] as List? ?? const []))
+          if (i is Map && i['id'] is num) NewRelease.fromJson(Map<String, dynamic>.from(i)),
+      ],
+      followedAuthors: (counts['author'] as num?)?.toInt() ?? 0,
+      followedSeries: (counts['series'] as num?)?.toInt() ?? 0,
+      anySource: sources.values.any((v) => v == true),
+      defaultFormat: '${server['defaultFormat'] ?? 'both'}',
+      delivery: user['delivery'] as String?,
+      serverDelivery: '${server['defaultDelivery'] ?? 'suggest'}',
+      retentionDays: (user['retentionDays'] as num?)?.toInt() ?? 30,
+      lastCheckedAt: DateTime.tryParse('${j['lastCheckedAt'] ?? ''}'),
+      pendingChecks: (j['pendingChecks'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  int get followTotal => followedAuthors + followedSeries;
+
+  String get followSummary => 'Following $followedAuthors author${followedAuthors == 1 ? '' : 's'} '
+      'and $followedSeries series';
+
+  List<String> get defaultFormats => formatsFor(defaultFormat);
+}
+
+const releaseRetentionDays = [15, 30, 60, 90];
+
+const releaseDeliveries = {
+  'suggest': 'Suggest it to me',
+  'request': 'Request it for me',
+  'series': 'Request books in series I follow, suggest the rest',
+};
+
+List<String> formatsFor(String format) => format == 'both' ? const ['ebook', 'audiobook'] : [format];
+
+String requestLabel(String format) => switch (format) {
+      'ebook' => 'Request ebook',
+      'audiobook' => 'Request audiobook',
+      _ => 'Request both',
+    };
+
+DateTime parseReleaseDate(String value) {
+  final p = value.split('-').map(int.tryParse).toList();
+  return DateTime(p.isNotEmpty ? p[0] ?? 1970 : 1970, p.length > 1 ? p[1] ?? 1 : 1, p.length > 2 ? p[2] ?? 1 : 1);
+}
+
+bool releasedBy(String releaseDate, [DateTime? today]) {
+  final now = today ?? DateTime.now();
+  return !parseReleaseDate(releaseDate).isAfter(DateTime(now.year, now.month, now.day));
+}
+
+const _months = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+String monthLabel(DateTime d) => '${_months[d.month - 1]} ${d.year}';
+
+String dayLabel(String value) {
+  final d = parseReleaseDate(value);
+  return '${_months[d.month - 1].substring(0, 3)} ${d.day}, ${d.year}';
+}
+
+class ReleaseMonth {
+  final String key;
+  final DateTime date;
+  final List<NewRelease> items;
+  ReleaseMonth(this.key, this.date, this.items);
+}
+
+/// Releases grouped by the month they come out. The list arrives soonest first.
+List<ReleaseMonth> groupByMonth(List<NewRelease> items) {
+  final groups = <ReleaseMonth>[];
+  for (final item in items) {
+    final key = item.releaseDate.length >= 7 ? item.releaseDate.substring(0, 7) : item.releaseDate;
+    if (groups.isNotEmpty && groups.last.key == key) {
+      groups.last.items.add(item);
+    } else {
+      groups.add(ReleaseMonth(key, parseReleaseDate('$key-01'), [item]));
+    }
+  }
+  return groups;
+}
+
+String lastCheckedLabel(DateTime at, [DateTime? now]) {
+  final diff = (now ?? DateTime.now()).difference(at);
+  if (diff.inMinutes < 1) return 'Last checked just now';
+  if (diff.inHours < 1) return 'Last checked ${diff.inMinutes} min ago';
+  if (diff.inDays < 1) return 'Last checked ${diff.inHours} hour${diff.inHours == 1 ? '' : 's'} ago';
+  return 'Last checked ${diff.inDays} day${diff.inDays == 1 ? '' : 's'} ago';
+}
+
+/// The server calls New Releases makes, so the screen can be tried with
+/// made-up answers.
+abstract class NewReleasesClient {
+  Future<Map<String, dynamic>> overview({bool includeHidden = false});
+  Future<Map<String, dynamic>> follows({String? kind, String? search, int offset = 0, int limit = 50});
+  Future<Map<String, dynamic>> followAll(String kind, {bool includeUnfollowed = false});
+  Future<void> unfollow(int followId);
+  Future<void> setHidden(int releaseId, bool hidden);
+  Future<Map<String, dynamic>> request(int releaseId, List<String> formats);
+  Future<Map<String, dynamic>> saveSettings(Map<String, dynamic> settings);
+}
+
+class BookOrbitNewReleasesClient implements NewReleasesClient {
+  final BookOrbitApiService api;
+  const BookOrbitNewReleasesClient(this.api);
+
+  @override
+  Future<Map<String, dynamic>> overview({bool includeHidden = false}) =>
+      api.stacksNewReleases(includeHidden: includeHidden);
+  @override
+  Future<Map<String, dynamic>> follows({String? kind, String? search, int offset = 0, int limit = 50}) =>
+      api.stacksReleaseFollows(kind: kind, search: search, offset: offset, limit: limit);
+  @override
+  Future<Map<String, dynamic>> followAll(String kind, {bool includeUnfollowed = false}) =>
+      api.stacksFollowAll(kind, includeUnfollowed: includeUnfollowed);
+  @override
+  Future<void> unfollow(int followId) => api.stacksUnfollowRelease(followId);
+  @override
+  Future<void> setHidden(int releaseId, bool hidden) => api.stacksSetReleaseHidden(releaseId, hidden);
+  @override
+  Future<Map<String, dynamic>> request(int releaseId, List<String> formats) =>
+      api.stacksRequestRelease(releaseId, formats);
+  @override
+  Future<Map<String, dynamic>> saveSettings(Map<String, dynamic> settings) => api.stacksSaveReleaseSettings(settings);
+}

@@ -38,6 +38,7 @@ import '../screens/server_notifications_screen.dart';
 import '../services/achievements.dart';
 import '../services/bookorbit_notification_socket.dart';
 import '../services/api_service.dart';
+import '../stacks/releases/new_releases_screen.dart';
 import '../screens/downloads_screen.dart';
 import '../screens/bookmarks_screen.dart';
 import '../screens/backup_sync_screen.dart';
@@ -382,6 +383,7 @@ class SettingsScreenState extends State<SettingsScreen> {
   bool _includePreReleases = false;
   String? _rmabBaseUrl;
   bool _bookRequestsOn = false;
+  bool _newReleasesOn = false;
 
   ApiService? _inboxApi;
   bool _boNotificationsOn = false;
@@ -493,6 +495,17 @@ class SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Future<void> _loadNewReleases() async {
+    final api = context.read<AuthProvider>().apiService;
+    final on = api is BookOrbitApiService && await api.stacksNewReleasesAvailable();
+    if (mounted && on != _newReleasesOn) setState(() => _newReleasesOn = on);
+  }
+
+  void _openNewReleases() {
+    final api = context.read<AuthProvider>().apiService;
+    if (api is BookOrbitApiService) NewReleasesScreen.open(context, api);
+  }
+
   Future<void> _loadBookRequests() async {
     final api = context.read<AuthProvider>().apiService;
     final on = api != null && (await api.bookRequestAccess()).canRequest;
@@ -542,6 +555,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       if (mounted) setState(() => _whatsNewOn = on);
     });
     _loadBookRequests();
+    _loadNewReleases();
     _loadAdminIssueCount();
     _refreshSyncStatus();
     SocketService().addItemsChangedListener(_onServerItemsChanged);
@@ -5113,6 +5127,14 @@ class SettingsScreenState extends State<SettingsScreen> {
               onTap: () => BookRequestsScreen.open(context, openList: true),
             ),
           ],
+          if (_newReleasesOn)
+            SettingsTile(
+              icon: Icons.new_releases_outlined,
+              title: 'New Releases',
+              subtitle: 'Books on the way from authors and series you follow',
+              trailing: Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant.withValues(alpha: 0.5)),
+              onTap: _openNewReleases,
+            ),
           SettingsTile(
             icon: Icons.menu_book_rounded,
             title: l.adminRmab,
