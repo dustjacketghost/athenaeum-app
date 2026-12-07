@@ -11964,6 +11964,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get readStatusAbandoned => 'Porzucona';
 
   @override
+  String get readStatusNotInterested => 'Not Interested';
+
+  @override
   String get personalNoteTitle => 'Twoja notatka';
 
   @override

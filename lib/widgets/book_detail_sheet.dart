@@ -1745,7 +1745,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   static IconData _readStatusIcon(String s) => readStatusIcon(s);
 
   // Read stays with the finish button, which also moves the spot to the end.
-  static const _pickableReadStatuses = ['unread', 'want_to_read', 'reading', 'rereading', 'on_hold', 'skimmed', 'abandoned'];
+  static const _pickableReadStatuses = [
+    'unread', 'want_to_read', 'reading', 'on_hold', 'rereading', 'skimmed', 'abandoned', 'not_interested'];
 
   Future<void> _pickReadStatus(AuthProvider auth, LibraryProvider lib, String current) async {
     final l = AppLocalizations.of(context)!;

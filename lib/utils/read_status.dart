@@ -12,6 +12,7 @@ const bookOrbitReadStatuses = [
   'read',
   'skimmed',
   'abandoned',
+  'not_interested',
 ];
 
 String readStatusLabel(AppLocalizations l, String s) => switch (s) {
@@ -22,6 +23,7 @@ String readStatusLabel(AppLocalizations l, String s) => switch (s) {
       'read' => l.readStatusRead,
       'skimmed' => l.readStatusSkimmed,
       'abandoned' => l.readStatusAbandoned,
+      'not_interested' => l.readStatusNotInterested,
       _ => l.readStatusUnread,
     };
 
@@ -31,5 +33,6 @@ IconData readStatusIcon(String s) => switch (s) {
       'on_hold' => Icons.pause_circle_outline_rounded,
       'read' || 'skimmed' => Icons.check_circle_outline_rounded,
       'abandoned' => Icons.do_not_disturb_on_outlined,
+      'not_interested' => Icons.block_rounded,
       _ => Icons.radio_button_unchecked_rounded,
     };
