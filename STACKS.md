@@ -53,6 +53,10 @@ Updates only install over the app if they are signed with the same key.
 
 ## Versions
 
+Each release has two install files: `...-arm64-v8a.apk` for 64-bit ARM phones
+(nearly every phone, much smaller) and `...-universal.apk` for any phone. The
+in-app updater picks the arm64 one when it fits.
+
 Releases keep Absorb's version name and use build numbers from 100001 up
 (100000 plus the workflow run number), so every build here is newer than any
 Absorb build and updates always install. Tags look like `v1.15.1-100004`.
