@@ -24,7 +24,10 @@ class StoryGuideCard extends StatefulWidget {
   final StoryClient client;
   final int bookId;
 
-  const StoryGuideCard({super.key, required this.client, required this.bookId});
+  /// Opens Constellations once the guide is ready.
+  final VoidCallback? onOpenConstellations;
+
+  const StoryGuideCard({super.key, required this.client, required this.bookId, this.onOpenConstellations});
 
   @override
   State<StoryGuideCard> createState() => _StoryGuideCardState();
@@ -393,6 +396,14 @@ class _StoryGuideCardState extends State<StoryGuideCard> {
                     style: tt.labelSmall?.copyWith(color: cs.primary)),
               ),
         ]),
+      ],
+      if (widget.onOpenConstellations != null) ...[
+        const SizedBox(height: 10),
+        FilledButton.tonalIcon(
+          onPressed: widget.onOpenConstellations,
+          icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+          label: const Text('Constellations'),
+        ),
       ],
     ]);
   }

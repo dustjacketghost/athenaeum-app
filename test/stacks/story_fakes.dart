@@ -1,3 +1,4 @@
+import 'package:absorb/services/api_service.dart';
 import 'package:absorb/stacks/story/story_client.dart';
 
 /// Made-up server answers for the story screens.
@@ -10,6 +11,7 @@ class FakeStoryClient implements StoryClient {
   Map<int, Map<String, dynamic>> recaps;
   Map<int, Map<String, dynamic>> contents;
   Object? writeError;
+  int? contentError;
 
   FakeStoryClient({
     this.books = const {},
@@ -67,6 +69,7 @@ class FakeStoryClient implements StoryClient {
   @override
   Future<Map<String, dynamic>> guideContent(int bookId) async {
     calls.add('content $bookId');
+    if (contentError != null) throw StacksApiException(contentError!, 'This book has no story guide yet', null);
     return contents[bookId] ?? {'bookId': bookId, 'fileId': 1, 'guide': {'sections': [], 'summaries': []}};
   }
 }

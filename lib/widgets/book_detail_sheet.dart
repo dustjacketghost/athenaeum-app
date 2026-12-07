@@ -45,6 +45,7 @@ import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
 import 'card_buttons.dart';
 import '../services/api_service.dart';
+import '../stacks/story/constellations_screen.dart';
 import '../stacks/story/series_recap_card.dart';
 import '../stacks/story/story_client.dart';
 import '../stacks/story/story_guide_card.dart';
@@ -1515,6 +1516,12 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         StoryGuideCard(
           client: BookOrbitStoryClient(auth.apiService as BookOrbitApiService),
           bookId: int.parse(widget.itemId),
+          onOpenConstellations: () => openConstellations(
+            context,
+            client: BookOrbitStoryClient(auth.apiService as BookOrbitApiService),
+            bookId: int.parse(widget.itemId),
+            title: title,
+          ),
         ),
       ],
       if (chapters.isNotEmpty) ...[const SizedBox(height: 16),
