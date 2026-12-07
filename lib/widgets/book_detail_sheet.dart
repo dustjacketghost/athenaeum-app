@@ -45,6 +45,9 @@ import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
 import 'card_buttons.dart';
 import '../services/api_service.dart';
+import '../stacks/rating/personal_rating.dart';
+import '../stacks/rating/personal_rating_card.dart';
+import '../stacks/rating/my_rating_display.dart';
 import '../stacks/story/constellations_screen.dart';
 import '../stacks/story/series_recap_card.dart';
 import '../stacks/story/story_client.dart';
@@ -375,6 +378,15 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         ),
       );
 
+  PersonalRatingController? _myRating;
+
+  PersonalRatingController? _myRatingFor(AuthProvider auth, bool bookOrbitOnline) {
+    final id = int.tryParse(widget.itemId);
+    final api = auth.apiService;
+    if (!bookOrbitOnline || id == null || api is! BookOrbitApiService) return null;
+    return _myRating ??= PersonalRatingController(client: BookOrbitRatingClient(api), bookId: id)..load();
+  }
+
   @override void initState() {
     super.initState();
     // Quick-actions sheet seeds from the tile's item map so it paints instantly
@@ -418,6 +430,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     _dockPoll?.cancel();
     _preview?.removeListener(_onPreviewChanged);
     _preview?.dispose();
+    _myRating?.dispose();
     super.dispose();
   }
 
@@ -814,6 +827,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     final bookOrbitOnline = auth.isBookOrbit && !lib.isOffline;
     final readStatus = _displayReadStatus(isFinished);
     final providerBadges = auth.isBookOrbit ? _providerBadges() : const <Map<String, dynamic>>[];
+    final myRating = _myRatingFor(auth, bookOrbitOnline);
 
     final isEbookOnly = PlayerSettings.isEbookOnly(_item!);
     // Preview only makes sense before the book has been started. The 60s
@@ -924,8 +938,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       ],
       // ─── AUDIBLE RATING (space always reserved) ─────────
       const SizedBox(height: 8),
-      if (providerBadges.isNotEmpty)
-        _providerBadgeRow(cs, lib, providerBadges)
+      if (providerBadges.isNotEmpty || myRating != null && _rating == null)
+        _providerBadgeRow(cs, lib, providerBadges, myRating)
       else if (_rating != null && (_rating!['rating'] as num).toDouble() > 0)
         Center(
           child: GestureDetector(
@@ -1877,12 +1891,17 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     return badges;
   }
 
-  Widget _providerBadgeRow(ColorScheme cs, LibraryProvider lib, List<Map<String, dynamic>> badges) {
+  Widget _providerBadgeRow(ColorScheme cs, LibraryProvider lib, List<Map<String, dynamic>> badges,
+      PersonalRatingController? myRating) {
     final base = context.read<AuthProvider>().apiService?.baseUrl.replaceAll(RegExp(r'/+$'), '');
     return Center(
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (myRating != null) ...[
+            MyRatingChip(controller: myRating),
+            if (badges.isNotEmpty) const SizedBox(width: 6),
+          ],
           for (var i = 0; i < badges.length; i++) ...[
             if (i > 0) const SizedBox(width: 6),
             _providerBadgeChip(cs, lib, base, badges[i]),
