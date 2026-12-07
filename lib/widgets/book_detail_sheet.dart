@@ -1757,7 +1757,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         final cs = Theme.of(ctx).colorScheme;
         final tt = Theme.of(ctx).textTheme;
         return SafeArea(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(
               padding: EdgeInsets.fromLTRB(24, ModalSurface.isDesktopOf(ctx) ? 20 : 0, 24, 4),
               child: Text(l.readStatusTitle, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
@@ -1773,7 +1774,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                 trailing: s == current ? Icon(Icons.check_rounded, color: cs.primary) : null,
                 onTap: () => Navigator.pop(ctx, s),
               ),
-          ]),
+          ])),
         );
       },
     );
