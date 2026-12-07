@@ -155,4 +155,61 @@ void main() {
     expect(find.byKey(const Key('series-refresh-retry')), findsNothing);
     expect(client.requests, hasLength(1));
   });
+
+  testWidgets('a failed lookup offers Try again', (tester) async {
+    final client = BrokenLoad(boneSeason());
+    await pumpPopup(tester, client);
+    expect(find.text('Could not look up this series. Try again in a moment.'), findsOneWidget);
+    client.broken = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Request all missing (3)'), findsOneWidget);
+  });
+
+  testWidgets('says when no book sites are on', (tester) async {
+    await pumpPopup(
+        tester, FakeSeriesClient({'seriesName': 'X', 'books': [], 'sources': {'hardcover': false, 'audible': false}}));
+    expect(find.textContaining('No book sites are turned on'), findsOneWidget);
+  });
+
+  testWidgets('says when no book site lists the series', (tester) async {
+    await pumpPopup(tester, FakeSeriesClient({'seriesName': 'X', 'books': []}));
+    expect(find.text('The book sites did not list any books for this series.'), findsOneWidget);
+  });
+
+  testWidgets('warns when a book site did not answer', (tester) async {
+    await pumpPopup(tester, FakeSeriesClient(boneSeason()..['failedSources'] = ['audible']));
+    expect(find.text('Some book sites did not answer, so this list may be missing books.'), findsOneWidget);
+  });
+
+  testWidgets('failed request and follow say so', (tester) async {
+    await pumpPopup(tester, BrokenActions(boneSeason()));
+    await tester.tap(find.text('Request').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Could not request that. Try again in a moment.'), findsOneWidget);
+    ScaffoldMessenger.of(tester.element(find.byType(SeriesBooksPopup))).clearSnackBars();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Follow'));
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't change that. Try again in a moment."), findsOneWidget);
+  });
+}
+
+class BrokenLoad extends FakeSeriesClient {
+  bool broken = true;
+  BrokenLoad(super.data);
+  @override
+  Future<SeriesBooksResult> load(String name, String? author) async {
+    if (broken) throw Exception('offline');
+    return super.load(name, author);
+  }
+}
+
+class BrokenActions extends FakeSeriesClient {
+  BrokenActions(super.data);
+  @override
+  Future<({List<String> requested, List<String> failed})> request(String name, String? author, List<String> keys) async =>
+      throw Exception('offline');
+  @override
+  Future<int> follow(String name, int? seriesId) async => throw Exception('offline');
 }
