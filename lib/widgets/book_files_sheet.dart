@@ -203,7 +203,9 @@ class _BookFilesBodyState extends State<_BookFilesBody> {
     final id = _bookId;
     final api = _boApi;
     if (id == null || api == null) return;
-    final missing = await api.missingFormatRequest(id);
+    var missing = await api.missingFormatRequest(id);
+    // A server locked to the other format would refuse this request.
+    if (missing != null && !(await api.stacksRequestFormatPolicy()).allowsSingle(missing.mediaKind)) missing = null;
     if (mounted) setState(() => _missing = missing);
   }
 

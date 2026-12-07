@@ -12,6 +12,7 @@ import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../services/book_requests.dart';
 import '../services/bookorbit_match.dart';
+import '../stacks/requests/request_format_policy.dart';
 import '../stacks/requests/stacks_request_row.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/book_detail_sheet.dart';
@@ -404,6 +405,8 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
   late final _titleCtrl = TextEditingController(text: widget.initialQuery);
   final _authorCtrl = TextEditingController();
   String _kind = 'audiobook';
+  RequestFormatPolicy _policy = RequestFormatPolicy.none;
+  bool _kindPicked = false;
   List<Map<String, String>> _providers = const [];
 
   final List<MatchCandidate> _results = [];
@@ -426,7 +429,24 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
     widget.api.bookMatchProviders().then((list) {
       if (mounted && list != null) setState(() => _providers = list);
     });
-    if (widget.initialQuery.trim().isNotEmpty) _runSearch();
+    _loadFormatPolicy().whenComplete(() {
+      if (mounted && widget.initialQuery.trim().isNotEmpty) _runSearch();
+    });
+  }
+
+  /// Starts on the server's default request format, and offers only that one
+  /// when the server locks it.
+  Future<void> _loadFormatPolicy() async {
+    final api = widget.api;
+    if (api is! BookOrbitApiService) return;
+    final policy = await api.stacksRequestFormatPolicy();
+    if (!mounted) return;
+    final kinds = widget.access.mediaKinds;
+    setState(() {
+      _policy = policy;
+      final allowed = policy.allowedKinds(kinds);
+      if (!_kindPicked || !allowed.contains(_kind)) _kind = policy.startKind(allowed, _kind);
+    });
   }
 
   @override
@@ -668,11 +688,15 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
       SegmentedButton<String>(
         showSelectedIcon: false,
         segments: [
-          for (final k in widget.access.mediaKinds) ButtonSegment(value: k, label: Text(_kindLabel(l, k))),
+          for (final k in _policy.allowedKinds(widget.access.mediaKinds))
+            ButtonSegment(value: k, label: Text(_kindLabel(l, k))),
         ],
         selected: {_kind},
         onSelectionChanged: (s) {
-          setState(() => _kind = s.first);
+          setState(() {
+            _kind = s.first;
+            _kindPicked = true;
+          });
           // Ownership and earlier requests are per kind.
           if (_searched) _runSearch();
         },
