@@ -89,8 +89,8 @@ jobs:
           BADGING=$("$AAPT" dump badging "dist/$FILE")
           grep -E "^package:|^application-label:" <<<"$BADGING"
           grep -q "package: name='com.hadsdawson.stacks'" <<<"$BADGING"
-          CERTS=$("$APKSIGNER" verify --print-certs "dist/$FILE")
-          grep -E "Signer #1 certificate (DN|SHA-256)" <<<"$CERTS"
+          CERTS=$("$APKSIGNER" verify --print-certs "dist/$FILE" 2>&1) || { echo "$CERTS"; exit 1; }
+          grep -E "certificate (DN|SHA-256)" <<<"$CERTS" || echo "$CERTS"
 
       - name: Attach the install file to this run
         if: github.event_name == 'pull_request'
