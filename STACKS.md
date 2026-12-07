@@ -67,3 +67,12 @@ git merge absorb/main
 
 Keep fork changes in new files where possible (`scripts/stacks/`,
 `android/app/src/stacks/`, `lib/stacks/`) so merges stay simple.
+
+## Build tool safety
+
+`stacks.yml` pins every borrowed GitHub Action to an exact commit (the version
+is in the comment), so a moved tag can't change what builds the app.
+Dependabot (`.github/dependabot.yml`) opens one grouped PR when those tools
+have a new version, and security-fix PRs for the Flutter packages. Routine
+package updates still come from Absorb. Absorb's own release workflows only
+run when started by hand.

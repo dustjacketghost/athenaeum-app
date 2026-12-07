@@ -1,0 +1,29 @@
+# Athenaeum (fork). Watches the tools the build borrows and the app's packages.
+version: 2
+updates:
+  # Build tools, pinned to exact commits in the workflows: one grouped PR a week at most.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "friday"
+      time: "03:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 2
+    labels:
+      - "dependencies"
+    groups:
+      build-tools:
+        patterns: ["*"]
+
+  # Flutter packages: security fixes only. Routine updates arrive with Absorb.
+  - package-ecosystem: "pub"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "friday"
+      time: "03:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 0
+    labels:
+      - "dependencies"
