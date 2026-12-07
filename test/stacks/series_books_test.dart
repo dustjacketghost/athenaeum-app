@@ -1,0 +1,141 @@
+import 'package:absorb/stacks/series/series_books.dart';
+import 'package:absorb/stacks/series/series_books_sheet.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'series_fixture.dart';
+
+Future<void> pumpPopup(WidgetTester tester, FakeSeriesClient client, {List<int>? opened}) async {
+  tester.view.physicalSize = const Size(900, 1800);
+  tester.view.devicePixelRatio = 2;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(MaterialApp(
+    home: Scaffold(
+      body: SeriesBooksPopup(client: client, name: 'The Bone Season', author: 'Samantha Shannon', onOpenBook: opened?.add),
+    ),
+  ));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  test('parses the series answer', () {
+    final r = SeriesBooksResult.fromJson(boneSeason());
+    expect(r.books, hasLength(6));
+    expect(r.missing.map((b) => b.key), ['c', 'e', 'f']);
+    expect(r.books[2].partlyLabel(r.formats), 'Missing Audiobook');
+    expect(r.books[4].partlyLabel(r.formats), isNull);
+    expect(r.books[0].numberLabel, 'Book 1');
+    expect(r.books[5].dateLine, 'Coming Sep 14, 2027');
+    expect(r.hasComingSoon, isTrue);
+    expect(formatList(['E-book', 'Audiobook']), 'E-book and Audiobook');
+  });
+
+  testWidgets('lists every book with where it stands', (tester) async {
+    await pumpPopup(tester, FakeSeriesClient(boneSeason()));
+    expect(find.text('The Bone Season'), findsNWidgets(2));
+    expect(find.text('In library'), findsNWidgets(2));
+    expect(find.text('Requested'), findsOneWidget);
+    expect(find.text('Request'), findsNWidgets(3));
+    expect(find.text('Missing Audiobook'), findsOneWidget);
+    expect(find.text('Coming soon'), findsOneWidget);
+    expect(find.text('Request all missing (3)'), findsOneWidget);
+    expect(find.text('Requests are for: E-book and Audiobook'), findsOneWidget);
+    expect(find.text('Follow'), findsOneWidget);
+  });
+
+  testWidgets('Request asks for one book and reloads', (tester) async {
+    final client = FakeSeriesClient(boneSeason());
+    await pumpPopup(tester, client);
+    await tester.tap(find.text('Request').first);
+    await tester.pumpAndSettle();
+    expect(client.requests, [
+      ['c']
+    ]);
+    expect(find.text('Requested The Song Rising'), findsOneWidget);
+    expect(find.text('Request all missing (2)'), findsOneWidget);
+  });
+
+  testWidgets('Request all missing asks for the rest', (tester) async {
+    final client = FakeSeriesClient(boneSeason());
+    await pumpPopup(tester, client);
+    await tester.tap(find.text('Request all missing (3)'));
+    await tester.pumpAndSettle();
+    expect(client.requests, [
+      ['c', 'e', 'f']
+    ]);
+    expect(find.text('You have every book in this series, or have requested it.'), findsOneWidget);
+    expect(find.textContaining('Request all'), findsNothing);
+  });
+
+  testWidgets('no Request buttons without request access', (tester) async {
+    await pumpPopup(tester, FakeSeriesClient(boneSeason(), canRequestValue: false));
+    expect(find.text('Request'), findsNothing);
+    expect(find.textContaining('Request all'), findsNothing);
+  });
+
+  testWidgets('Follow toggles', (tester) async {
+    final client = FakeSeriesClient(boneSeason());
+    await pumpPopup(tester, client);
+    await tester.tap(find.text('Follow'));
+    await tester.pumpAndSettle();
+    expect(client.followId, 55);
+    expect(find.text('Following'), findsOneWidget);
+    await tester.tap(find.text('Following'));
+    await tester.pumpAndSettle();
+    expect(client.followId, isNull);
+  });
+
+  testWidgets('In library opens the book', (tester) async {
+    final opened = <int>[];
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
+      return Scaffold(
+        body: Center(
+          child: TextButton(
+            onPressed: () => showSeriesBooksPopup(context,
+                client: FakeSeriesClient(boneSeason()), name: 'The Bone Season', onOpenBook: opened.add),
+            child: const Text('open'),
+          ),
+        ),
+      );
+    })));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('In library').first);
+    await tester.pumpAndSettle();
+    expect(opened, [101]);
+    expect(find.byType(SeriesBooksPopup), findsNothing);
+  });
+
+  testWidgets('offer opens only when a book is missing', (tester) async {
+    final done = boneSeason();
+    for (final b in done['books'] as List) {
+      b['status'] = 'owned';
+    }
+    late BuildContext ctx;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
+      ctx = context;
+      return const Scaffold();
+    })));
+    await offerSeriesBooks(ctx, client: FakeSeriesClient(done), name: 'The Bone Season');
+    await tester.pumpAndSettle();
+    expect(find.byType(SeriesBooksPopup), findsNothing);
+
+    offerSeriesBooks(ctx, client: FakeSeriesClient(boneSeason()), name: 'The Bone Season');
+    await tester.pumpAndSettle();
+    expect(find.text('More books in The Bone Season'), findsOneWidget);
+    expect(find.text('This book is part of a series. Want the others too?'), findsOneWidget);
+  });
+
+  testWidgets('offer stays quiet without request access', (tester) async {
+    late BuildContext ctx;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
+      ctx = context;
+      return const Scaffold();
+    })));
+    final client = FakeSeriesClient(boneSeason(), canRequestValue: false);
+    await offerSeriesBooks(ctx, client: client, name: 'The Bone Season');
+    await tester.pumpAndSettle();
+    expect(find.byType(SeriesBooksPopup), findsNothing);
+    expect(client.loads, 0);
+  });
+}
