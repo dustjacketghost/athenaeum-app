@@ -11761,25 +11761,28 @@ class AppLocalizationsFr extends AppLocalizations {
   String get readStatusUnread => 'Unread';
 
   @override
-  String get readStatusWantToRead => 'Want to read';
+  String get readStatusWantToRead => 'Want to Read';
 
   @override
   String get readStatusReading => 'Reading';
 
   @override
-  String get readStatusOnHold => 'On hold';
+  String get readStatusOnHold => 'On Hold';
 
   @override
   String get readStatusRereading => 'Rereading';
 
   @override
-  String get readStatusRead => 'Read';
+  String get readStatusRead => 'Finished';
 
   @override
   String get readStatusSkimmed => 'Skimmed';
 
   @override
   String get readStatusAbandoned => 'Abandoned';
+
+  @override
+  String get readStatusNotInterested => 'Not Interested';
 
   @override
   String get personalNoteTitle => 'Your note';

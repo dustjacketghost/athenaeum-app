@@ -20126,7 +20126,7 @@ abstract class AppLocalizations {
   /// No description provided for @readStatusWantToRead.
   ///
   /// In en, this message translates to:
-  /// **'Want to read'**
+  /// **'Want to Read'**
   String get readStatusWantToRead;
 
   /// No description provided for @readStatusReading.
@@ -20138,7 +20138,7 @@ abstract class AppLocalizations {
   /// No description provided for @readStatusOnHold.
   ///
   /// In en, this message translates to:
-  /// **'On hold'**
+  /// **'On Hold'**
   String get readStatusOnHold;
 
   /// No description provided for @readStatusRereading.
@@ -20150,7 +20150,7 @@ abstract class AppLocalizations {
   /// No description provided for @readStatusRead.
   ///
   /// In en, this message translates to:
-  /// **'Read'**
+  /// **'Finished'**
   String get readStatusRead;
 
   /// No description provided for @readStatusSkimmed.
@@ -20164,6 +20164,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Abandoned'**
   String get readStatusAbandoned;
+
+  /// No description provided for @readStatusNotInterested.
+  ///
+  /// In en, this message translates to:
+  /// **'Not Interested'**
+  String get readStatusNotInterested;
 
   /// No description provided for @personalNoteTitle.
   ///
