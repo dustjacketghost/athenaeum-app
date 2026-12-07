@@ -27,6 +27,8 @@ import 'episode_list_sheet.dart';
 import 'stackable_sheet.dart';
 import '../services/upcoming_releases_service.dart';
 import 'audible_series_sheet.dart';
+import '../stacks/series/series_books.dart';
+import '../stacks/series/series_books_sheet.dart';
 import 'action_pill.dart';
 import 'adaptive_modal.dart';
 import 'books_sheet_shared.dart';
@@ -883,6 +885,8 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
   }
 
   Future<void> _findOnAudible() async {
+    if (await _openStacksSeriesPopup()) return;
+    if (!mounted) return;
     final l = AppLocalizations.of(context)!;
     final proceed = await showDialog<bool>(
       context: context,
@@ -1282,6 +1286,30 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
                 ActionPillData(icon: Icons.search_rounded, label: l.seriesBooksFindMissingTitle,
                   onTap: _findOnAudible),
     ];
+  }
+
+  /// On a BookOrbit server with New Releases, the fork's series pop-up lists
+  /// every book from the server's book sites, with Request buttons.
+  Future<bool> _openStacksSeriesPopup() async {
+    final api = context.read<AuthProvider>().apiService;
+    if (api is! BookOrbitApiService) return false;
+    final client = BookOrbitSeriesBooksClient(api);
+    if (!await client.allowed() || !mounted) return false;
+    String? author;
+    for (final book in _books) {
+      final metadata = (book['media'] as Map<String, dynamic>?)?['metadata'] as Map<String, dynamic>?;
+      final name = (metadata?['authorName'] as String? ?? '').split(',').first.trim();
+      if (name.isNotEmpty) {
+        author = name;
+        break;
+      }
+    }
+    await showSeriesBooksPopup(context,
+        client: client,
+        name: widget.seriesName,
+        author: author,
+        onOpenBook: (id) => showBookDetailSheet(rootNavigatorKey.currentContext ?? context, '$id'));
+    return true;
   }
 
   Future<void> _downloadAll() async {

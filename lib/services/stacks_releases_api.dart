@@ -41,4 +41,35 @@ extension StacksReleasesApi on BookOrbitApiService {
   /// [settings] holds `retentionDays` and/or `delivery` (null follows the server default).
   Future<Map<String, dynamic>> stacksSaveReleaseSettings(Map<String, dynamic> settings) =>
       _stacks(() async => await _boPut('/new-releases/settings', settings) as Map<String, dynamic>);
+
+  Future<bool> stacksCanRequestBooks() async {
+    try {
+      return await _can('book_request_access');
+    } catch (e) {
+      debugPrint('[Stacks] book request access: $e');
+      return false;
+    }
+  }
+
+  /// Every book of a series and where each stands for this user (the series pop-up).
+  Future<Map<String, dynamic>> stacksSeriesBooks(String name, {String? author}) => _stacks(() async =>
+      await _boGet('/new-releases/series-books', {'name': name, if (author != null && author.isNotEmpty) 'author': author},
+          const Duration(seconds: 60)) as Map<String, dynamic>);
+
+  Future<Map<String, dynamic>> stacksRequestSeriesBooks(String name, String? author, List<String> keys) =>
+      _stacks(() async => await _boPost('/new-releases/series-books/request', {
+            'name': name,
+            if (author != null && author.isNotEmpty) 'author': author,
+            'keys': keys,
+          }, const Duration(seconds: 60)) as Map<String, dynamic>);
+
+  /// The follow for one author or series, or null when not followed.
+  Future<Map<String, dynamic>?> stacksFindFollow(String kind, String name) => _stacks(() async {
+        final res = await _boGet('/new-releases/follows/find', {'kind': kind, 'name': name}) as Map<String, dynamic>;
+        return res['follow'] as Map<String, dynamic>?;
+      });
+
+  Future<Map<String, dynamic>> stacksFollow(String kind, String name, {int? seriesId}) => _stacks(() async =>
+      await _boPost('/new-releases/follows', {'kind': kind, 'name': name, if (seriesId != null) 'seriesId': seriesId})
+          as Map<String, dynamic>);
 }

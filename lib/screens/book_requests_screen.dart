@@ -4,6 +4,9 @@ import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../stacks/series/series_books.dart';
+import '../stacks/series/series_books_sheet.dart';
+import '../widgets/book_detail_sheet.dart' show showBookDetailSheet;
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -588,6 +591,7 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
     });
     if (result.ok) {
       widget.onRequested();
+      _offerSeries(work);
       showOverlayToast(
         context,
         result.subscribed
@@ -630,6 +634,7 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
     });
     if (result.ok) {
       widget.onRequested();
+      _offerSeries(work);
       final joined = [result.ebook.subscribed, result.audiobook.subscribed].where((s) => s).length;
       showOverlayToast(
         context,
@@ -645,6 +650,22 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
           icon: Icons.error_outline_rounded);
     }
   }
+
+  /// After a request, offers the rest of the book's series when some of it
+  /// is still missing (the fork's series pop-up).
+  void _offerSeries(BookRequestWork work) {
+    final api = widget.api;
+    final series = work.best.series.isEmpty ? null : work.best.series.first.name;
+    if (api is! BookOrbitApiService || series == null || series.trim().isEmpty) return;
+    unawaited(offerSeriesBooks(context,
+        client: BookOrbitSeriesBooksClient(api),
+        name: series,
+        author: work.authors.isEmpty ? null : work.authors.first,
+        onOpenBook: _openBook,
+        onRequested: widget.onRequested));
+  }
+
+  void _openBook(int id) => showBookDetailSheet(context, '$id');
 
   Future<({Map<String, int?> libraries, String note})?> _confirm(BookRequestWork work, List<String> kinds) =>
       showBookRequestSheet(
@@ -897,6 +918,7 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
   int _generation = 0;
   final Set<int> _busy = {};
   bool _autoDownloads = false;
+  bool _seriesPopup = false;
 
   @override
   bool get wantKeepAlive => true;
@@ -910,8 +932,31 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
       api.stacksAutomaticDownloads().then((on) {
         if (mounted && on != _autoDownloads) setState(() => _autoDownloads = on);
       });
+      api.stacksNewReleasesAvailable().then((on) {
+        if (mounted && on != _seriesPopup) setState(() => _seriesPopup = on);
+      });
     }
   }
+
+  void _openSeries(BookRequest r) {
+    final api = widget.api;
+    final name = r.seriesName;
+    if (api is! BookOrbitApiService || name == null) return;
+    showSeriesBooksPopup(context,
+        client: BookOrbitSeriesBooksClient(api),
+        name: name,
+        author: r.authors.isEmpty ? null : r.authors.first,
+        onOpenBook: _openBook,
+        onRequested: _seriesRequested);
+  }
+
+  void _seriesRequested() {
+    if (!mounted) return;
+    reload(quiet: true);
+    widget.onChanged();
+  }
+
+  void _openBook(int id) => showBookDetailSheet(context, '$id');
 
   @override
   void dispose() {
@@ -1553,6 +1598,21 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
                 r.createdAt == null ? null : DateFormat.yMMMd().add_jm().format(r.createdAt!)),
             fact(l.breqFactLibrary, r.targetLibraryName),
             fact(l.seriesLabel, series),
+            if (_seriesPopup && r.seriesName != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _openSeries(r);
+                    },
+                    icon: const Icon(Icons.library_books_outlined, size: 18),
+                    label: Text('See every book in ${r.seriesName}'),
+                  ),
+                ),
+              ),
             fact(l.isbnLabel, r.isbn),
             fact(l.breqFactDecidedBy, r.decidedBy),
             fact(l.breqFactNote, r.note),
