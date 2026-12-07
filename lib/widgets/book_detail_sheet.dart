@@ -938,8 +938,12 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       ],
       // ─── AUDIBLE RATING (space always reserved) ─────────
       const SizedBox(height: 8),
-      if (providerBadges.isNotEmpty || myRating != null && _rating == null)
-        _providerBadgeRow(cs, lib, providerBadges, myRating)
+      if (myRating != null) ...[
+        MyRatingLine(controller: myRating),
+        const SizedBox(height: 4),
+      ],
+      if (providerBadges.isNotEmpty)
+        _providerBadgeRow(cs, lib, providerBadges)
       else if (_rating != null && (_rating!['rating'] as num).toDouble() > 0)
         Center(
           child: GestureDetector(
@@ -1891,17 +1895,12 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     return badges;
   }
 
-  Widget _providerBadgeRow(ColorScheme cs, LibraryProvider lib, List<Map<String, dynamic>> badges,
-      PersonalRatingController? myRating) {
+  Widget _providerBadgeRow(ColorScheme cs, LibraryProvider lib, List<Map<String, dynamic>> badges) {
     final base = context.read<AuthProvider>().apiService?.baseUrl.replaceAll(RegExp(r'/+$'), '');
     return Center(
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (myRating != null) ...[
-            MyRatingChip(controller: myRating),
-            if (badges.isNotEmpty) const SizedBox(width: 6),
-          ],
           for (var i = 0; i < badges.length; i++) ...[
             if (i > 0) const SizedBox(width: 6),
             _providerBadgeChip(cs, lib, base, badges[i]),
@@ -3971,6 +3970,11 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         if (mounted) setState(() {});
         if (context.mounted) {
           showOverlayToast(context, l.markedAsFinishedNiceWork, icon: Icons.check_circle_rounded);
+          final rating = _myRating;
+          if (rating != null) {
+            final meta = ((_item?['media'] as Map?)?['metadata'] as Map?) ?? const {};
+            await askForRatingAfterFinish(context, rating, meta['title'] as String? ?? '');
+          }
         }
       }
     } catch (_) {

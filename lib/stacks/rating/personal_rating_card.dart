@@ -210,6 +210,48 @@ Future<void> showPersonalRatingSheet(BuildContext context, PersonalRatingControl
   );
 }
 
+/// After a book is marked finished, asks for a rating when it has none yet.
+Future<void> askForRatingAfterFinish(BuildContext context, PersonalRatingController controller, String title) async {
+  if (!controller.loaded || controller.failed || controller.shown != null) return;
+  await showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
+        child: _FinishedRatingPrompt(controller: controller, title: title),
+      ),
+    ),
+  );
+}
+
+class _FinishedRatingPrompt extends StatelessWidget {
+  final PersonalRatingController controller;
+  final String title;
+  const _FinishedRatingPrompt({required this.controller, required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(title.isEmpty ? 'Finished! How was it?' : 'Finished! How was $title?',
+          style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      PersonalRatingEditor(controller: controller),
+      Align(
+        alignment: Alignment.centerRight,
+        child: ListenableBuilder(
+          listenable: controller,
+          builder: (context, _) => TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(controller.shown == null ? 'Not now' : 'Done'),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
 const ratingGold = Color(0xFFF5B301);
 
 /// A row of stars, each filled in quarters. Tapping or dragging picks a

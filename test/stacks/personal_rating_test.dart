@@ -36,7 +36,6 @@ Future<FakeRating> pump(WidgetTester tester, FakeRating fake, {bool editor = tru
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(children: [
-          MyRatingChip(controller: controller),
           MyRatingLine(controller: controller),
           if (editor) PersonalRatingEditor(controller: controller),
         ]),
@@ -53,8 +52,8 @@ void main() {
       const s = RatingScale.tenPoint;
       expect(s.icons, 10);
       expect(s.step, 0.125);
-      expect(s.label(3.875), '7.75 / 10');
-      expect(s.label(5), '10 / 10');
+      expect(s.label(3.875), '7.75/10');
+      expect(s.label(5), '10/10');
       expect(s.label(null), 'Not rated');
     });
 
@@ -62,8 +61,8 @@ void main() {
       const s = RatingScale.five;
       expect(s.icons, 5);
       expect(s.step, 0.25);
-      expect(s.label(3.75), '3.75 / 5');
-      expect(s.label(4), '4 / 5');
+      expect(s.label(3.75), '3.75/5');
+      expect(s.label(4), '4/5');
     });
 
     test('touch position rounds up to the next quarter icon', () {
@@ -95,8 +94,8 @@ void main() {
   group('editor', () {
     testWidgets('shows ten icons and the saved rating out of 10', (tester) async {
       await pump(tester, FakeRating('ten', 3.875));
-      expect(label('7.75 / 10'), findsOneWidget);
-      expect(find.byIcon(Icons.star_rounded), findsNWidgets(41));
+      expect(label('7.75/10'), findsOneWidget);
+      expect(find.byIcon(Icons.star_rounded), findsNWidgets(20));
     });
 
     testWidgets('tapping the row saves a quarter-point rating', (tester) async {
@@ -108,18 +107,18 @@ void main() {
       await tester.tapAt(Offset(row.left + perIcon * 7.6, row.center.dy));
       await tester.pumpAndSettle();
       expect(fake.saves, [3.875]);
-      expect(label('7.75 / 10'), findsOneWidget);
+      expect(label('7.75/10'), findsOneWidget);
     });
 
     testWidgets('plus and minus move a quarter, then save', (tester) async {
       final fake = await pump(tester, FakeRating('ten', 4));
       await tester.tap(find.byTooltip('Raise by a quarter'));
       await tester.pump();
-      expect(label('8.25 / 10'), findsOneWidget);
+      expect(label('8.25/10'), findsOneWidget);
       await tester.tap(find.byTooltip('Lower by a quarter'));
       await tester.tap(find.byTooltip('Lower by a quarter'));
       await tester.pump();
-      expect(label('7.75 / 10'), findsOneWidget);
+      expect(label('7.75/10'), findsOneWidget);
       expect(fake.saves, isEmpty);
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pumpAndSettle();
@@ -128,8 +127,8 @@ void main() {
 
     testWidgets('five-star scale and Clear', (tester) async {
       final fake = await pump(tester, FakeRating('five', 3.25));
-      expect(label('3.25 / 5'), findsOneWidget);
-      expect(find.byIcon(Icons.star_rounded), findsNWidgets(21));
+      expect(label('3.25/5'), findsOneWidget);
+      expect(find.byIcon(Icons.star_rounded), findsNWidgets(10));
       await tester.tap(find.text('Clear'));
       await tester.pumpAndSettle();
       expect(fake.saves, [null]);
@@ -141,33 +140,72 @@ void main() {
       await tester.tap(find.byTooltip('Raise by a quarter'));
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pumpAndSettle();
-      expect(label('2 / 5'), findsOneWidget);
+      expect(label('2/5'), findsOneWidget);
       expect(find.text("Couldn't save your rating. Try again."), findsOneWidget);
       expect(fake.saves, isEmpty);
     });
   });
 
-  group('my rating chip and line', () {
-    testWidgets('show the number once rated', (tester) async {
+  group('my rating line', () {
+    testWidgets('shows the number without stars once rated', (tester) async {
       await pump(tester, FakeRating('ten', 3.875), editor: false);
-      expect(find.text('7.75'), findsOneWidget);
       expect(find.text('My rating:'), findsOneWidget);
-      expect(find.text('7.75 / 10'), findsOneWidget);
+      expect(find.text('7.75/10'), findsOneWidget);
+      expect(find.byIcon(Icons.star_rounded), findsNothing);
     });
 
-    testWidgets('unrated shows Rate, and tapping opens the rating sheet', (tester) async {
+    testWidgets('unrated says Tap to rate, and tapping opens the rating sheet', (tester) async {
       final fake = await pump(tester, FakeRating('ten'), editor: false);
-      expect(find.text('Rate'), findsOneWidget);
       expect(find.text('Tap to rate'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('my-rating-chip')));
+      await tester.tap(find.byKey(const ValueKey('my-rating-line')));
       await tester.pumpAndSettle();
       expect(label('Not rated'), findsOneWidget);
       final row = tester.getRect(find.byType(RatingIcons));
       await tester.tapAt(Offset(row.right - 1, row.center.dy));
       await tester.pumpAndSettle();
       expect(fake.saves, [5]);
-      expect(label('10 / 10'), findsOneWidget);
-      expect(find.text('10'), findsOneWidget);
+      expect(label('10/10'), findsOneWidget);
+      expect(find.text('10/10'), findsOneWidget);
+    });
+  });
+
+  group('finished prompt', () {
+    Future<PersonalRatingController> host(WidgetTester tester, FakeRating fake) async {
+      final c = PersonalRatingController(client: fake, bookId: 7);
+      addTearDown(c.dispose);
+      await c.load();
+      await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
+        return Scaffold(
+          body: Center(
+            child: TextButton(
+                onPressed: () => askForRatingAfterFinish(context, c, 'The Mime Order'), child: const Text('finish')),
+          ),
+        );
+      })));
+      return c;
+    }
+
+    testWidgets('asks for a rating when the book has none', (tester) async {
+      final fake = FakeRating('ten');
+      await host(tester, fake);
+      await tester.tap(find.text('finish'));
+      await tester.pumpAndSettle();
+      expect(find.text('Finished! How was The Mime Order?'), findsOneWidget);
+      expect(find.text('Not now'), findsOneWidget);
+      await tester.tap(find.byTooltip('Raise by a quarter'));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pumpAndSettle();
+      expect(fake.saves, [0.125]);
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Finished!'), findsNothing);
+    });
+
+    testWidgets('stays quiet when already rated', (tester) async {
+      await host(tester, FakeRating('ten', 4));
+      await tester.tap(find.text('finish'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Finished!'), findsNothing);
     });
   });
 }

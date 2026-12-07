@@ -47,7 +47,7 @@ class RatingScale {
 
   String label(double? stars) {
     if (stars == null) return 'Not rated';
-    return '${formatPoints(shown(stars))} / $max';
+    return '${formatPoints(shown(stars))}/$max';
   }
 }
 
