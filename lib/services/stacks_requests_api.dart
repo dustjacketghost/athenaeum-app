@@ -25,4 +25,15 @@ extension StacksRequestsApi on BookOrbitApiService {
       return null;
     }
   }
+
+  /// The server's default request format and whether it is locked. Unknown
+  /// reads as no default.
+  Future<RequestFormatPolicy> stacksRequestFormatPolicy() async {
+    try {
+      return RequestFormatPolicy.fromJson(await _boGet('/book-requests/format-policy'));
+    } catch (e) {
+      debugPrint('[Stacks] request format policy: $e');
+      return RequestFormatPolicy.none;
+    }
+  }
 }
