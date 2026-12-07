@@ -15,7 +15,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Select latest Xcode
         run: |
@@ -65,7 +65,7 @@ jobs:
           assert b'kernel_im2col_f16' in data, 'kernel_im2col_f16 is missing'
           EOF
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: default-metallib
           path: ${{ runner.temp }}/metallib/default.metallib
