@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sets up android/key.properties for a Dawson's Stacks build.
+# Sets up android/key.properties for a Athenaeum build.
 #
 # The signing key lives in the repo only in encrypted form, at
 # android/stacks-signing/stacks-release.jks.enc, locked with the
@@ -32,7 +32,7 @@ make_key() {
   keytool -genkeypair -keystore "$KEY_FILE" -storetype PKCS12 -alias "$ALIAS" \
     -keyalg RSA -keysize 4096 -validity 36500 \
     -storepass "$password" -keypass "$password" \
-    -dname "CN=Dawson's Stacks, O=Personal" >/dev/null 2>&1
+    -dname "CN=Athenaeum, O=Personal" >/dev/null 2>&1
 }
 
 if [ -z "${PASSPHRASE:-}" ] || [ ! -f "$KEY_ENC" ]; then
