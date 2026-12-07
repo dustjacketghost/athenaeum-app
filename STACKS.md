@@ -80,3 +80,14 @@ Dependabot (`.github/dependabot.yml`) opens one grouped PR when those tools
 have a new version, and security-fix PRs for the Flutter packages. Routine
 package updates still come from Absorb. Absorb's own release workflows only
 run when started by hand.
+
+## Code scanning
+
+`stacks-sonar.yml` runs a SonarQube Cloud scan (organization `hadsdawson`,
+project `hadsdawson_dawsons-stacks-app`, settings in `sonar-project.properties`)
+on every pull request and push to main. It signs in with SonarQube's
+secretless analysis, so no token is stored in GitHub. That needs "Enable
+secretless analysis for GitHub Actions" turned on under the SonarQube Cloud
+organization's Administration > Organization settings > Analysis, and
+Automatic Analysis turned off for the project. Coverage comes from the
+`test/stacks` tests.

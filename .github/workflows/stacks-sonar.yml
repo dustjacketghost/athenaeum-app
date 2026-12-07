@@ -1,0 +1,61 @@
+name: SonarQube Cloud
+
+# Code scanning with SonarQube Cloud, on pushes to main and on pull requests.
+# Signs in without a stored secret: GitHub hands the job a short-lived identity
+# (OIDC), and SonarQube Cloud swaps it for a 30-minute analysis token. Needs
+# "Enable secretless analysis for GitHub Actions" turned on in the SonarQube
+# Cloud organization settings.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: sonar-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: SonarQube Cloud scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Fork pull requests get no identity token, so they can't be scanned here.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.47.0
+          cache: true
+
+      - name: Get packages and text
+        run: |
+          flutter pub get
+          flutter gen-l10n
+
+      - name: Test the Dawson's Stacks code with coverage
+        run: flutter test --coverage test/stacks
+
+      - name: Sign in to SonarQube Cloud
+        id: auth
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2
+
+      - name: Scan
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        with:
+          args: >
+            -Dsonar.organization=${{ steps.auth.outputs.organization }}
+            -Dsonar.projectKey=${{ steps.auth.outputs.project-key }}
