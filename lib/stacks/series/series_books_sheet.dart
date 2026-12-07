@@ -153,6 +153,8 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
     setState(() => _busy.addAll(keys));
     try {
       final outcome = await widget.client.request(widget.name, widget.author, keys);
+      // Told even when the pop-up was closed mid-request, so lists still refresh.
+      if (outcome.requested.isNotEmpty) widget.onRequested?.call();
       if (!mounted) return;
       if (outcome.requested.length == 1 && keys.length == 1) {
         final title = _result?.books.where((b) => b.key == outcome.requested.first).firstOrNull?.title ?? '';
@@ -163,7 +165,6 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
       if (outcome.failed.isNotEmpty) _toast('${outcome.failed.length} could not be requested');
       if (outcome.requested.isNotEmpty) {
         setState(() => _result = _result?.withRequested(outcome.requested.toSet()));
-        widget.onRequested?.call();
       }
       await _load();
     } catch (e) {

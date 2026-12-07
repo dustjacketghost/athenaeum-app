@@ -951,6 +951,7 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
   }
 
   void _seriesRequested() {
+    if (!mounted) return;
     reload(quiet: true);
     widget.onChanged();
   }
