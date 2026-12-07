@@ -5,13 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'series_fixture.dart';
 
-Future<void> pumpPopup(WidgetTester tester, FakeSeriesClient client, {List<int>? opened}) async {
+Future<void> pumpPopup(WidgetTester tester, FakeSeriesClient client, {List<int>? opened, VoidCallback? onRequested}) async {
   tester.view.physicalSize = const Size(900, 1800);
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
-      body: SeriesBooksPopup(client: client, name: 'The Bone Season', author: 'Samantha Shannon', onOpenBook: opened?.add),
+      body: SeriesBooksPopup(client: client, name: 'The Bone Season', author: 'Samantha Shannon', onOpenBook: opened?.add, onRequested: onRequested),
     ),
   ));
   await tester.pumpAndSettle();
@@ -137,5 +137,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SeriesBooksPopup), findsNothing);
     expect(client.loads, 0);
+  });
+
+  testWidgets('a failed refresh after requesting keeps the book requested', (tester) async {
+    final client = FakeSeriesClient(boneSeason())..failLoadsAfterRequest = true;
+    var told = 0;
+    await pumpPopup(tester, client, onRequested: () => told++);
+    await tester.tap(find.text('Request').first);
+    await tester.pumpAndSettle();
+    expect(told, 1);
+    expect(find.text('Requested'), findsNWidgets(2));
+    expect(find.text('Request'), findsNWidgets(2));
+    expect(find.byKey(const Key('series-refresh-retry')), findsOneWidget);
+    client.failLoadsAfterRequest = false;
+    await tester.tap(find.byKey(const Key('series-refresh-retry')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('series-refresh-retry')), findsNothing);
+    expect(client.requests, hasLength(1));
   });
 }

@@ -46,6 +46,7 @@ class FakeSeriesClient implements SeriesBooksClient {
   int? followId;
   final requests = <List<String>>[];
   int loads = 0;
+  bool failLoadsAfterRequest = false;
   FakeSeriesClient(this.data, {this.allowedValue = true, this.canRequestValue = true, this.followId});
 
   @override
@@ -55,6 +56,7 @@ class FakeSeriesClient implements SeriesBooksClient {
   @override
   Future<SeriesBooksResult> load(String name, String? author) async {
     loads++;
+    if (failLoadsAfterRequest && requests.isNotEmpty) throw Exception('offline');
     return SeriesBooksResult.fromJson(data);
   }
 

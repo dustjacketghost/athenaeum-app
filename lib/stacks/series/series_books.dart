@@ -51,6 +51,20 @@ class SeriesBook {
 
   bool get isMissing => status == 'missing';
 
+  SeriesBook asRequested() => SeriesBook(
+        key: key,
+        title: title,
+        authors: authors,
+        seriesIndex: seriesIndex,
+        coverUrl: coverUrl,
+        releasedOn: releasedOn,
+        comingOn: comingOn,
+        comingSoon: comingSoon,
+        status: 'requested',
+        ownedBookId: ownedBookId,
+        requestId: requestId,
+      );
+
   String? get numberLabel {
     final n = seriesIndex;
     if (n == null) return null;
@@ -86,6 +100,17 @@ class SeriesBooksResult {
     this.hasSources = true,
     this.failedSources = const [],
   });
+
+  /// The same list with [keys] shown as requested, used until a fresh
+  /// lookup confirms them.
+  SeriesBooksResult withRequested(Set<String> keys) => SeriesBooksResult(
+        seriesName: seriesName,
+        seriesId: seriesId,
+        books: [for (final b in books) keys.contains(b.key) && b.isMissing ? b.asRequested() : b],
+        formats: formats,
+        hasSources: hasSources,
+        failedSources: failedSources,
+      );
 
   factory SeriesBooksResult.fromJson(Map<String, dynamic> j) {
     final sources = j['sources'] as Map?;

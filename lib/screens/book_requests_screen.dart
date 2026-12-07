@@ -661,7 +661,8 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
         client: BookOrbitSeriesBooksClient(api),
         name: series,
         author: work.authors.isEmpty ? null : work.authors.first,
-        onOpenBook: _openBook));
+        onOpenBook: _openBook,
+        onRequested: widget.onRequested));
   }
 
   void _openBook(int id) => showBookDetailSheet(context, '$id');
@@ -945,7 +946,13 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
         client: BookOrbitSeriesBooksClient(api),
         name: name,
         author: r.authors.isEmpty ? null : r.authors.first,
-        onOpenBook: _openBook);
+        onOpenBook: _openBook,
+        onRequested: _seriesRequested);
+  }
+
+  void _seriesRequested() {
+    reload(quiet: true);
+    widget.onChanged();
   }
 
   void _openBook(int id) => showBookDetailSheet(context, '$id');

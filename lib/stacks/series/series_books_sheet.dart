@@ -10,6 +10,7 @@ Future<void> showSeriesBooksPopup(
   required String name,
   String? author,
   ValueChanged<int>? onOpenBook,
+  VoidCallback? onRequested,
   bool prompted = false,
   SeriesBooksResult? initial,
 }) {
@@ -31,6 +32,7 @@ Future<void> showSeriesBooksPopup(
         initial: initial,
         scrollController: scroll,
         onOpenBook: onOpenBook,
+        onRequested: onRequested,
       ),
     ),
   );
@@ -45,6 +47,7 @@ Future<void> offerSeriesBooks(
   required String name,
   String? author,
   ValueChanged<int>? onOpenBook,
+  VoidCallback? onRequested,
 }) async {
   if (name.trim().isEmpty) return;
   try {
@@ -52,7 +55,7 @@ Future<void> offerSeriesBooks(
     final found = await client.load(name, author);
     if (found.missing.isEmpty || !context.mounted) return;
     await showSeriesBooksPopup(context,
-        client: client, name: name, author: author, onOpenBook: onOpenBook, prompted: true, initial: found);
+        client: client, name: name, author: author, onOpenBook: onOpenBook, onRequested: onRequested, prompted: true, initial: found);
   } catch (e) {
     debugPrint('[Stacks] series offer: $e');
   }
@@ -67,6 +70,9 @@ class SeriesBooksPopup extends StatefulWidget {
   final ScrollController? scrollController;
   final ValueChanged<int>? onOpenBook;
 
+  /// Called after the pop-up requests books, so request lists can refresh.
+  final VoidCallback? onRequested;
+
   const SeriesBooksPopup({
     super.key,
     required this.client,
@@ -76,6 +82,7 @@ class SeriesBooksPopup extends StatefulWidget {
     this.initial,
     this.scrollController,
     this.onOpenBook,
+    this.onRequested,
   });
 
   @override
@@ -154,6 +161,10 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
         _toast('Requested ${outcome.requested.length} books');
       }
       if (outcome.failed.isNotEmpty) _toast('${outcome.failed.length} could not be requested');
+      if (outcome.requested.isNotEmpty) {
+        setState(() => _result = _result?.withRequested(outcome.requested.toSet()));
+        widget.onRequested?.call();
+      }
       await _load();
     } catch (e) {
       debugPrint('[Stacks] series request: $e');
@@ -226,6 +237,17 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
         body.add(message('The book sites did not list any books for this series.'));
       }
     } else {
+      if (_failed) {
+        body.add(Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Row(children: [
+            Expanded(
+              child: Text("Couldn't refresh this list.", style: tt.bodySmall?.copyWith(color: cs.error)),
+            ),
+            TextButton(key: const Key('series-refresh-retry'), onPressed: _load, child: const Text('Try again')),
+          ]),
+        ));
+      }
       if (result!.failedSources.isNotEmpty) {
         body.add(Padding(
           padding: const EdgeInsets.only(bottom: 4),
