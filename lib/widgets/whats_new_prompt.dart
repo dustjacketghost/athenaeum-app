@@ -37,8 +37,8 @@ class WhatsNewPrompt {
     if (prefs.getBool(_enabledKey) == false) return;
 
     final beta = betaNumberFor(info.version);
-    final tag = beta == null ? 'v${info.version}' : 'v${info.version}-$build';
-    final url = Uri.parse('https://github.com/pounat/absorb/releases/tag/$tag');
+    final tag = 'v${info.version}-$build';
+    final url = Uri.parse('https://github.com/hadsdawson/dawsons-stacks-app/releases/tag/$tag');
 
     // Let launch settle so this doesn't land on top of the first frames.
     await Future.delayed(const Duration(milliseconds: 1200));

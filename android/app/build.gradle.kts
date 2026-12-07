@@ -77,6 +77,14 @@ android {
             resValue("string", "app_name", "Absorb Dev")
             proguardFiles("proguard-flutter-keep.pro")
         }
+        // Dawson's Stacks: a personal build with its own id, name and icons
+        // (src/stacks/res), so it installs beside Absorb.
+        create("stacks") {
+            dimension = "distribution"
+            applicationId = "com.hadsdawson.stacks"
+            resValue("string", "app_name", "Dawson\\'s Stacks")
+            proguardFiles("proguard-flutter-keep.pro")
+        }
         // GMS-free build for F-Droid: no Chromecast, Wear bridge, or in-app updater.
         create("fdroid") {
             dimension = "distribution"
@@ -91,6 +99,7 @@ android {
         getByName("github").java.srcDir("src/gms/kotlin")
         getByName("playstore").java.srcDir("src/gms/kotlin")
         getByName("dev").java.srcDir("src/gms/kotlin")
+        getByName("stacks").java.srcDir("src/gms/kotlin")
     }
 
     buildTypes {

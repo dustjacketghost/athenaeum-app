@@ -1,0 +1,69 @@
+# Dawson's Stacks (Android)
+
+A personal Android listening app for the Dawson's Stacks BookOrbit server
+([hadsdawson/dawsons-stacks](https://github.com/hadsdawson/dawsons-stacks)).
+
+It is a modified copy of [Absorb](https://github.com/pounat/absorb), used under the GNU GPL v3 (see [LICENSE](LICENSE)). Changes
+made here are listed below, with dates, as the license asks. This is not an
+official Absorb release and is not supported by Absorb's developer, so please
+don't report problems with this app to them.
+
+## What is different from Absorb
+
+Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
+
+- **Own app identity.** A `stacks` Android build flavor with the app id
+  `com.hadsdawson.stacks`, the name "Dawson's Stacks", and its own launcher and
+  splash icons (`android/app/src/stacks/res`, drawn by
+  `scripts/stacks/make_icons.py`). It installs beside Absorb rather than over it.
+- **App name in the English text.** `scripts/stacks/rebrand.py` swaps the app's
+  name in `lib/l10n/app_en.arb` and a few Dart strings at build time, so the
+  source files stay identical to Absorb's and its updates merge cleanly.
+  Server-facing names (client name, device label, User-Agent) are unchanged.
+- **Plain wording by default.** "Play", "Now Playing" and "Finished" instead of
+  Absorb's own vocabulary. Settings can switch it back.
+- **Updates come from this repo.** The in-app updater and the "what's new"
+  link read this repo's GitHub releases.
+- **Build and release.** `.github/workflows/stacks.yml` builds every pull
+  request and publishes a signed release for every push to `main`.
+
+## Installing on a phone
+
+1. On the phone, open this repo's
+   [latest release](https://github.com/hadsdawson/dawsons-stacks-app/releases/latest)
+   and download the `.apk` file.
+2. Open it and allow your browser to install unknown apps when Android asks.
+3. Sign in with the same server address and account you use in Absorb.
+
+After that, the app checks this repo for updates by itself. Obtainium also
+works: add `https://github.com/hadsdawson/dawsons-stacks-app` as an app.
+
+## Signing key
+
+Updates only install over the app if they are signed with the same key.
+
+- The key is kept in the repo only encrypted, at
+  `android/stacks-signing/stacks-release.jks.enc`.
+- It is locked with the `STACKS_SIGNING_PASSPHRASE` repository secret, which is
+  also the keystore and key password (alias `stacks`).
+- The first build on `main` makes the key if it is missing and commits the
+  encrypted file. See `scripts/stacks/signing.sh`.
+- Keep a copy of the passphrase somewhere safe. Without it, a new key has to be
+  made, and the app has to be uninstalled and reinstalled once.
+
+## Versions
+
+Releases keep Absorb's version name and use build numbers from 100001 up
+(100000 plus the workflow run number), so every build here is newer than any
+Absorb build and updates always install. Tags look like `v1.15.1-100004`.
+
+## Taking in Absorb's updates
+
+```
+git remote add absorb https://github.com/pounat/absorb.git
+git fetch absorb main
+git merge absorb/main
+```
+
+Keep fork changes in new files where possible (`scripts/stacks/`,
+`android/app/src/stacks/`, `lib/stacks/`) so merges stay simple.
