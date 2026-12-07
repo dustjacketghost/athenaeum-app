@@ -59,6 +59,9 @@ jobs:
           flutter pub get
           flutter gen-l10n
 
+      - name: Test the Dawson's Stacks code
+        run: flutter test test/stacks
+
       - name: Set up Android signing
         env:
           PASSPHRASE: ${{ secrets.STACKS_SIGNING_PASSPHRASE }}
