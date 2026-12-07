@@ -127,20 +127,24 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
     });
   }
 
+  /// Only the newest lookup may change the list, so a slow retry can't undo a request.
+  int _loadGen = 0;
+
   Future<void> _load() async {
+    final gen = ++_loadGen;
     setState(() {
       _loading = true;
       _failed = false;
     });
     try {
       final found = await widget.client.load(widget.name, widget.author);
-      if (!mounted) return;
+      if (!mounted || gen != _loadGen) return;
       setState(() => _result = found);
     } catch (e) {
       debugPrint('[Stacks] series books: $e');
-      if (mounted) setState(() => _failed = true);
+      if (mounted && gen == _loadGen) setState(() => _failed = true);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && gen == _loadGen) setState(() => _loading = false);
     }
   }
 
@@ -164,6 +168,7 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
       }
       if (outcome.failed.isNotEmpty) _toast('${outcome.failed.length} could not be requested');
       if (outcome.requested.isNotEmpty) {
+        _loadGen++;
         setState(() => _result = _result?.withRequested(outcome.requested.toSet()));
       }
       await _load();

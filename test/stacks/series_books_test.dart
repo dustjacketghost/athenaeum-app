@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:absorb/stacks/series/series_books.dart';
 import 'package:absorb/stacks/series/series_books_sheet.dart';
 import 'package:flutter/material.dart';
@@ -193,6 +195,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("Couldn't change that. Try again in a moment."), findsOneWidget);
   });
+
+  testWidgets('a slow older lookup does not undo a newer request', (tester) async {
+    final client = HeldLoad(boneSeason())..failLoadsAfterRequest = true;
+    await pumpPopup(tester, client);
+    await tester.tap(find.text('Request').first);
+    await tester.pumpAndSettle();
+    client.failLoadsAfterRequest = false;
+    final stale = SeriesBooksResult.fromJson(boneSeason());
+    client.hold = Completer<SeriesBooksResult>();
+    await tester.tap(find.byKey(const Key('series-refresh-retry')));
+    await tester.pump();
+    final held = client.hold!;
+    client.hold = null;
+    await tester.tap(find.text('Request').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Requested'), findsNWidgets(3));
+    held.complete(stale);
+    await tester.pumpAndSettle();
+    expect(find.text('Requested'), findsNWidgets(3));
+  });
+}
+
+class HeldLoad extends FakeSeriesClient {
+  Completer<SeriesBooksResult>? hold;
+  HeldLoad(super.data);
+  @override
+  Future<SeriesBooksResult> load(String name, String? author) {
+    final h = hold;
+    if (h != null) return h.future;
+    return super.load(name, author);
+  }
 }
 
 class BrokenLoad extends FakeSeriesClient {
