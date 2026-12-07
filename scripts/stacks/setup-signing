@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Sets up android/key.properties for a Athenaeum build.
+#
+# The signing key lives in the repo only in encrypted form, at
+# android/stacks-signing/stacks-release.jks.enc, locked with the
+# STACKS_SIGNING_PASSPHRASE repository secret (also the keystore password).
+# The first build on main makes the key if it is missing and commits the
+# encrypted file. Pull request builds without the key or the secret are signed
+# with a throwaway key, which proves the build works but can't update an
+# installed copy.
+#
+# Needs: PASSPHRASE, EVENT (the GitHub event name), RUNNER_TEMP.
+set -euo pipefail
+
+KEY_ENC="android/stacks-signing/stacks-release.jks.enc"
+KEY_FILE="$RUNNER_TEMP/stacks-release.jks"
+ALIAS="stacks"
+
+write_properties() {
+  # Java properties files read a backslash as an escape.
+  local password="${1//\\/\\\\}"
+  cat > android/key.properties <<EOF
+storePassword=$password
+keyPassword=$password
+keyAlias=$ALIAS
+storeFile=$KEY_FILE
+EOF
+}
+
+make_key() {
+  local password="$1"
+  keytool -genkeypair -keystore "$KEY_FILE" -storetype PKCS12 -alias "$ALIAS" \
+    -keyalg RSA -keysize 4096 -validity 36500 \
+    -storepass "$password" -keypass "$password" \
+    -dname "CN=Athenaeum, O=Personal" >/dev/null 2>&1
+}
+
+if [ -z "${PASSPHRASE:-}" ] || [ ! -f "$KEY_ENC" ]; then
+  if [ "$EVENT" = "pull_request" ]; then
+    echo "::notice::Signing this test build with a throwaway key (the real key or its secret isn't set up yet)."
+    TEMP_PASSWORD=$(openssl rand -hex 24)
+    make_key "$TEMP_PASSWORD"
+    write_properties "$TEMP_PASSWORD"
+    exit 0
+  fi
+  if [ -z "${PASSPHRASE:-}" ]; then
+    echo "::error::Add the STACKS_SIGNING_PASSPHRASE repository secret first. See STACKS.md."
+    exit 1
+  fi
+  echo "No signing key yet: making one and saving it encrypted."
+  make_key "$PASSPHRASE"
+  mkdir -p "$(dirname "$KEY_ENC")"
+  openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
+    -in "$KEY_FILE" -out "$KEY_ENC" -pass env:PASSPHRASE
+  git config user.name "github-actions[bot]"
+  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+  git add "$KEY_ENC"
+  git commit -m "chore: add the encrypted app signing key [skip ci]"
+  git push origin "HEAD:${GITHUB_REF_NAME}"
+else
+  openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+    -in "$KEY_ENC" -out "$KEY_FILE" -pass env:PASSPHRASE
+fi
+
+write_properties "$PASSPHRASE"

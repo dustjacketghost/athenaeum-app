@@ -1,0 +1,121 @@
+name: Athenaeum build
+
+# Pull requests: build the app to prove the change compiles, and attach the
+# install file to the run for testing.
+# Pushes to main: build, sign and publish a GitHub release. The in-app updater
+# and Obtainium both read these releases.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: stacks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.0
+          cache: true
+
+      - name: Work out the version
+        id: version
+        run: |
+          RAW=$(grep '^version:' pubspec.yaml | sed 's/version: *//')
+          VERSION_NAME="${RAW%%+*}"
+          # Absorb's own build numbers are in the hundreds. Starting at 100000
+          # keeps every build of this app higher, so updates always install.
+          BUILD=$((100000 + GITHUB_RUN_NUMBER))
+          echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION_NAME}-${BUILD}" >> "$GITHUB_OUTPUT"
+          echo "file=athenaeum-${VERSION_NAME}-${BUILD}-universal.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Rename the app in its English text
+        run: python3 scripts/stacks/rebrand.py
+
+      - name: Get packages and text
+        run: |
+          flutter pub get
+          flutter gen-l10n
+
+      - name: Set up Android signing
+        env:
+          PASSPHRASE: ${{ secrets.STACKS_SIGNING_PASSPHRASE }}
+          EVENT: ${{ github.event_name }}
+        run: bash scripts/stacks/setup-signing
+
+      - name: Build the install file
+        env:
+          BUILD: ${{ steps.version.outputs.build }}
+          FILE: ${{ steps.version.outputs.file }}
+        run: |
+          flutter build apk --release --flavor stacks \
+            --dart-define=GITHUB_BUILD=true \
+            --build-number="$BUILD"
+          shopt -s nullglob
+          APKS=(build/app/outputs/apk/stacks/release/*-all-universal.apk)
+          [ "${#APKS[@]}" -eq 1 ] || { echo "Expected one APK, found ${#APKS[@]}"; ls -R build/app/outputs/apk || true; exit 1; }
+          mkdir -p dist
+          mv "${APKS[0]}" "dist/$FILE"
+          ls -la dist
+
+      - name: Check the app id and signature
+        env:
+          FILE: ${{ steps.version.outputs.file }}
+        run: |
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          BADGING=$("$AAPT" dump badging "dist/$FILE")
+          grep -E "^package:|^application-label:" <<<"$BADGING"
+          grep -q "package: name='com.hadsdawson.stacks'" <<<"$BADGING"
+          CERTS=$("$APKSIGNER" verify --print-certs "dist/$FILE" 2>&1) || { echo "$CERTS"; exit 1; }
+          grep -E "certificate (DN|SHA-256)" <<<"$CERTS" || echo "$CERTS"
+
+      - name: Attach the install file to this run
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.version.outputs.file }}
+          path: dist/${{ steps.version.outputs.file }}
+          retention-days: 14
+
+      - name: Publish a release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+          NAME: ${{ steps.version.outputs.name }}
+          BUILD: ${{ steps.version.outputs.build }}
+          FILE: ${{ steps.version.outputs.file }}
+        run: |
+          {
+            echo "Athenaeum $NAME, build $BUILD."
+            echo
+            echo "Built from $(git log -1 --format='%h: %s')."
+          } > notes.md
+          gh release create "$TAG" "dist/$FILE" \
+            --title "Athenaeum $NAME (build $BUILD)" \
+            --notes-file notes.md \
+            --target "$GITHUB_SHA" \
+            --latest
