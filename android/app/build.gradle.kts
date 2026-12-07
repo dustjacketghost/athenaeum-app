@@ -191,6 +191,7 @@ dependencies {
         add("githubImplementation", it)
         add("playstoreImplementation", it)
         add("devImplementation", it)
+        add("stacksImplementation", it)
     }
 }
 
