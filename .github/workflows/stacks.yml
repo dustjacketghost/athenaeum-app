@@ -1,4 +1,4 @@
-name: Dawson's Stacks build
+name: Athenaeum build
 
 # Pull requests: build the app to prove the change compiles, and attach the
 # install file to the run for testing.
@@ -49,7 +49,7 @@ jobs:
           echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
           echo "tag=v${VERSION_NAME}-${BUILD}" >> "$GITHUB_OUTPUT"
-          echo "file=dawsons-stacks-${VERSION_NAME}-${BUILD}-universal.apk" >> "$GITHUB_OUTPUT"
+          echo "file=athenaeum-${VERSION_NAME}-${BUILD}-universal.apk" >> "$GITHUB_OUTPUT"
 
       - name: Rename the app in its English text
         run: python3 scripts/stacks/rebrand.py
@@ -108,12 +108,12 @@ jobs:
           FILE: ${{ steps.version.outputs.file }}
         run: |
           {
-            echo "Dawson's Stacks $NAME, build $BUILD."
+            echo "Athenaeum $NAME, build $BUILD."
             echo
             echo "Built from $(git log -1 --format='%h: %s')."
           } > notes.md
           gh release create "$TAG" "dist/$FILE" \
-            --title "Dawson's Stacks $NAME (build $BUILD)" \
+            --title "Athenaeum $NAME (build $BUILD)" \
             --notes-file notes.md \
             --target "$GITHUB_SHA" \
             --latest

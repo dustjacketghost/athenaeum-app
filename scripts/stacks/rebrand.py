@@ -1,4 +1,4 @@
-"""Swaps the app's own name for "Dawson's Stacks" in the English text, at build time.
+"""Swaps the app's own name for "Athenaeum" in the English text, at build time.
 
 The build workflow runs this on a fresh checkout before `flutter gen-l10n`, so the
 source files stay identical to Absorb's and its updates merge without clashes.
@@ -9,7 +9,7 @@ import json
 import re
 from pathlib import Path
 
-APP_NAME = "Dawson's Stacks"
+APP_NAME = "Athenaeum"
 ARB = Path("lib/l10n/app_en.arb")
 
 # These keys use "Absorb" as the play-button verb, not as the app's name.

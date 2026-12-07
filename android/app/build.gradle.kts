@@ -77,12 +77,12 @@ android {
             resValue("string", "app_name", "Absorb Dev")
             proguardFiles("proguard-flutter-keep.pro")
         }
-        // Dawson's Stacks: a personal build with its own id, name and icons
+        // Athenaeum: a personal build with its own id, name and icons
         // (src/stacks/res), so it installs beside Absorb.
         create("stacks") {
             dimension = "distribution"
             applicationId = "com.hadsdawson.stacks"
-            resValue("string", "app_name", "Dawson\\'s Stacks")
+            resValue("string", "app_name", "Athenaeum")
             proguardFiles("proguard-flutter-keep.pro")
         }
         // GMS-free build for F-Droid: no Chromecast, Wear bridge, or in-app updater.
