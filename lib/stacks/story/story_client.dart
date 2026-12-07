@@ -10,6 +10,9 @@ abstract class StoryClient {
   /// [action] is `retry` or `cancel`.
   Future<Map<String, dynamic>> guideJob(int bookId, int? fileId, String action);
   Future<Map<String, dynamic>> guideMatch(int bookId, int? fileId, bool use);
+  Future<Map<String, dynamic>> seriesRecap(int bookId);
+  Future<Map<String, dynamic>> writeRecap(int bookId);
+  Future<Map<String, dynamic>> guideContent(int bookId);
 }
 
 class BookOrbitStoryClient implements StoryClient {
@@ -29,4 +32,10 @@ class BookOrbitStoryClient implements StoryClient {
   @override
   Future<Map<String, dynamic>> guideMatch(int bookId, int? fileId, bool use) =>
       api.stacksStoryGuideMatch(bookId, fileId, use);
+  @override
+  Future<Map<String, dynamic>> seriesRecap(int bookId) => api.stacksSeriesRecap(bookId);
+  @override
+  Future<Map<String, dynamic>> writeRecap(int bookId) => api.stacksWriteRecap(bookId);
+  @override
+  Future<Map<String, dynamic>> guideContent(int bookId) => api.stacksStoryGuideContent(bookId);
 }

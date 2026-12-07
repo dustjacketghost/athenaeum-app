@@ -45,6 +45,7 @@ import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
 import 'card_buttons.dart';
 import '../services/api_service.dart';
+import '../stacks/story/series_recap_card.dart';
 import '../stacks/story/story_client.dart';
 import '../stacks/story/story_guide_card.dart';
 import '../services/bookmark_preview_player.dart';
@@ -1504,6 +1505,13 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       ],
       if (bookOrbitOnline && auth.apiService is BookOrbitApiService && int.tryParse(widget.itemId) != null) ...[
         const SizedBox(height: 16),
+        SeriesRecapCard(
+          client: BookOrbitStoryClient(auth.apiService as BookOrbitApiService),
+          bookId: int.parse(widget.itemId),
+          cover: (id) => _stacksRecapCover(lib, id),
+          onOpenBook: (id) => showBookDetailSheet(context, '$id'),
+        ),
+        const SizedBox(height: 8),
         StoryGuideCard(
           client: BookOrbitStoryClient(auth.apiService as BookOrbitApiService),
           bookId: int.parse(widget.itemId),
@@ -1779,6 +1787,20 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     } else {
       showOverlayToast(context, l.failedToUpdateCheckConnection, icon: Icons.error_outline_rounded);
     }
+  }
+
+  Widget _stacksRecapCover(LibraryProvider lib, int bookId) {
+    final url = lib.getCoverUrl('$bookId', width: 200);
+    final placeholder = ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHigh);
+    if (url == null || url.startsWith('/')) return placeholder;
+    return CachedNetworkImage(
+      imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
+      imageUrl: url,
+      fit: BoxFit.cover,
+      httpHeaders: lib.mediaHeaders,
+      placeholder: (_, __) => placeholder,
+      errorWidget: (_, __, ___) => placeholder,
+    );
   }
 
   Widget _personalNoteBlock(ColorScheme cs, TextTheme tt, AuthProvider auth) {

@@ -44,4 +44,16 @@ extension StacksStoryApi on BookOrbitApiService {
   Future<Map<String, dynamic>> stacksStoryGuideMatch(int bookId, int? fileId, bool use) => _stacks(() async =>
       await _boPost('/books/$bookId/story-guide/match', {if (fileId != null) 'fileId': fileId, 'use': use})
           as Map<String, dynamic>);
+
+  /// `GET /books/:id/series-recap`: earlier books of each series, with recaps.
+  Future<Map<String, dynamic>> stacksSeriesRecap(int bookId) =>
+      _stacks(() async => await _boGet('/books/$bookId/series-recap') as Map<String, dynamic>);
+
+  /// `POST /books/:id/story-recap`: writes the book's recap from its guide.
+  Future<Map<String, dynamic>> stacksWriteRecap(int bookId) =>
+      _stacks(() async => await _boPost('/books/$bookId/story-recap', const {}, const Duration(minutes: 3)) as Map<String, dynamic>);
+
+  /// `GET /books/:id/story-guide/content`: the whole guide, from this book or a linked edition.
+  Future<Map<String, dynamic>> stacksStoryGuideContent(int bookId) =>
+      _stacks(() async => await _boGet('/books/$bookId/story-guide/content') as Map<String, dynamic>);
 }
