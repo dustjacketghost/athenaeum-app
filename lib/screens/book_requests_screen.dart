@@ -12,6 +12,7 @@ import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../services/book_requests.dart';
 import '../services/bookorbit_match.dart';
+import '../stacks/requests/stacks_request_row.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/book_detail_sheet.dart';
 import '../widgets/overlay_toast.dart';
@@ -871,6 +872,7 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
   Timer? _poll;
   int _generation = 0;
   final Set<int> _busy = {};
+  bool _autoDownloads = false;
 
   @override
   bool get wantKeepAlive => true;
@@ -879,6 +881,12 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
   void initState() {
     super.initState();
     reload();
+    final api = widget.api;
+    if (api is BookOrbitApiService) {
+      api.stacksAutomaticDownloads().then((on) {
+        if (mounted && on != _autoDownloads) setState(() => _autoDownloads = on);
+      });
+    }
   }
 
   @override
@@ -1226,7 +1234,20 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
               child: Text(widget.all ? l.breqAllEmpty : l.breqMineEmpty,
                   textAlign: TextAlign.center, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
             ),
-          for (final r in _items) _row(context, r),
+          if (_items.isNotEmpty)
+            Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(children: [
+                for (final (i, halves) in stacksPairRows(_items).indexed) ...[
+                  if (i > 0) Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.5)),
+                  _stacksRow(context, halves),
+                ],
+              ]),
+            ),
           if (_items.length < _total)
             Center(
               child: _loadingMore
@@ -1241,6 +1262,60 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
     );
   }
 
+  /// Dawson's Stacks: a row laid out like the fork's website list.
+  Widget _stacksRow(BuildContext context, List<BookRequest> halves) {
+    final l = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final first = halves.first;
+    return StacksRequestRow(
+      key: ValueKey('request-${first.id}'),
+      halves: halves,
+      cover: (r, w, h) => SizedBox(width: w, height: h, child: FittedBox(fit: BoxFit.cover, clipBehavior: Clip.hardEdge, child: _cover(context, r.coverUrl, width: w))),
+      requested: _age(l, first.createdAt),
+      requester: widget.all && first.requester.isNotEmpty ? first.requester : null,
+      automaticDownloads: _autoDownloads,
+      statusLabel: (status) => _statusLabel(l, status),
+      statusColor: (status) => _statusColor(cs, status),
+      outcome: (r) => _outcome(l, r),
+      canTrack: (r) => stacksCanTrack(r,
+          userId: _myId, canManage: widget.access.canManage, canSelfFulfil: widget.access.selfFulfill),
+      onTrack: _track,
+      onOpen: _openDetail,
+      busy: _busy,
+      step: (r) => _step(l, r),
+    );
+  }
+
+  Widget? _step(AppLocalizations l, BookRequest r) {
+    if (widget.all && widget.access.canManage && r.status == 'pending') {
+      return FilledButton(onPressed: () => _act(r, BookRequestAction.approve), child: Text(l.breqApprove));
+    }
+    if (_canFulfil(r) && r.status == 'needs_review') {
+      return FilledButton.tonal(onPressed: () => _review(r), child: Text(l.breqReviewButton));
+    }
+    if (_canFulfil(r) && canGrabBookRequest(r.status)) {
+      return FilledButton.tonal(
+        onPressed: () => _findRelease(r),
+        child: Text(r.status == 'failed' ? l.breqTryAnotherRelease : l.breqFindRelease),
+      );
+    }
+    return null;
+  }
+
+  Future<void> _track(BookRequest r, String? choice) async {
+    final api = widget.api;
+    if (api is! BookOrbitApiService) return;
+    setState(() => _busy.add(r.id));
+    final updated = await api.stacksSetTrackingStatus(r.id, choice);
+    if (!mounted) return;
+    setState(() {
+      _busy.remove(r.id);
+      if (updated != null) _replace(updated);
+    });
+    if (updated == null) showOverlayToast(context, 'Could not change the tracking status.');
+  }
+
+  // ignore: unused_element
   Widget _row(BuildContext context, BookRequest r) {
     final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
