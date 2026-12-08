@@ -1,8 +1,13 @@
+import 'dart:async';
+
+import 'package:absorb/services/api_service.dart';
 import 'package:absorb/stacks/story/constellations.dart';
 import 'package:absorb/stacks/story/constellations_follow.dart';
 import 'package:absorb/stacks/story/constellations_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'constellations_fixture.dart';
@@ -106,5 +111,36 @@ void main() {
     expect(find.textContaining('still in the first chapter'), findsOneWidget);
     expect(follow.on, isTrue);
     expect(store.saved[5], isNull);
+  });
+  testWidgets('shows that it is looking while it finds the spot', (tester) async {
+    final store = MemoryProgressStore();
+    final found = Completer<ListeningSection>();
+    final follow = ListeningFollow(find: (_) => found.future, isOn: () async => false, setOn: (_) async {});
+    await tester.pumpWidget(MaterialApp(
+      home: ConstellationsScreen(client: _client(), bookId: 5, store: store, follow: follow),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Follow my audiobook'));
+    await tester.pump();
+    expect(find.text('Finding where you are in the audiobook...'), findsOneWidget);
+    found.complete((section: null, problem: 'No EPUB here.'));
+    await tester.pumpAndSettle();
+    expect(find.text('No EPUB here.'), findsOneWidget);
+  });
+  testWidgets('offers to follow the audiobook only on a BookOrbit server', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SizedBox())));
+    final ctx = tester.element(find.byType(Scaffold));
+    showConstellations(ctx, null, client: _client(), bookId: 5, title: 'Harbour');
+    await tester.pumpAndSettle();
+    expect(find.text('Follow my audiobook'), findsNothing);
+
+    Navigator.of(ctx).pop();
+    await tester.pumpAndSettle();
+    final api = BookOrbitApiService(
+        baseUrl: 'http://orbit.test', token: '', httpClient: MockClient((_) async => http.Response('{}', 404)));
+    showConstellations(ctx, api, client: _client(), bookId: 5, title: 'Harbour');
+    await tester.pumpAndSettle();
+    expect(find.text('Follow my audiobook'), findsOneWidget);
   });
 }

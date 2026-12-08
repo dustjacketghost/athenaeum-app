@@ -36,8 +36,11 @@ class PrefsStoryProgressStore implements StoryProgressStore {
   }
 }
 
-void openConstellations(BuildContext context, {required StoryClient client, required int bookId, String? title}) {
-  final api = context.read<AuthProvider>().apiService;
+void openConstellations(BuildContext context, {required StoryClient client, required int bookId, String? title}) =>
+    showConstellations(context, context.read<AuthProvider>().apiService, client: client, bookId: bookId, title: title);
+
+void showConstellations(BuildContext context, ApiService? api,
+    {required StoryClient client, required int bookId, String? title}) {
   final follow = api is BookOrbitApiService
       ? ListeningFollow.prefs(bookId, (fileId) => findListeningSection(api, '$bookId', fileId))
       : null;

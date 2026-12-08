@@ -3,6 +3,7 @@ import 'package:absorb/stacks/listening/listening_help_sheet.dart';
 import 'package:absorb/stacks/listening/read_aloud.dart';
 import 'package:absorb/stacks/listening/where_was_i.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class FakeSpeaker implements Speaker {
@@ -107,5 +108,35 @@ void main() {
 
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
     expect(speaker.stops, 1);
+  });
+  testWidgets('the phone speaker hands the text to the phone and tells when it is done', (tester) async {
+    final calls = <String>[];
+    const channel = MethodChannel('flutter_tts');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      return 1;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+
+    final speaker = PhoneSpeaker();
+    await speaker.stop();
+    var done = 0;
+    await speaker.speak('Hello there', onDone: () => done++);
+    expect(calls, contains('speak'));
+    for (final method in ['speak.onComplete', 'speak.onCancel']) {
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter_tts',
+        const StandardMethodCodec().encodeMethodCall(MethodCall(method)),
+        (_) {},
+      );
+    }
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      'flutter_tts',
+      const StandardMethodCodec().encodeMethodCall(const MethodCall('speak.onError', 'no voice')),
+      (_) {},
+    );
+    expect(done, 3);
+    await speaker.stop();
+    expect(calls.where((c) => c == 'stop'), hasLength(1));
   });
 }

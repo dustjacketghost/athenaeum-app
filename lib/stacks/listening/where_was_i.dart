@@ -23,6 +23,69 @@ bool shouldOfferWhereWasI({required int? lastHeardMs, required DateTime now, req
   return now.difference(DateTime.fromMillisecondsSinceEpoch(lastHeardMs)) >= whereWasIGap;
 }
 
+/// The book's title and EPUB, when [item] has one to recap from.
+({String title, Map<String, dynamic> ebook})? whereWasIBook(Map<String, dynamic>? item) {
+  final ebook = resolveEbookFile(item);
+  if (ebook == null || ebookExtFromFile(ebook) != '.epub') return null;
+  final title = ((item?['media'] as Map?)?['metadata'] as Map?)?['title'] as String? ?? '';
+  return (title: title, ebook: ebook);
+}
+
+String _heardKey(String itemId) => 'stacks_last_heard_$itemId';
+
+/// When [itemId] was last heard on this phone, else when its progress was
+/// last saved.
+Future<int?> lastHeardAt(String itemId) async =>
+    await ScopedPrefs.getInt(_heardKey(itemId)) ?? await ProgressSyncService().getSavedTimestamp(itemId);
+
+Future<void> saveHeardAt(String itemId, int atMs) => ScopedPrefs.setInt(_heardKey(itemId), atMs);
+
+/// Keeps when each audiobook was last heard and notices one starting again
+/// after a break. Told about the player by [onPlayer].
+class WhereWasITracker {
+  final Future<int?> Function(String itemId) lastHeard;
+  final Future<void> Function(String itemId, int atMs) saveHeard;
+  final Future<void> Function(String itemId, DateTime lastHeard) offer;
+
+  WhereWasITracker({required this.lastHeard, required this.saveHeard, required this.offer});
+
+  String? _item;
+  bool _wasPlaying = false;
+  DateTime _lastSave = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// The player now holds [itemId] (null for none or a podcast), [playing]
+  /// or not, at [position] seconds. Returns the check started when playing
+  /// began, for tests to wait on.
+  Future<void>? onPlayer(String? itemId, bool playing, double position, DateTime now) {
+    if (itemId != _item) {
+      _item = itemId;
+      _wasPlaying = false;
+    }
+    if (itemId == null) return null;
+    Future<void>? started;
+    if (playing && !_wasPlaying) {
+      _lastSave = now;
+      started = _startedPlaying(itemId, position, now);
+    } else if ((playing && now.difference(_lastSave) > const Duration(minutes: 1)) || (!playing && _wasPlaying)) {
+      _lastSave = now;
+      saveHeard(itemId, now.millisecondsSinceEpoch);
+    }
+    _wasPlaying = playing;
+    return started;
+  }
+
+  Future<void> _startedPlaying(String itemId, double position, DateTime now) async {
+    final last = await lastHeard(itemId);
+    await saveHeard(itemId, now.millisecondsSinceEpoch);
+    if (!shouldOfferWhereWasI(lastHeardMs: last, now: now, position: position)) return;
+    try {
+      await offer(itemId, DateTime.fromMillisecondsSinceEpoch(last!));
+    } catch (e) {
+      debugPrint('[WhereWasI] $itemId: could not offer a recap: $e');
+    }
+  }
+}
+
 /// Dawson's Stacks: when an audiobook starts again after a few days away, a
 /// toast offers "Where was I?", which opens Listening help on a recap of
 /// where the listener stopped.
@@ -31,11 +94,7 @@ class WhereWasI {
   static final WhereWasI instance = WhereWasI._();
 
   bool _started = false;
-  String? _item;
-  bool _wasPlaying = false;
-  DateTime _lastSave = DateTime.fromMillisecondsSinceEpoch(0);
-
-  static String _key(String itemId) => 'stacks_last_heard_$itemId';
+  final _tracker = WhereWasITracker(lastHeard: lastHeardAt, saveHeard: saveHeardAt, offer: _offer);
 
   void start() {
     if (_started) return;
@@ -46,54 +105,50 @@ class WhereWasI {
   void _onPlayer() {
     final p = AudioPlayerService();
     final id = p.hasBook && p.currentEpisodeId == null ? p.currentItemId : null;
-    if (id != _item) {
-      _item = id;
-      _wasPlaying = false;
-    }
-    if (id == null) return;
-    final playing = p.isPlaying;
-    final now = DateTime.now();
-    if (playing && !_wasPlaying) {
-      _lastSave = now;
-      _startedPlaying(id, p.position.inMilliseconds / 1000.0, now);
-    } else if ((playing && now.difference(_lastSave) > const Duration(minutes: 1)) || (!playing && _wasPlaying)) {
-      _lastSave = now;
-      ScopedPrefs.setInt(_key(id), now.millisecondsSinceEpoch);
-    }
-    _wasPlaying = playing;
+    _tracker.onPlayer(id, p.isPlaying, p.position.inMilliseconds / 1000.0, DateTime.now());
   }
 
-  Future<void> _startedPlaying(String itemId, double position, DateTime now) async {
-    var last = await ScopedPrefs.getInt(_key(itemId));
-    last ??= await ProgressSyncService().getSavedTimestamp(itemId);
-    await ScopedPrefs.setInt(_key(itemId), now.millisecondsSinceEpoch);
-    if (!shouldOfferWhereWasI(lastHeardMs: last, now: now, position: position)) return;
-    try {
-      await _offer(itemId, DateTime.fromMillisecondsSinceEpoch(last));
-    } catch (e) {
-      debugPrint('[WhereWasI] $itemId: could not offer a recap: $e');
-    }
-  }
-
-  Future<void> _offer(String itemId, DateTime lastHeard) async {
+  static Future<void> _offer(String itemId, DateTime lastHeard) async {
     final ctx = rootNavigatorKey.currentContext;
     if (ctx == null || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
     final api = ctx.read<AuthProvider>().apiService;
     if (api is! BookOrbitApiService) return;
-    final item = await api.getLibraryItem(itemId);
-    final ebook = resolveEbookFile(item);
-    if (ebook == null || ebookExtFromFile(ebook) != '.epub') return;
-    final info = await BookOrbitListeningHelpClient(api).info();
-    if (info == null || !info.enabled) return;
-    final title = ((item?['media'] as Map?)?['metadata'] as Map?)?['title'] as String? ?? '';
-    final days = DateTime.now().difference(lastHeard).inDays;
-    final shown = rootNavigatorKey.currentContext;
-    if (shown == null || !shown.mounted) return;
-    showOverlayToast(shown, "It's been $days days. Tap for where you left off.", icon: Icons.history_edu_rounded,
-        onTap: () {
-      final open = rootNavigatorKey.currentContext;
-      if (open == null) return;
-      launchListeningHelp(open, itemId: itemId, title: title, ebookFile: ebook, autoAsk: ListeningAsk.whatHappened);
-    });
+    await offerWhereWasI(
+      itemId: itemId,
+      lastHeard: lastHeard,
+      now: DateTime.now(),
+      item: () => api.getLibraryItem(itemId),
+      info: () => BookOrbitListeningHelpClient(api).info(),
+      context: () => rootNavigatorKey.currentContext,
+      open: launchListeningHelp,
+    );
   }
+}
+
+/// Shows the "Where was I?" toast for [itemId] when listening help can answer
+/// for it; tapping it opens [open] on a recap of where the listener stopped.
+Future<void> offerWhereWasI({
+  required String itemId,
+  required DateTime lastHeard,
+  required DateTime now,
+  required Future<Map<String, dynamic>?> Function() item,
+  required Future<ListeningHelpInfo?> Function() info,
+  required BuildContext? Function() context,
+  required Future<void> Function(BuildContext context,
+          {required String itemId, required String title, required Map<String, dynamic>? ebookFile, ListeningAsk? autoAsk})
+      open,
+}) async {
+  final book = whereWasIBook(await item());
+  if (book == null) return;
+  final help = await info();
+  if (help == null || !help.enabled) return;
+  final shown = context();
+  if (shown == null || !shown.mounted) return;
+  final days = now.difference(lastHeard).inDays;
+  showOverlayToast(shown, "It's been $days days. Tap for where you left off.", icon: Icons.history_edu_rounded,
+      onTap: () {
+    final ctx = context();
+    if (ctx == null) return;
+    open(ctx, itemId: itemId, title: book.title, ebookFile: book.ebook, autoAsk: ListeningAsk.whatHappened);
+  });
 }
