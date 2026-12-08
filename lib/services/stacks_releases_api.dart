@@ -42,6 +42,18 @@ extension StacksReleasesApi on BookOrbitApiService {
   Future<Map<String, dynamic>> stacksSaveReleaseSettings(Map<String, dynamic> settings) =>
       _stacks(() async => await _boPut('/new-releases/settings', settings) as Map<String, dynamic>);
 
+  /// The server's "Amazon links" store, for Amazon badges. amazon.com when it can't be read.
+  Future<String> stacksAmazonDomain() async {
+    try {
+      final res = await _boGet('/metadata-preferences/provider-links');
+      final domain = res is Map ? res['amazonDomain'] : null;
+      return domain is String && domain.trim().isNotEmpty ? domain.trim() : 'amazon.com';
+    } catch (e) {
+      debugPrint('[Stacks] amazon domain: $e');
+      return 'amazon.com';
+    }
+  }
+
   Future<bool> stacksCanRequestBooks() async {
     try {
       return await _can('book_request_access');

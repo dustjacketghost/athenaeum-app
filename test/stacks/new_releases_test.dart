@@ -81,6 +81,8 @@ class FakeReleases implements NewReleasesClient {
     calls.add('settings $settings');
     return {'delivery': settings['delivery'], 'retentionDays': settings['retentionDays'] ?? 30};
   }
+  @override
+  Future<String> amazonDomain() async => 'amazon.co.uk';
 }
 
 final today = DateTime(2026, 12, 7);
