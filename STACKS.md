@@ -32,6 +32,9 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   being heard (found by transcribing the last few seconds, else estimated a
   little early). Needs the fork server's `POST /reading-help` and reading help
   turned on in its AI settings.
+- **Reading help in the reader.** Selecting text in an EPUB shows a Reading
+  help button: "Who or what is ...?" for a short selection and "Explain this
+  passage" for any, from the pages up to the selection only.
 
 ## Installing on a phone
 

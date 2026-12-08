@@ -1,8 +1,17 @@
 import '../../services/api_service.dart';
 
-/// Dawson's Stacks: the two questions the player can ask about the book
-/// being heard.
-enum ListeningAsk { whatHappened, whoIs }
+/// Dawson's Stacks: the questions reading help can be asked: in the player
+/// about the book being heard, or in the reader about the words selected.
+enum ListeningAsk {
+  /// The last few minutes heard.
+  whatHappened,
+
+  /// Who or what a name is, so far.
+  whoIs,
+
+  /// What happens in the passage selected in the reader.
+  explain,
+}
 
 /// The server's reading help, from `app-info`.
 class ListeningHelpInfo {
@@ -86,7 +95,11 @@ Map<String, dynamic> readingHelpRequest({
   bool careful = false,
 }) =>
     {
-      'kind': ask == ListeningAsk.whoIs ? 'term' : 'recap-stop',
+      'kind': switch (ask) {
+        ListeningAsk.whoIs => 'term',
+        ListeningAsk.whatHappened => 'recap-stop',
+        ListeningAsk.explain => 'recap-note',
+      },
       'fileId': fileId,
       'language': language,
       if (careful) 'careful': true,

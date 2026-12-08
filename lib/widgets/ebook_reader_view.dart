@@ -1,4 +1,5 @@
 import '../utils/app_platform.dart';
+import '../stacks/listening/reading_help_selection.dart';
 import 'expressive.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -2797,6 +2798,17 @@ class EbookReaderViewState extends State<EbookReaderView> with WidgetsBindingObs
     // English lookup sheet only when the device has nothing to offer.
     if (await NativeDictionary.define(word)) return;
     if (mounted) showDictionarySheet(context, word);
+  }
+
+  /// Dawson's Stacks: who or what the selection is, or what the passage
+  /// means, from the pages up to it.
+  void _readingHelpSelection() {
+    final text = _selectionText;
+    final cfi = _selectionCfi;
+    if (text == null || cfi == null) return;
+    _dismissSelection();
+    launchSelectionHelp(context,
+        itemId: widget.itemId, title: widget.title, ebookFile: widget.ebookFile, selection: text, cfi: cfi);
   }
 
   void _translateSelection() {
@@ -8633,6 +8645,12 @@ class EbookReaderViewState extends State<EbookReaderView> with WidgetsBindingObs
                                 onPressed: _translateSelection,
                                 tooltip: AppLocalizations.of(context)!.readerTooltipTranslate,
                               ),
+                              if (readingHelpOffered(context, widget.ebookFile))
+                                IconButton(
+                                  icon: Icon(Icons.psychology_alt_rounded, color: cs.onSurfaceVariant),
+                                  onPressed: _readingHelpSelection,
+                                  tooltip: 'Reading help',
+                                ),
                               if (_transcriptionOn || _useNarration)
                                 IconButton(
                                   icon: Icon(

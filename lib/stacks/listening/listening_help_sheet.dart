@@ -14,6 +14,7 @@ Future<void> showListeningHelpSheet(
   required int fileId,
   required String title,
   required PrepareAsk prepare,
+  String? selection,
 }) {
   final language = Localizations.maybeLocaleOf(context)?.toLanguageTag() ?? 'en';
   return showModalBottomSheet<void>(
@@ -23,7 +24,8 @@ Future<void> showListeningHelpSheet(
     showDragHandle: true,
     builder: (ctx) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-      child: ListeningHelpPanel(client: client, fileId: fileId, title: title, prepare: prepare, language: language),
+      child: ListeningHelpPanel(
+          client: client, fileId: fileId, title: title, prepare: prepare, language: language, selection: selection),
     ),
   );
 }
@@ -35,6 +37,10 @@ class ListeningHelpPanel extends StatefulWidget {
   final PrepareAsk prepare;
   final String language;
 
+  /// The words selected in the reader. Set, the panel asks about them
+  /// instead of about the book being heard.
+  final String? selection;
+
   const ListeningHelpPanel({
     super.key,
     required this.client,
@@ -42,6 +48,7 @@ class ListeningHelpPanel extends StatefulWidget {
     required this.title,
     required this.prepare,
     this.language = 'en',
+    this.selection,
   });
 
   @override
@@ -89,6 +96,13 @@ class _ListeningHelpPanelState extends State<ListeningHelpPanel> {
 
   void _whatHappened() => _start(ListeningAsk.whatHappened, null);
 
+  void _whoIsSelection() => _start(ListeningAsk.whoIs, _selectionTerm);
+
+  void _explainSelection() => _start(ListeningAsk.explain, null);
+
+  String get _selectionTerm =>
+      (widget.selection ?? '').trim().replaceAll(RegExp(r'''^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$''', unicode: true), '');
+
   void _whoIs() {
     final term = _term.text.trim();
     if (term.isEmpty) return;
@@ -105,7 +119,7 @@ class _ListeningHelpPanelState extends State<ListeningHelpPanel> {
       _note = null;
       _done = false;
       _askedCarefully = false;
-      _step = 'Finding your spot in the ebook...';
+      _step = widget.selection == null ? 'Finding your spot in the ebook...' : 'Reading the pages so far...';
     });
     PreparedAsk prepared;
     try {
@@ -150,7 +164,7 @@ class _ListeningHelpPanelState extends State<ListeningHelpPanel> {
   void _send({required bool careful}) {
     final last = _last!;
     final notes = [
-      if (last.prepared.estimated) 'Your spot was estimated from how far through the audiobook you are.',
+      if (last.prepared.estimated && widget.selection == null) 'Your spot was estimated from how far through the audiobook you are.',
       if (last.prepared.matched != null && last.prepared.matched!.toLowerCase() != last.term?.toLowerCase())
         'Found as "${last.prepared.matched}".',
     ];
@@ -226,11 +240,14 @@ class _ListeningHelpPanelState extends State<ListeningHelpPanel> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Listening help', style: tt.titleLarge),
+          Text(widget.selection == null ? 'Listening help' : 'Reading help', style: tt.titleLarge),
           const SizedBox(height: 2),
           Text(widget.title, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis),
           const SizedBox(height: 4),
-          Text('Uses only what you have heard so far, so nothing is spoiled.',
+          Text(
+              widget.selection == null
+                  ? 'Uses only what you have heard so far, so nothing is spoiled.'
+                  : 'Uses only the pages up to here, so nothing is spoiled.',
               style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
           const SizedBox(height: 16),
           ..._body(cs, tt),
@@ -248,6 +265,36 @@ class _ListeningHelpPanelState extends State<ListeningHelpPanel> {
             style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
       ];
     }
+    return [
+      if (widget.selection != null) ..._selectionActions(tt, cs) else ..._listeningActions(),
+      const SizedBox(height: 16),
+      ..._result(info, tt, cs),
+    ];
+  }
+
+  List<Widget> _selectionActions(TextTheme tt, ColorScheme cs) {
+    final term = _selectionTerm;
+    return [
+      Text('"${widget.selection!.trim()}"',
+          style: tt.bodyMedium?.copyWith(fontStyle: FontStyle.italic), maxLines: 4, overflow: TextOverflow.ellipsis),
+      const SizedBox(height: 12),
+      if (isTermSelection(widget.selection!) && term.isNotEmpty) ...[
+        FilledButton.tonalIcon(
+          onPressed: _busy ? null : _whoIsSelection,
+          icon: const Icon(Icons.person_search_rounded),
+          label: Text('Who or what is "$term"?', maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+        const SizedBox(height: 8),
+      ],
+      FilledButton.tonalIcon(
+        onPressed: _busy ? null : _explainSelection,
+        icon: const Icon(Icons.lightbulb_outline_rounded),
+        label: const Text('Explain this passage'),
+      ),
+    ];
+  }
+
+  List<Widget> _listeningActions() {
     return [
       FilledButton.tonalIcon(
         onPressed: _busy ? null : _whatHappened,
@@ -272,7 +319,11 @@ class _ListeningHelpPanelState extends State<ListeningHelpPanel> {
           ),
         ),
       ),
-      const SizedBox(height: 16),
+    ];
+  }
+
+  List<Widget> _result(ListeningHelpInfo info, TextTheme tt, ColorScheme cs) {
+    return [
       if (_step != null)
         Row(children: [
           const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),

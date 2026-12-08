@@ -72,6 +72,13 @@ void main() {
     expect(found.passages, ['Ada and Ada and Ada.']);
   });
 
+  test('isTermSelection takes short names only', () {
+    expect(isTermSelection(' Ada Vance '), isTrue);
+    expect(isTermSelection(''), isFalse);
+    expect(isTermSelection('one two three four five six seven eight nine'), isFalse);
+    expect(isTermSelection('x' * 121), isFalse);
+  });
+
   group('preparePassages', () {
     final sections = ['${filler(100)} Ada arrived.', 'Ada spoke. ${filler(100)} Ada left. Ada returned.'];
     String text(int i) => sections[i];
@@ -92,6 +99,21 @@ void main() {
       expect(p.estimated, isTrue);
       expect(p.passages, hasLength(1));
       expect(p.passages.single, isNot(contains('Ada left')));
+    });
+
+    test('explains a selection with the text just before it, and nothing after', () {
+      final end = sections[1].indexOf('Ada left') + 'Ada left.'.length;
+      final p = preparePassages(
+          sectionText: text,
+          sectionLengths: lengths,
+          hit: (si: 1, e: end),
+          near: 0,
+          ask: ListeningAsk.explain,
+          budget: 28000,
+          selectionLength: 9);
+      expect(p.passages.single.endsWith('Ada left.'), isTrue);
+      expect(p.passages.single, contains('Ada arrived.'));
+      expect(p.passages.single, isNot(contains('returned')));
     });
 
     test('says when there is too little or nothing to go on', () {
