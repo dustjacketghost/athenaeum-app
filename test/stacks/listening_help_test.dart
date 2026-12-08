@@ -106,7 +106,7 @@ void main() {
 
   testWidgets('says the server needs an update when it has no reading help', (tester) async {
     await pumpPanel(tester, FakeHelpClient(null), (a, t, b, s) async => const PreparedAsk());
-    expect(find.textContaining('Update Dawson'), findsOneWidget);
+    expect(find.textContaining('Update your Athenaeum'), findsOneWidget);
   });
 
   testWidgets('asks who someone is and offers a careful answer', (tester) async {

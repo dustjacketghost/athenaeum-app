@@ -38,7 +38,7 @@ class WhatsNewPrompt {
 
     final beta = betaNumberFor(info.version);
     final tag = 'v${info.version}-$build';
-    final url = Uri.parse('https://github.com/hadsdawson/dawsons-stacks-app/releases/tag/$tag');
+    final url = Uri.parse('https://github.com/hadsdawson/athenaeum-app/releases/tag/$tag');
 
     // Let launch settle so this doesn't land on top of the first frames.
     await Future.delayed(const Duration(milliseconds: 1200));

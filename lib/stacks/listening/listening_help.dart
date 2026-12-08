@@ -118,6 +118,6 @@ String readingHelpErrorText(String? code) => switch (code) {
       'READING_HELP_TIMEOUT' => 'The AI took too long to answer. Try again.',
       'READING_HELP_REFUSED' => 'The AI declined to answer about this part of the book.',
       'READING_HELP_TOO_LONG' => 'That was more text than the AI model takes.',
-      'READING_HELP_MISSING' => "Your server doesn't have listening help yet. Update Dawson's Stacks and try again.",
+      'READING_HELP_MISSING' => "Your server doesn't have listening help yet. Update your Athenaeum server and try again.",
       _ => "The AI couldn't answer. Try again.",
     };
