@@ -153,6 +153,16 @@ List<String> _pick(List<String> windows, int budget) {
   return [for (var i = 0; i < windows.length; i++) if (kept.contains(i)) windows[i]];
 }
 
+/// Text before a selected passage sent with it, so the model knows who is
+/// there and who is speaking.
+const int explainContextChars = 1500;
+
+/// Whether a selection is short enough to ask who or what it is.
+bool isTermSelection(String text) {
+  final t = text.trim();
+  return t.isNotEmpty && t.length <= 120 && t.split(RegExp(r'\s+')).length <= 8;
+}
+
 /// How far back from the estimated spot to start when the words just heard
 /// couldn't be placed: audiobook time and ebook length don't line up
 /// exactly, and too early is better than a spoiler.
@@ -170,11 +180,17 @@ PreparedAsk preparePassages({
   required ListeningAsk ask,
   String? term,
   required int budget,
+  int selectionLength = 0,
 }) {
   if (sectionLengths.isEmpty) return const PreparedAsk(problem: PrepareProblem.unreadable);
   final estimated = hit == null;
   final spot = hit != null ? (si: hit.si, offset: hit.e) : spotAtFraction(sectionLengths, near - estimateMargin);
   final heard = heardSections([for (var i = 0; i <= spot.si; i++) sectionText(i)], spot.si, spot.offset);
+  if (ask == ListeningAsk.explain) {
+    final passage = lastStretch(heard, maxChars: (selectionLength + explainContextChars).clamp(2000, maxPassageChars));
+    if (passage == null) return const PreparedAsk(problem: PrepareProblem.unreadable);
+    return PreparedAsk(passages: [passage], estimated: estimated);
+  }
   if (ask == ListeningAsk.whatHappened) {
     final stretch = lastStretch(heard);
     if (stretch == null || stretch.length < 200) return const PreparedAsk(problem: PrepareProblem.tooEarly);

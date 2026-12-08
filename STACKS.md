@@ -32,6 +32,18 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   being heard (found by transcribing the last few seconds, else estimated a
   little early). Needs the fork server's `POST /reading-help` and reading help
   turned on in its AI settings.
+- **Reading help in the reader.** Selecting text in an EPUB shows a Reading
+  help button: "Who or what is ...?" for a short selection and "Explain this
+  passage" for any, from the pages up to the selection only.
+- **Recaps you can hear.** "Listen" on "Previously in this series" and on
+  reading help answers reads them with the phone's voice (`flutter_tts`; the
+  stacks flavor's manifest declares the TTS service query), pausing the
+  audiobook meanwhile. "Where was I?": an audiobook played again after 3+ days
+  away offers a toast that opens Listening help on a recap of where you stopped.
+- **Constellations follows the audiobook.** "Follow my audiobook" sets the
+  chapter to the last one finished before the spot being heard (found as for
+  Listening help) and keeps doing so each time Constellations opens, until a
+  chapter is picked by hand. Only when the guide was built from this book's EPUB.
 
 ## Installing on a phone
 

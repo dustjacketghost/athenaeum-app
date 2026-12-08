@@ -25,9 +25,10 @@ class FakeHelpClient implements ListeningHelpClient {
   }
 }
 
-Future<void> pumpPanel(WidgetTester tester, ListeningHelpClient client, PrepareAsk prepare) async {
+Future<void> pumpPanel(WidgetTester tester, ListeningHelpClient client, PrepareAsk prepare, {String? selection}) async {
   await tester.pumpWidget(MaterialApp(
-    home: Scaffold(body: ListeningHelpPanel(client: client, fileId: 7, title: 'The Book', prepare: prepare)),
+    home: Scaffold(
+        body: ListeningHelpPanel(client: client, fileId: 7, title: 'The Book', prepare: prepare, selection: selection)),
   ));
   await tester.pumpAndSettle();
 }
@@ -42,6 +43,7 @@ void main() {
       readingHelpRequest(ask: ListeningAsk.whatHappened, fileId: 3, language: 'en', passages: ['p']),
       {'kind': 'recap-stop', 'fileId': 3, 'language': 'en', 'passages': ['p']},
     );
+    expect(readingHelpRequest(ask: ListeningAsk.explain, fileId: 3, language: 'en', passages: ['p'])['kind'], 'recap-note');
   });
 
   test('error codes have plain words', () {
@@ -190,6 +192,38 @@ void main() {
     await tester.tap(find.text('What just happened?'));
     await tester.pumpAndSettle();
     expect(find.textContaining("couldn't answer"), findsOneWidget);
+  });
+
+  testWidgets('in the reader, asks about the selected words', (tester) async {
+    final client = FakeHelpClient(const ListeningHelpInfo(enabled: true, careful: false));
+    client.events = (req) => [
+          {'type': 'done', 'text': req['kind'] == 'term' ? 'Ada is a pilot.' : 'Ada lands the plane.', 'cached': true, 'careful': false},
+        ];
+    final asks = <(ListeningAsk, String?)>[];
+    await pumpPanel(tester, client, (ask, term, b, step) async {
+      asks.add((ask, term));
+      return const PreparedAsk(passages: ['Ada flew.'], estimated: true);
+    }, selection: '"Ada,"');
+
+    expect(find.text('Reading help'), findsOneWidget);
+    expect(find.text('What just happened?'), findsNothing);
+    await tester.tap(find.text('Who or what is "Ada"?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ada is a pilot.'), findsOneWidget);
+    expect(find.textContaining('estimated'), findsNothing);
+    await tester.tap(find.text('Explain this passage'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ada lands the plane.'), findsOneWidget);
+    expect(asks, [(ListeningAsk.whoIs, 'Ada'), (ListeningAsk.explain, null)]);
+    expect(client.asked.last['kind'], 'recap-note');
+  });
+
+  testWidgets('a long selection is only explained', (tester) async {
+    final client = FakeHelpClient(const ListeningHelpInfo(enabled: true, careful: false));
+    await pumpPanel(tester, client, (a, t, b, s) async => const PreparedAsk(),
+        selection: 'She looked out over the water and thought of everything they had lost on the way here.');
+    expect(find.textContaining('Who or what'), findsNothing);
+    expect(find.text('Explain this passage'), findsOneWidget);
   });
 
   testWidgets('the sheet opens from a button', (tester) async {

@@ -1,10 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../providers/auth_provider.dart';
 import '../../services/api_service.dart';
+import '../listening/listening_spot.dart';
 import 'constellations.dart';
+import 'constellations_follow.dart';
 import 'story_client.dart';
 
 /// Where the last chapter the reader finished is kept, per book.
@@ -32,10 +36,17 @@ class PrefsStoryProgressStore implements StoryProgressStore {
   }
 }
 
-void openConstellations(BuildContext context, {required StoryClient client, required int bookId, String? title}) {
+void openConstellations(BuildContext context, {required StoryClient client, required int bookId, String? title}) =>
+    showConstellations(context, context.read<AuthProvider>().apiService, client: client, bookId: bookId, title: title);
+
+void showConstellations(BuildContext context, ApiService? api,
+    {required StoryClient client, required int bookId, String? title}) {
+  final follow = api is BookOrbitApiService
+      ? ListeningFollow.prefs(bookId, (fileId) => findListeningSection(api, '$bookId', fileId))
+      : null;
   Navigator.of(context).push(
     MaterialPageRoute(
-      builder: (_) => ConstellationsScreen(client: client, bookId: bookId, title: title),
+      builder: (_) => ConstellationsScreen(client: client, bookId: bookId, title: title, follow: follow),
     ),
   );
 }
@@ -48,12 +59,16 @@ class ConstellationsScreen extends StatefulWidget {
   final String? title;
   final StoryProgressStore store;
 
+  /// Following the audiobook's spot, where the book can be listened to.
+  final ListeningFollow? follow;
+
   const ConstellationsScreen({
     super.key,
     required this.client,
     required this.bookId,
     this.title,
     this.store = const PrefsStoryProgressStore(),
+    this.follow,
   });
 
   @override
@@ -68,6 +83,10 @@ class _ConstellationsScreenState extends State<ConstellationsScreen> {
   List<ChapterOption> _options = const [];
   StoryProgress? _progress;
   ConstellationView? _view;
+  int? _guideFileId;
+  bool _following = false;
+  bool _finding = false;
+  String? _followNote;
 
   @override
   void initState() {
@@ -88,9 +107,12 @@ class _ConstellationsScreenState extends State<ConstellationsScreen> {
           return;
         }
         _guide = guide;
+        _guideFileId = (content['fileId'] as num?)?.toInt();
         _options = chapterOptions(guide);
         _setProgress(results[1] as StoryProgress?);
       });
+      final follow = widget.follow;
+      if (follow != null && _guide != null && await follow.isOn()) await _catchUp();
     } on StacksApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -127,8 +149,61 @@ class _ConstellationsScreenState extends State<ConstellationsScreen> {
       builder: (context) => _ChapterPicker(options: _options, current: _progress),
     );
     if (picked == null || !mounted) return;
-    setState(() => _setProgress(picked));
+    setState(() {
+      _setProgress(picked);
+      _following = false;
+      _followNote = null;
+    });
     await widget.store.write(widget.bookId, picked);
+    await widget.follow?.setOn(false);
+  }
+
+  /// Moves the chapter to the last one finished before the spot being heard,
+  /// and keeps doing so each time the screen opens.
+  Future<void> _catchUp() async {
+    final follow = widget.follow;
+    final fileId = _guideFileId;
+    if (follow == null || _finding) return;
+    setState(() {
+      _finding = true;
+      _followNote = null;
+    });
+    ListeningSection found;
+    try {
+      found = fileId == null
+          ? (section: null, problem: "Couldn't tell which copy of the book the story guide was built from.")
+          : await follow.find(fileId);
+    } catch (e) {
+      debugPrint('[Stacks] constellations could not find the listening spot for ${widget.bookId}: $e');
+      found = (section: null, problem: "Couldn't find where you are in the audiobook.");
+    }
+    if (!mounted) return;
+    final section = found.section;
+    final finished = section == null ? null : lastFinishedBefore(_options, section);
+    setState(() {
+      _finding = false;
+      if (section == null) {
+        _followNote = found.problem;
+        _following = false;
+      } else if (finished == null) {
+        _followNote = "You're still in the first chapter, so there's nothing to show yet.";
+        _following = true;
+      } else {
+        _setProgress(StoryProgress.upTo(finished.s));
+        _following = true;
+      }
+    });
+    if (section == null) return;
+    await follow.setOn(true);
+    if (finished != null) await widget.store.write(widget.bookId, StoryProgress.upTo(finished.s));
+  }
+
+  Future<void> _stopFollowing() async {
+    setState(() {
+      _following = false;
+      _followNote = null;
+    });
+    await widget.follow?.setOn(false);
   }
 
   String get _progressLabel {
@@ -223,6 +298,7 @@ class _ConstellationsScreenState extends State<ConstellationsScreen> {
             ),
           ),
         ),
+        if (widget.follow != null) _followRow(cs, tt),
         if (view == null)
           Expanded(child: _message('Pick the last chapter you finished to see the characters so far.', cs, tt))
         else ...[
@@ -262,6 +338,56 @@ class _ConstellationsScreenState extends State<ConstellationsScreen> {
       ),
     ),
   );
+}
+
+extension on _ConstellationsScreenState {
+  Widget _followRow(ColorScheme cs, TextTheme tt) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 2, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (_finding)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                  child: Row(children: [
+                    const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                    const SizedBox(width: 8),
+                    Text('Finding where you are in the audiobook...',
+                        style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                  ]),
+                )
+              else if (_following) ...[
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Icon(Icons.headphones_rounded, size: 16, color: cs.primary),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text('Following your audiobook',
+                      style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                ),
+                TextButton(onPressed: _catchUp, child: const Text('Update')),
+                TextButton(onPressed: _stopFollowing, child: const Text('Stop')),
+              ] else
+                TextButton.icon(
+                  onPressed: _catchUp,
+                  icon: const Icon(Icons.headphones_rounded, size: 18),
+                  label: const Text('Follow my audiobook'),
+                ),
+            ],
+          ),
+          if (_followNote != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 0, 4),
+              child: Text(_followNote!, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ChapterPicker extends StatelessWidget {
