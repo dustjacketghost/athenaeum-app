@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'stacks/listening/where_was_i.dart';
 import 'dart:io';
 import 'dart:ui';
 // Flutter 3.44 moved CupertinoPageTransitionsBuilder from material.dart to
@@ -262,6 +263,7 @@ void main(List<String> args) async {
   if (!AppPlatform.isWeb) HttpOverrides.global = _CertOverrides();
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
   ReadListenSync.instance.start();
+  WhereWasI.instance.start();
   WindowsMediaControls.instance.start();
   BookOrbitApiService.placeReadingSpot = NarrationService.readingSpotSeconds;
   wireBoPasswordSession();

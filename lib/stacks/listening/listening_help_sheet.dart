@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'listening_help.dart';
 import 'listening_passages.dart';
+import 'read_aloud.dart';
 
 /// Dawson's Stacks: "Listening help" in the player. Asks reading help "What
 /// just happened?" or "Who is ...?" about the audiobook being heard, using
@@ -15,6 +16,7 @@ Future<void> showListeningHelpSheet(
   required String title,
   required PrepareAsk prepare,
   String? selection,
+  ListeningAsk? autoAsk,
 }) {
   final language = Localizations.maybeLocaleOf(context)?.toLanguageTag() ?? 'en';
   return showModalBottomSheet<void>(
@@ -25,7 +27,7 @@ Future<void> showListeningHelpSheet(
     builder: (ctx) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
       child: ListeningHelpPanel(
-          client: client, fileId: fileId, title: title, prepare: prepare, language: language, selection: selection),
+          client: client, fileId: fileId, title: title, prepare: prepare, language: language, selection: selection, autoAsk: autoAsk),
     ),
   );
 }
@@ -41,6 +43,12 @@ class ListeningHelpPanel extends StatefulWidget {
   /// instead of about the book being heard.
   final String? selection;
 
+  /// Asked as soon as the panel opens, as "Where was I?" does.
+  final ListeningAsk? autoAsk;
+
+  /// Reads answers aloud; the phone's voice unless a test gives another.
+  final ReadAloud? readAloud;
+
   const ListeningHelpPanel({
     super.key,
     required this.client,
@@ -49,6 +57,8 @@ class ListeningHelpPanel extends StatefulWidget {
     required this.prepare,
     this.language = 'en',
     this.selection,
+    this.autoAsk,
+    this.readAloud,
   });
 
   @override
@@ -75,8 +85,11 @@ class _ListeningHelpPanelState extends State<ListeningHelpPanel> {
     _loadInfo();
   }
 
+  ReadAloud get _reader => widget.readAloud ?? ReadAloud.instance;
+
   @override
   void dispose() {
+    if (_answer.isNotEmpty && _reader.isSpeaking(_answer)) _reader.stop();
     _stream?.cancel();
     _term.dispose();
     super.dispose();
@@ -92,6 +105,8 @@ class _ListeningHelpPanelState extends State<ListeningHelpPanel> {
       _info = info;
       _infoLoaded = true;
     });
+    final ask = widget.autoAsk;
+    if (ask != null && info != null && info.enabled) _start(ask, null);
   }
 
   void _whatHappened() => _start(ListeningAsk.whatHappened, null);
@@ -342,16 +357,17 @@ class _ListeningHelpPanelState extends State<ListeningHelpPanel> {
         const SizedBox(height: 8),
         Text(_note!, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
       ],
-      if (_done && info.careful && !_askedCarefully) ...[
+      if (_done) ...[
         const SizedBox(height: 4),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: _askCarefully,
-            icon: const Icon(Icons.psychology_alt_rounded),
-            label: const Text('Ask more carefully'),
-          ),
-        ),
+        Wrap(spacing: 4, children: [
+          ReadAloudButton(text: _answer, readAloud: widget.readAloud),
+          if (info.careful && !_askedCarefully)
+            TextButton.icon(
+              onPressed: _askCarefully,
+              icon: const Icon(Icons.psychology_alt_rounded),
+              label: const Text('Ask more carefully'),
+            ),
+        ]),
       ],
     ];
   }

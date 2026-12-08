@@ -26,6 +26,7 @@ Future<void> launchListeningHelp(
   required String itemId,
   required String title,
   required Map<String, dynamic>? ebookFile,
+  ListeningAsk? autoAsk,
 }) async {
   final l = AppLocalizations.of(context)!;
   final api = context.read<AuthProvider>().apiService;
@@ -47,6 +48,7 @@ Future<void> launchListeningHelp(
     client: BookOrbitListeningHelpClient(api),
     fileId: fileId,
     title: title,
+    autoAsk: autoAsk,
     prepare: (ask, term, budget, onStep) => _prepare(api, itemId, title, ebookFile, ask, term, budget, onStep),
   );
 }

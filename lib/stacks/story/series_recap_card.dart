@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../services/api_service.dart';
+import '../listening/read_aloud.dart';
 import 'series_recap.dart';
 import 'story_client.dart';
 
@@ -298,6 +299,7 @@ class _RecapBookTileState extends State<_RecapBookTile> {
         ),
       const SizedBox(height: 10),
       Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        ReadAloudButton(text: spokenRecap(recap.text)),
         if (recap.writtenAt != null)
           Text('Written ${DateFormat.yMMMd().format(recap.writtenAt!.toLocal())}',
               style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),

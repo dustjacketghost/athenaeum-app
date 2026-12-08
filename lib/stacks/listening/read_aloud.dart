@@ -1,0 +1,112 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+
+import '../../services/audio_player_service.dart';
+
+/// What reads text aloud: the phone's own text-to-speech, or a stand-in in
+/// tests.
+abstract class Speaker {
+  Future<void> speak(String text, {required void Function() onDone});
+  Future<void> stop();
+}
+
+class PhoneSpeaker implements Speaker {
+  FlutterTts? _tts;
+
+  @override
+  Future<void> speak(String text, {required void Function() onDone}) async {
+    final tts = _tts ??= FlutterTts();
+    tts.setCompletionHandler(onDone);
+    tts.setCancelHandler(onDone);
+    tts.setErrorHandler((_) => onDone());
+    await tts.speak(text);
+  }
+
+  @override
+  Future<void> stop() async => _tts?.stop();
+}
+
+/// Dawson's Stacks: reads a recap or an answer aloud with the phone's voice.
+/// A playing audiobook pauses meanwhile and carries on when the reading ends.
+class ReadAloud extends ChangeNotifier {
+  ReadAloud({Speaker? speaker, bool Function()? audioPlaying, void Function(bool play)? setAudio})
+      : _speaker = speaker ?? PhoneSpeaker(),
+        _audioPlaying = audioPlaying ?? (() => AudioPlayerService().isPlaying),
+        _setAudio = setAudio ??
+            ((play) {
+              final player = AudioPlayerService();
+              play ? player.play() : player.pause();
+            });
+
+  static final ReadAloud instance = ReadAloud();
+
+  final Speaker _speaker;
+  final bool Function() _audioPlaying;
+  final void Function(bool play) _setAudio;
+  String? _speaking;
+  bool _pausedAudio = false;
+
+  /// The text being read now, or null.
+  String? get speaking => _speaking;
+
+  bool isSpeaking(String text) => _speaking == text;
+
+  Future<void> speak(String text) async {
+    if (_speaking != null) {
+      // The old text's end must not resume the audio this one keeps paused.
+      _speaking = null;
+      await _speaker.stop();
+    }
+    if (_audioPlaying()) {
+      _setAudio(false);
+      _pausedAudio = true;
+    }
+    _speaking = text;
+    notifyListeners();
+    await _speaker.speak(text, onDone: () => _finished(text));
+  }
+
+  Future<void> stop() async {
+    final text = _speaking;
+    if (text == null) return;
+    await _speaker.stop();
+    _finished(text);
+  }
+
+  void _finished(String text) {
+    if (_speaking != text) return;
+    _speaking = null;
+    if (_pausedAudio) {
+      _pausedAudio = false;
+      _setAudio(true);
+    }
+    notifyListeners();
+  }
+}
+
+/// A recap as it is read aloud: without the list marks of its "Where things
+/// stand" lines.
+String spokenRecap(String text) => text.replaceAll(RegExp(r'^\s*[-•]\s+', multiLine: true), '');
+
+/// "Listen" / "Stop" for [text].
+class ReadAloudButton extends StatelessWidget {
+  final String text;
+  final ReadAloud? readAloud;
+  const ReadAloudButton({super.key, required this.text, this.readAloud});
+
+  @override
+  Widget build(BuildContext context) {
+    final reader = readAloud ?? ReadAloud.instance;
+    return ListenableBuilder(
+      listenable: reader,
+      builder: (context, _) {
+        final on = reader.isSpeaking(text);
+        return TextButton.icon(
+          onPressed: on ? reader.stop : () => reader.speak(text),
+          icon: Icon(on ? Icons.stop_rounded : Icons.volume_up_rounded),
+          label: Text(on ? 'Stop' : 'Listen'),
+        );
+      },
+    );
+  }
+}
