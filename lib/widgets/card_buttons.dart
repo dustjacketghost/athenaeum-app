@@ -1864,6 +1864,8 @@ class CardActionDelegate {
   final VoidCallback? onEbookTap;
   final VoidCallback? onFindInEbookTap;
   final VoidCallback? onReadAlongTap;
+  // Dawson's Stacks: "Who is...?" and "What just happened?" while listening.
+  final VoidCallback? onListeningHelpTap;
 
   CardActionDelegate({
     required this.context,
@@ -1898,6 +1900,7 @@ class CardActionDelegate {
     this.onEbookTap,
     this.onFindInEbookTap,
     this.onReadAlongTap,
+    this.onListeningHelpTap,
   });
 
   bool get _readAlongInstead =>
@@ -1916,11 +1919,14 @@ class CardActionDelegate {
     return api is BookOrbitApiService && api.knownNarrated(itemId);
   }
 
+  bool get _onBookOrbit => context.read<AuthProvider>().apiService is BookOrbitApiService;
+
   /// The saved button order, less what this book has no use for.
   List<String> get _shownOrder {
     final narrated = _narratedEbook;
     return buttonOrder.where((id) {
       if (narrated && id == 'findinebook') return false;
+      if (id == 'listenhelp' && (episodeId != null || onListeningHelpTap == null || !_onBookOrbit)) return false;
       // A TV can't make a transcript, so read along shows only for a book
       // whose EPUB carries its own narration timings.
       if (AppPlatform.isTv && id == 'lyrics') return narrated && _readAlongInstead;
@@ -2319,6 +2325,13 @@ class CardActionDelegate {
           accent: accent, isActive: true, alwaysEnabled: true, large: large, compact: compact, iconsOnly: iconsOnly,
           onTap: () => onFindInEbookTap?.call(),
         );
+      case 'listenhelp':
+        return CardWideButton(
+          icon: Icons.psychology_alt_rounded,
+          label: 'Listening help',
+          accent: accent, isActive: true, alwaysEnabled: true, large: large, compact: compact, iconsOnly: iconsOnly,
+          onTap: () => onListeningHelpTap?.call(),
+        );
       case 'lyrics':
         if (_readAlongInstead) {
           return CardWideButton(
@@ -2530,6 +2543,15 @@ class CardActionDelegate {
           onTap: () {
             Navigator.pop(ctx);
             onFindInEbookTap?.call();
+          },
+        );
+      case 'listenhelp':
+        return MoreMenuItem(
+          icon: Icons.psychology_alt_rounded,
+          label: 'Listening help', accent: accent,
+          onTap: () {
+            Navigator.pop(ctx);
+            onListeningHelpTap?.call();
           },
         );
       case 'lyrics':

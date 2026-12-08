@@ -57,3 +57,55 @@ extension StacksStoryApi on BookOrbitApiService {
   Future<Map<String, dynamic>> stacksStoryGuideContent(int bookId) =>
       _stacks(() async => await _boGet('/books/$bookId/story-guide/content') as Map<String, dynamic>);
 }
+
+/// Dawson's Stacks: reading help, the fork's route without App Attest.
+extension StacksReadingHelpApi on BookOrbitApiService {
+  /// `app-info`'s `readingHelp`: `enabled`, `careful` and `passageTokens`.
+  /// Null when the server doesn't offer it.
+  Future<Map<String, dynamic>?> stacksReadingHelpInfo() async {
+    final info = await _boGet('/app-info');
+    final help = info is Map ? info['readingHelp'] : null;
+    return help is Map<String, dynamic> ? help : null;
+  }
+
+  /// `POST /reading-help`: the answer's events as the server sends them
+  /// (`delta`, then `done` or `error`). A refusal before the answer starts
+  /// arrives as an `error` event too.
+  Stream<Map<String, dynamic>> stacksReadingHelp(Map<String, dynamic> request) async* {
+    await _ensureFreshAccessToken();
+    final send = http.Request('POST', _boUri('/reading-help'))
+      ..headers.addAll({..._headers, 'Accept': 'text/event-stream'})
+      ..body = jsonEncode(request);
+    final client = _httpClient ?? http.Client();
+    try {
+      final response = await client.send(send).timeout(const Duration(seconds: 30));
+      if (response.statusCode != 200) {
+        final body = await response.stream.bytesToString();
+        final e = _BoHttpError(response.statusCode, body, body);
+        yield {
+          'type': 'error',
+          'errorCode': e.serverCode ?? (response.statusCode == 404 ? 'READING_HELP_MISSING' : 'READING_HELP_PROVIDER'),
+          'message': e.serverMessage ?? 'HTTP ${response.statusCode}',
+        };
+        return;
+      }
+      // Careful models think a while; the server sends a keep-alive line meanwhile.
+      final lines = response.stream
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())
+          .timeout(const Duration(minutes: 3));
+      await for (final line in lines) {
+        if (!line.startsWith('data:')) continue;
+        Object? event;
+        try {
+          event = jsonDecode(line.substring(5).trim());
+        } catch (_) {
+          continue;
+        }
+        if (event is Map<String, dynamic>) yield event;
+      }
+    } finally {
+      if (_httpClient == null) client.close();
+    }
+  }
+}

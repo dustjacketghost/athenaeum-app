@@ -26,6 +26,12 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   link read this repo's GitHub releases.
 - **Build and release.** `.github/workflows/stacks.yml` builds every pull
   request and publishes a signed release for every push to `main`.
+- **Listening help.** A "Listening help" player button (`lib/stacks/listening/`)
+  asks the server's reading help "What just happened?" or "Who is...?" about an
+  audiobook with a companion EPUB, using only the ebook text before the spot
+  being heard (found by transcribing the last few seconds, else estimated a
+  little early). Needs the fork server's `POST /reading-help` and reading help
+  turned on in its AI settings.
 
 ## Installing on a phone
 

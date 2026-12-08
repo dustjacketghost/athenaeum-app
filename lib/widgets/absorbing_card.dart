@@ -20,6 +20,7 @@ import 'ebook_router.dart';
 import 'overlay_toast.dart';
 import '../services/ebook_cache.dart';
 import '../services/find_in_ebook.dart';
+import '../stacks/listening/listening_spot.dart';
 import '../services/lyrics_service.dart';
 import 'lyrics_overlay.dart';
 import 'card_edge_progress_bar.dart';
@@ -1685,6 +1686,17 @@ class AbsorbingCardState extends State<AbsorbingCard> with AutomaticKeepAliveCli
     launchFindInEbook(context, itemId: _itemId, title: _title, ebookFile: ebookFile);
   }
 
+  void _listeningHelp() async {
+    var ebookFile = _ebookFile;
+    ebookFile ??= await cachedEbookFileFor(_itemId);
+    if (ebookFile == null) {
+      await _fetchChaptersIfNeeded();
+      ebookFile = _ebookFile;
+    }
+    if (!mounted) return;
+    launchListeningHelp(context, itemId: _itemId, title: _title, ebookFile: ebookFile);
+  }
+
   int _currentChapterIndex() {
     final cast = ChromecastService();
     final chapters = _isCastingThis ? cast.castingChapters : (_isActive ? widget.player.chapters : _chapters);
@@ -2072,6 +2084,7 @@ class AbsorbingCardState extends State<AbsorbingCard> with AutomaticKeepAliveCli
     isEbookEpub: _ebookExt == 'epub',
     onEbookTap: _openEbookReader,
     onFindInEbookTap: _findInEbook,
+    onListeningHelpTap: _listeningHelp,
     onReadAlongTap: _openReadAlong,
   );
 
