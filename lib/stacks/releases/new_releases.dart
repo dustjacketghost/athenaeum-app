@@ -200,6 +200,11 @@ String dayLabel(String value) {
   return '${_months[d.month - 1].substring(0, 3)} ${d.day}, ${d.year}';
 }
 
+const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/// "Monday, December 8, 2026".
+String fullDayLabel(DateTime d) => '${_weekdays[d.weekday - 1]}, ${_months[d.month - 1]} ${d.day}, ${d.year}';
+
 class ReleaseMonth {
   final String key;
   final DateTime date;
@@ -219,6 +224,57 @@ List<ReleaseMonth> groupByMonth(List<NewRelease> items) {
     }
   }
   return groups;
+}
+
+/// `YYYY-MM-DD` for a local date, the same shape as the server's release dates.
+String dayKey(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// One book on one calendar day. Both formats share an entry when they come out the same day.
+class CalendarEntry {
+  final NewRelease item;
+  final List<String> formats;
+  const CalendarEntry(this.item, this.formats);
+
+  String get formatLabel => switch (formats) {
+    ['ebook'] => 'Ebook',
+    ['audiobook'] => 'Audiobook',
+    ['ebook', 'audiobook'] => 'Ebook and audiobook',
+    _ => 'Release',
+  };
+}
+
+/// Each book's ebook and audiobook dates as calendar entries, by day, in list order.
+/// A book with neither date sits on its overall release date.
+Map<String, List<CalendarEntry>> calendarEntries(List<NewRelease> items) {
+  final byDay = <String, List<CalendarEntry>>{};
+  for (final item in items) {
+    final dates = <String, List<String>>{};
+    final ebook = item.ebookDate;
+    final audio = item.audiobookDate;
+    if (ebook != null && ebook.isNotEmpty) dates[ebook] = ['ebook'];
+    if (audio != null && audio.isNotEmpty) dates[audio] = [...?dates[audio], 'audiobook'];
+    if (dates.isEmpty && item.releaseDate.isNotEmpty) dates[item.releaseDate] = const [];
+    for (final e in dates.entries) {
+      (byDay[e.key] ??= []).add(CalendarEntry(item, e.value));
+    }
+  }
+  return byDay;
+}
+
+/// The weeks shown for a month: from the week holding its first day to the week
+/// holding its last, each starting on [firstDay] (0 = Sunday, 1 = Monday).
+List<List<DateTime>> monthGrid(DateTime month, int firstDay) {
+  final first = DateTime(month.year, month.month, 1);
+  final last = DateTime(month.year, month.month + 1, 0);
+  final lead = (first.weekday % 7 - firstDay + 7) % 7;
+  var cursor = DateTime(first.year, first.month, 1 - lead);
+  final weeks = <List<DateTime>>[];
+  while (!cursor.isAfter(last)) {
+    weeks.add([for (var i = 0; i < 7; i++) DateTime(cursor.year, cursor.month, cursor.day + i)]);
+    cursor = DateTime(cursor.year, cursor.month, cursor.day + 7);
+  }
+  return weeks;
 }
 
 String lastCheckedLabel(DateTime at, [DateTime? now]) {

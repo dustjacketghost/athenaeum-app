@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/api_service.dart';
 import 'new_releases.dart';
+import 'release_calendar.dart';
 
 /// The fork's New Releases page: books not out yet from the authors and
 /// series this user follows, plus the follow list itself.
@@ -27,14 +29,30 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
   bool _loading = true;
   bool _failed = false;
   bool _showHidden = false;
+  bool _calendar = false;
   String? _followingAll;
   final Set<int> _busy = {};
+
+  static const _viewKey = 'stacks.newReleases.view';
 
   @override
   void initState() {
     super.initState();
     _load();
+    _readView();
   }
+
+  Future<void> _readView() async {
+    final saved = (await SharedPreferences.getInstance()).getString(_viewKey);
+    if (mounted && saved == 'calendar') setState(() => _calendar = true);
+  }
+
+  void _pickView(Set<String> v) {
+    final calendar = v.first == 'calendar';
+    setState(() => _calendar = calendar);
+    unawaited(SharedPreferences.getInstance().then((p) => p.setString(_viewKey, calendar ? 'calendar' : 'list')));
+  }
+
 
   Future<void> _load() async {
     setState(() => _loading = true);
@@ -249,12 +267,42 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
             onFollowAll: _followAll,
             today: widget.today,
           ),
+          const SizedBox(height: 10),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 4,
+            children: [
+              SegmentedButton<String>(
+                showSelectedIcon: false,
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                segments: const [
+                  ButtonSegment(value: 'list', label: Text('List')),
+                  ButtonSegment(value: 'calendar', label: Text('Calendar')),
+                ],
+                selected: {_calendar ? 'calendar' : 'list'},
+                onSelectionChanged: _pickView,
+              ),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('Show hidden', style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+                Switch(value: _showHidden, onChanged: _loading ? null : _toggleHidden),
+              ]),
+            ],
+          ),
           const SizedBox(height: 4),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            Text('Show hidden', style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-            Switch(value: _showHidden, onChanged: _loading ? null : _toggleHidden),
-          ]),
-          if (groups.isEmpty) _Empty(noFollows: o.followTotal == 0),
+          if (groups.isEmpty)
+            _Empty(noFollows: o.followTotal == 0)
+          else if (_calendar)
+            ReleaseCalendar(
+              items: o.items,
+              defaultFormat: o.defaultFormat,
+              busy: _busy,
+              today: widget.today,
+              onRequest: _request,
+              onHide: _setHidden,
+              onUnfollow: _unfollowFrom,
+            )
+          else
           for (final g in groups) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),

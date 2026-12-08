@@ -2,6 +2,7 @@ import 'package:absorb/stacks/releases/new_releases.dart';
 import 'package:absorb/stacks/releases/new_releases_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Map<String, dynamic> release(int id, String title, String date,
         {String? ebook, String? audio, String? series, num? index, String? state, List<Map<String, Object>>? follows}) =>
@@ -84,7 +85,8 @@ class FakeReleases implements NewReleasesClient {
 
 final today = DateTime(2026, 12, 7);
 
-Future<FakeReleases> pump(WidgetTester tester, Map<String, dynamic> answer) async {
+Future<FakeReleases> pump(WidgetTester tester, Map<String, dynamic> answer, {Map<String, Object>? prefs}) async {
+  SharedPreferences.setMockInitialValues(prefs ?? {});
   tester.view.physicalSize = const Size(1200, 2400);
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
@@ -123,6 +125,38 @@ void main() {
       expect(o.defaultFormats, ['ebook', 'audiobook']);
       expect(dayLabel('2027-01-04'), 'Jan 4, 2027');
       expect(lastCheckedLabel(DateTime(2026, 12, 6, 10), DateTime(2026, 12, 7, 12)), 'Last checked 1 day ago');
+    });
+  });
+
+  group('calendar models', () {
+    test('day keys, full day label and month grid', () {
+      expect(dayKey(DateTime(2026, 1, 5)), '2026-01-05');
+      expect(fullDayLabel(DateTime(2026, 12, 8)), 'Tuesday, December 8, 2026');
+      final sundayFirst = monthGrid(DateTime(2026, 12), 0);
+      expect(sundayFirst.length, 5);
+      expect(sundayFirst.first.first, DateTime(2026, 11, 29));
+      expect(sundayFirst.last.last, DateTime(2027, 1, 2));
+      final mondayFirst = monthGrid(DateTime(2026, 2), 1);
+      expect(mondayFirst.first.first, DateTime(2026, 1, 26));
+      expect(mondayFirst.last.last, DateTime(2026, 3, 1));
+      expect(monthGrid(DateTime(2026, 11), 0).first.first, DateTime(2026, 11, 1));
+    });
+
+    test('entries per day, sharing a day when both formats match', () {
+      final items = NewReleasesOverview.fromJson(
+        overview([
+          release(1, 'Split', '2026-12-20', ebook: '2026-12-20', audio: '2027-01-02'),
+          release(2, 'Same', '2026-12-20', ebook: '2026-12-20', audio: '2026-12-20'),
+          release(3, 'Undated formats', '2026-12-24'),
+        ]),
+      ).items;
+      final byDay = calendarEntries(items);
+      expect(byDay['2026-12-20']!.map((e) => '${e.item.title} ${e.formatLabel}'), [
+        'Split Ebook',
+        'Same Ebook and audiobook',
+      ]);
+      expect(byDay['2027-01-02']!.single.formatLabel, 'Audiobook');
+      expect(byDay['2026-12-24']!.single.formatLabel, 'Release');
     });
   });
 
@@ -245,6 +279,80 @@ void main() {
       await tester.pumpAndSettle();
       expect(fake.calls, contains('unfollow 8'));
       expect(find.text('Salt Road'), findsNothing);
+    });
+    testWidgets('Calendar shows counts, picks a day and can request from it', (tester) async {
+      final fake = await pump(
+        tester,
+        overview([
+          release(1, 'The Salt Road', '2026-12-20', ebook: '2026-12-20', audio: '2027-01-02'),
+          release(2, 'Glass Harbour', '2026-12-20', ebook: '2026-12-20'),
+        ]),
+      );
+      await tester.tap(find.text('Calendar'));
+      await tester.pumpAndSettle();
+      expect(find.text('December 2026'), findsOneWidget);
+      expect(find.text('MONDAY, DECEMBER 7, 2026'), findsOneWidget);
+      expect(find.text('Nothing comes out this day.'), findsOneWidget);
+      expect(find.bySemanticsLabel('Sunday, December 20, 2026, 2 books'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Sunday, December 20, 2026, 2 books'));
+      await tester.pumpAndSettle();
+      expect(find.text('SUNDAY, DECEMBER 20, 2026'), findsOneWidget);
+      expect(find.text('Ebook out this day'), findsNWidgets(2));
+      await tester.tap(find.text('Request both').first);
+      await tester.pumpAndSettle();
+      expect(fake.calls, contains('request 1 ebook+audiobook'));
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('stacks.newReleases.view'), 'calendar');
+    });
+
+    testWidgets('Calendar moves between months and back to today', (tester) async {
+      await pump(
+        tester,
+        overview([release(1, 'The Salt Road', '2027-01-02', audio: '2027-01-02')]),
+        prefs: {'stacks.newReleases.view': 'calendar'},
+      );
+      expect(find.text('December 2026'), findsOneWidget);
+      await tester.tap(find.byTooltip('Next month'));
+      await tester.pumpAndSettle();
+      expect(find.text('January 2027'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Saturday, January 2, 2027, 1 book'));
+      await tester.pumpAndSettle();
+      expect(find.text('Audiobook out this day'), findsOneWidget);
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.pumpAndSettle();
+      expect(find.text('November 2026'), findsOneWidget);
+      await tester.tap(find.text('Today'));
+      await tester.pumpAndSettle();
+      expect(find.text('December 2026'), findsOneWidget);
+      expect(find.text('MONDAY, DECEMBER 7, 2026'), findsOneWidget);
+    });
+
+    testWidgets('a day from the next month opens that month', (tester) async {
+      await pump(
+        tester,
+        overview([release(1, 'The Salt Road', '2027-01-02', audio: '2027-01-02')]),
+        prefs: {'stacks.newReleases.view': 'calendar'},
+      );
+      await tester.tap(find.bySemanticsLabel('Saturday, January 2, 2027, 1 book'));
+      await tester.pumpAndSettle();
+      expect(find.text('January 2027'), findsOneWidget);
+      expect(find.text('The Salt Road'), findsOneWidget);
+    });
+
+    testWidgets('List view is back after choosing it', (tester) async {
+      await pump(
+        tester,
+        overview([release(1, 'The Salt Road', '2026-12-20')]),
+        prefs: {'stacks.newReleases.view': 'calendar'},
+      );
+      await tester.tap(find.text('List'));
+      await tester.pumpAndSettle();
+      expect(find.text('DECEMBER 2026'), findsOneWidget);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('stacks.newReleases.view'), 'list');
     });
   });
 }
