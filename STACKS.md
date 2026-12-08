@@ -1,7 +1,7 @@
 # Athenaeum (Android)
 
-A personal Android listening app for the Dawson's Stacks BookOrbit server
-([hadsdawson/dawsons-stacks](https://github.com/hadsdawson/dawsons-stacks)).
+A personal Android listening app for the Athenaeum (BookOrbit fork) server
+([hadsdawson/athenaeum](https://github.com/hadsdawson/athenaeum)).
 
 It is a modified copy of [Absorb](https://github.com/pounat/absorb), used under the GNU GPL v3 (see [LICENSE](LICENSE)). Changes
 made here are listed below, with dates, as the license asks. This is not an
@@ -52,13 +52,13 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
 ## Installing on a phone
 
 1. On the phone, open this repo's
-   [latest release](https://github.com/hadsdawson/dawsons-stacks-app/releases/latest)
+   [latest release](https://github.com/hadsdawson/athenaeum-app/releases/latest)
    and download the `.apk` file.
 2. Open it and allow your browser to install unknown apps when Android asks.
 3. Sign in with the same server address and account you use in Absorb.
 
 After that, the app checks this repo for updates by itself. Obtainium also
-works: add `https://github.com/hadsdawson/dawsons-stacks-app` as an app.
+works: add `https://github.com/hadsdawson/athenaeum-app` as an app.
 
 ## Signing key
 
@@ -106,7 +106,7 @@ run when started by hand.
 ## Code scanning
 
 `stacks-sonar.yml` runs a SonarQube Cloud scan (organization `hadsdawson`,
-project `hadsdawson_dawsons-stacks-app`, settings in `sonar-project.properties`)
+project `hadsdawson_dawsons-stacks-app` (key kept from before the repo was renamed), settings in `sonar-project.properties`)
 on every pull request and push to main. It signs in with SonarQube's
 secretless analysis, so no token is stored in GitHub. That needs "Enable
 secretless analysis for GitHub Actions" turned on under the SonarQube Cloud
