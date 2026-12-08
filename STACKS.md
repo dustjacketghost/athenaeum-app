@@ -40,6 +40,10 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   stacks flavor's manifest declares the TTS service query), pausing the
   audiobook meanwhile. "Where was I?": an audiobook played again after 3+ days
   away offers a toast that opens Listening help on a recap of where you stopped.
+- **Constellations follows the audiobook.** "Follow my audiobook" sets the
+  chapter to the last one finished before the spot being heard (found as for
+  Listening help) and keeps doing so each time Constellations opens, until a
+  chapter is picked by hand. Only when the guide was built from this book's EPUB.
 
 ## Installing on a phone
 
