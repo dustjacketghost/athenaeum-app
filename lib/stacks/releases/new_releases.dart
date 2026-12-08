@@ -1,4 +1,5 @@
 import '../../services/api_service.dart';
+import '../../services/bookorbit_mapper.dart';
 
 /// The fork's New Releases answers, parsed. Mirrors packages/types
 /// new-releases.ts on the server.
@@ -28,6 +29,10 @@ class NewRelease {
   /// `requested`, `dismissed` or null.
   final String? state;
 
+  /// The book's ids on Hardcover, Audible, Amazon and Google Books, from the sites that reported it.
+  final Map<String, String> providerIds;
+  final String? isbn13;
+
   const NewRelease({
     required this.id,
     required this.title,
@@ -40,6 +45,8 @@ class NewRelease {
     this.audiobookDate,
     this.matchedFollows = const [],
     this.state,
+    this.providerIds = const {},
+    this.isbn13,
   });
 
   factory NewRelease.fromJson(Map<String, dynamic> j) => NewRelease(
@@ -58,6 +65,14 @@ class NewRelease {
               MatchedFollow((f['id'] as num).toInt(), '${f['kind']}', '${f['name'] ?? ''}'),
         ],
         state: j['state'] as String?,
+        providerIds: {
+          for (final e in (j['providerIds'] as Map? ?? const {}).entries)
+            if (e.value is String && (e.value as String).trim().isNotEmpty) '${e.key}': (e.value as String).trim(),
+        },
+        isbn13: switch ((j['isbn13'] as String?)?.trim()) {
+          final String v when v.isNotEmpty => v,
+          _ => null,
+        },
       );
 
   NewRelease withState(String? next) => NewRelease(
@@ -72,6 +87,8 @@ class NewRelease {
         audiobookDate: audiobookDate,
         matchedFollows: matchedFollows,
         state: next,
+        providerIds: providerIds,
+        isbn13: isbn13,
       );
 
   bool get requested => state == 'requested';
@@ -88,6 +105,71 @@ class NewRelease {
   String get becauseLine => 'Because you follow ${matchedFollows.map((f) => f.name).join(', ')}';
 
   bool isOut([DateTime? today]) => releasedBy(releaseDate, today);
+
+  /// Link badges for the sites that reported the book, like the website's New
+  /// Releases page: Hardcover, Audible, Amazon and Google Books, then Goodreads
+  /// found by ISBN.
+  List<StoreLink> storeLinks({String amazonDomain = 'amazon.com'}) {
+    final ids = {
+      for (final k in _storeKeys)
+        if (providerIds[k] != null) k: providerIds[k],
+    };
+    return [
+      for (final b in BookOrbitMapper.providerBadges(ids, null))
+        StoreLink.fromBadge(
+          b,
+          b['key'] == 'amazon'
+              ? 'https://www.${normalizeAmazonDomain(amazonDomain)}/dp/${Uri.encodeComponent(ids['amazon']!)}'
+              : b['url'] as String,
+        ),
+      if (isbn13 != null)
+        StoreLink.fromBadge(BookOrbitMapper.providerBadge('goodreads'),
+            'https://www.goodreads.com/book/isbn/${Uri.encodeComponent(isbn13!)}'),
+    ];
+  }
+}
+
+const _storeKeys = ['hardcover', 'audible', 'amazon', 'google'];
+
+class StoreLink {
+  final String key;
+  final String label;
+  final String url;
+
+  /// File name under the server's `/assets/provider-icons/`.
+  final String? icon;
+
+  /// Letters shown when the icon can't load.
+  final String mark;
+  final int color;
+  const StoreLink(
+      {required this.key,
+      required this.label,
+      required this.url,
+      required this.mark,
+      required this.color,
+      this.icon});
+
+  factory StoreLink.fromBadge(Map<String, dynamic> b, String url) => StoreLink(
+        key: b['key'] as String,
+        label: b['label'] as String,
+        url: url,
+        icon: b['icon'] as String?,
+        mark: b['mark'] as String,
+        color: b['color'] as int,
+      );
+}
+
+/// The Amazon stores BookOrbit's "Amazon links" setting offers.
+const amazonDomains = [
+  'amazon.com', 'amazon.co.uk', 'amazon.de', 'amazon.fr', 'amazon.it', 'amazon.es', 'amazon.ca',
+  'amazon.com.au', 'amazon.co.jp', 'amazon.in', 'amazon.com.br', 'amazon.com.mx', 'amazon.nl',
+  'amazon.se', 'amazon.pl', 'amazon.sg', 'amazon.ae', 'amazon.sa', 'amazon.tr',
+];
+
+String normalizeAmazonDomain(String? value) {
+  final d = (value ?? '').trim().toLowerCase();
+  return amazonDomains.contains(d) ? d : 'amazon.com';
 }
 
 class ReleaseFollow {
@@ -295,6 +377,9 @@ abstract class NewReleasesClient {
   Future<void> setHidden(int releaseId, bool hidden);
   Future<Map<String, dynamic>> request(int releaseId, List<String> formats);
   Future<Map<String, dynamic>> saveSettings(Map<String, dynamic> settings);
+
+  /// The Amazon store the server's "Amazon links" setting points to.
+  Future<String> amazonDomain();
 }
 
 class BookOrbitNewReleasesClient implements NewReleasesClient {
@@ -319,4 +404,6 @@ class BookOrbitNewReleasesClient implements NewReleasesClient {
       api.stacksRequestRelease(releaseId, formats);
   @override
   Future<Map<String, dynamic>> saveSettings(Map<String, dynamic> settings) => api.stacksSaveReleaseSettings(settings);
+  @override
+  Future<String> amazonDomain() => api.stacksAmazonDomain();
 }

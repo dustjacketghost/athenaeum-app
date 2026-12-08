@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'new_releases.dart';
 import 'new_releases_screen.dart';
+import 'release_store_badges.dart';
 
 /// New Releases as a month calendar, like the website's: a number on each day
 /// with books, and the chosen day's books listed underneath.
@@ -10,6 +11,8 @@ class ReleaseCalendar extends StatefulWidget {
   final String defaultFormat;
   final Set<int> busy;
   final DateTime? today;
+  final String amazonDomain;
+  final StoreIcons? icons;
   final void Function(NewRelease, List<String>) onRequest;
   final void Function(NewRelease, bool) onHide;
   final void Function(NewRelease, MatchedFollow) onUnfollow;
@@ -23,6 +26,8 @@ class ReleaseCalendar extends StatefulWidget {
     required this.onUnfollow,
     this.busy = const {},
     this.today,
+    this.amazonDomain = 'amazon.com',
+    this.icons,
   });
 
   @override
@@ -168,6 +173,8 @@ class _ReleaseCalendarState extends State<ReleaseCalendar> {
                     defaultFormat: widget.defaultFormat,
                     busy: widget.busy.contains(selected[i].item.id),
                     today: widget.today,
+                    amazonDomain: widget.amazonDomain,
+                    icons: widget.icons,
                     onRequest: widget.onRequest,
                     onHide: widget.onHide,
                     onUnfollow: widget.onUnfollow,

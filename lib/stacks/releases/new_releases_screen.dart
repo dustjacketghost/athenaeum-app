@@ -7,17 +7,21 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/api_service.dart';
 import 'new_releases.dart';
 import 'release_calendar.dart';
+import 'release_store_badges.dart';
 
 /// The fork's New Releases page: books not out yet from the authors and
 /// series this user follows, plus the follow list itself.
 class NewReleasesScreen extends StatefulWidget {
   final NewReleasesClient client;
   final DateTime? today;
-  const NewReleasesScreen({super.key, required this.client, this.today});
+  final StoreIcons? icons;
+  const NewReleasesScreen({super.key, required this.client, this.today, this.icons});
 
   static Future<void> open(BuildContext context, BookOrbitApiService api) => Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => NewReleasesScreen(client: BookOrbitNewReleasesClient(api))),
+        MaterialPageRoute(
+            builder: (_) => NewReleasesScreen(
+                client: BookOrbitNewReleasesClient(api), icons: StoreIcons(api.baseUrl, api.mediaHeaders))),
       );
 
   @override
@@ -31,6 +35,7 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
   bool _showHidden = false;
   bool _calendar = false;
   String? _followingAll;
+  String _amazonDomain = 'amazon.com';
   final Set<int> _busy = {};
 
   static const _viewKey = 'stacks.newReleases.view';
@@ -40,6 +45,16 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
     super.initState();
     _load();
     _readView();
+    _loadAmazonDomain();
+  }
+
+  Future<void> _loadAmazonDomain() async {
+    try {
+      final domain = await widget.client.amazonDomain();
+      if (mounted) setState(() => _amazonDomain = domain);
+    } catch (e) {
+      debugPrint('[Stacks] amazon domain: $e');
+    }
   }
 
   Future<void> _readView() async {
@@ -298,6 +313,8 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
               defaultFormat: o.defaultFormat,
               busy: _busy,
               today: widget.today,
+              amazonDomain: _amazonDomain,
+              icons: widget.icons,
               onRequest: _request,
               onHide: _setHidden,
               onUnfollow: _unfollowFrom,
@@ -321,6 +338,8 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
                     defaultFormat: o.defaultFormat,
                     busy: _busy.contains(g.items[i].id),
                     today: widget.today,
+                    amazonDomain: _amazonDomain,
+                    icons: widget.icons,
                     onRequest: _request,
                     onHide: _setHidden,
                     onUnfollow: _unfollowFrom,
@@ -443,6 +462,8 @@ class NewReleaseRow extends StatelessWidget {
   final String defaultFormat;
   final bool busy;
   final DateTime? today;
+  final String amazonDomain;
+  final StoreIcons? icons;
   final void Function(NewRelease, List<String>) onRequest;
   final void Function(NewRelease, bool) onHide;
   final void Function(NewRelease, MatchedFollow) onUnfollow;
@@ -456,6 +477,8 @@ class NewReleaseRow extends StatelessWidget {
     required this.onUnfollow,
     this.busy = false,
     this.today,
+    this.amazonDomain = 'amazon.com',
+    this.icons,
   });
 
   @override
@@ -465,6 +488,7 @@ class NewReleaseRow extends StatelessWidget {
     final muted = tt.bodySmall?.copyWith(color: cs.onSurfaceVariant);
     final out = item.isOut(today);
     final series = item.seriesLine;
+    final links = item.storeLinks(amazonDomain: amazonDomain);
     Widget date(IconData icon, String text) => Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 13, color: cs.onSurfaceVariant),
           const SizedBox(width: 4),
@@ -501,6 +525,10 @@ class NewReleaseRow extends StatelessWidget {
               if (item.audiobookDate != null)
                 date(Icons.headphones_rounded, 'Audiobook ${dayLabel(item.audiobookDate!)}'),
             ]),
+            if (links.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              ReleaseStoreBadges(links: links, icons: icons),
+            ],
             if (item.matchedFollows.isNotEmpty) ...[
               const SizedBox(height: 4),
               Row(children: [
