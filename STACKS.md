@@ -14,8 +14,10 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
 
 - **Own app identity.** A `stacks` Android build flavor with the app id
   `com.hadsdawson.stacks`, the name "Athenaeum", and its own launcher and
-  splash icons: Athena's owl on an open book (`android/app/src/stacks/res`,
-  made by `scripts/stacks/make_icons.py` from `scripts/stacks/athenaeum_owl.svg`). It installs beside Absorb rather than over it.
+  splash icons: a gold library seal (Greek key border, ATHENAEUM, laurel and
+  an open book) on deep red (`android/app/src/stacks/res`, made by
+  `scripts/stacks/make_icons.py` from `scripts/stacks/athenaeum_seal.svg`).
+  It installs beside Absorb rather than over it.
 - **App name in the English text.** `scripts/stacks/rebrand.py` swaps the app's
   name in `lib/l10n/app_en.arb` and a few Dart strings at build time, so the
   source files stay identical to Absorb's and its updates merge cleanly.
