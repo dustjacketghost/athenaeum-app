@@ -26,7 +26,14 @@ VERB_KEYS = {
     "downloadToAbsorb",
     "syncSettingsServerUrlHint",
 }
-FIXED = {"narrationDownloadStarted": ("Tap Absorb", "Tap Play")}
+FIXED = {
+    "narrationDownloadStarted": ("Tap Absorb", "Tap Play"),
+    # The Athenaeum's icon colors (lib/stacks/app_icons.dart).
+    "appIconClassic": ("Classic", "Oxblood"),
+    "appIconGreen": ("Green", "Forest green"),
+    "appIconBlue": ("Blue", "Navy"),
+    "appIconPink": ("Pink", "Glinda pink"),
+}
 
 DART_LITERALS = [
     ("lib/main.dart", "title: 'Absorb',", f'title: "{APP_NAME}",'),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/app_icon_service.dart';
+import '../stacks/app_icons.dart';
 import '../utils/app_icon_palette.dart';
 import '../utils/app_platform.dart';
 import 'overlay_toast.dart';
@@ -22,7 +23,7 @@ String appIconName(AppLocalizations l, String id) => switch (id) {
       _ => _isDevBuild ? l.appIconAurora : l.appIconClassic,
     };
 
-/// An app icon color drawn from the same numbers as the real icon files.
+/// An app icon color drawn from the same colors as the real icon files.
 class AppIconPreview extends StatelessWidget {
   final AppIconOption option;
   final double size;
@@ -30,41 +31,11 @@ class AppIconPreview extends StatelessWidget {
   const AppIconPreview({super.key, required this.option, this.size = 56});
 
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-        dimension: size,
-        child: CustomPaint(painter: _AppIconPainter(option)),
-      );
+  Widget build(BuildContext context) => StacksAppIconPreview(option: option, size: size);
 }
 
-class _AppIconPainter extends CustomPainter {
-  final AppIconOption option;
-  _AppIconPainter(this.option);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final k = size.width / 1024;
-    final shape = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(size.width * 0.225));
-    canvas.drawRRect(shape, Paint()..color = Color(option.background));
-    for (var i = 0; i < appIconBars.length; i++) {
-      final b = appIconBars[i];
-      final bar = RRect.fromLTRBR(
-        (b.centerX - appIconBarWidth / 2) * k,
-        b.top * k,
-        (b.centerX + appIconBarWidth / 2) * k,
-        b.bottom * k,
-        Radius.circular(appIconBarWidth / 2 * k),
-      );
-      canvas.drawRRect(bar, Paint()..color = Color(option.barColor(i)));
-    }
-  }
-
-  @override
-  bool shouldRepaint(_AppIconPainter old) => old.option != option;
-}
-
-/// The options as this build offers them: the dev build's Classic is Aurora.
-List<AppIconOption> get pickableAppIcons =>
-    _isDevBuild ? [appIconAurora, ...appIconOptions.skip(1)] : appIconOptions;
+/// The Athenaeum's own colors, drawn as the seal (lib/stacks/app_icons.dart).
+List<AppIconOption> get pickableAppIcons => stacksAppIcons;
 
 AppIconOption appIconOption(String id) =>
     pickableAppIcons.firstWhere((o) => o.id == id, orElse: () => pickableAppIcons.first);

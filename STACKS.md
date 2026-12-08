@@ -17,6 +17,8 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   splash icons: a gold library seal (Greek key border, ATHENAEUM, laurel and
   an open book) on deep red (`android/app/src/stacks/res`, made by
   `scripts/stacks/make_icons.py` from `scripts/stacks/athenaeum_seal.svg`).
+  Settings > App icon offers the seal in oxblood, forest green, teal, navy
+  and Glinda pink (`lib/stacks/app_icons.dart`, names set in `rebrand.py`).
   It installs beside Absorb rather than over it.
 - **App name in the English text.** `scripts/stacks/rebrand.py` swaps the app's
   name in `lib/l10n/app_en.arb` and a few Dart strings at build time, so the
