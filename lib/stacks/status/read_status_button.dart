@@ -231,7 +231,7 @@ Future<bool> _unfinish(BuildContext context, String itemId, double duration) asy
     showNavigatorOverlayToast(navigator, l.failedToUpdateCheckConnection, icon: Icons.error_outline_rounded);
     return false;
   }
-  ReadStatusMemory.remember(itemId, 'reading', account: account);
+  ReadStatusMemory.unfinished(itemId, account: account);
   await dropPendingFinish(itemId);
   await lib.markNotFinishedLocally(itemId);
   lib.unblockFromAbsorbing(itemId);

@@ -59,11 +59,12 @@ class ReadStatusMemory {
     known.value = {...known.value, key: status};
   }
 
-  /// After a Mark Not Finished made outside the status list (a series' or a
-  /// playlist's): the server now has the book as Reading.
-  static void unfinished(String itemId) {
-    final known = of(itemId);
-    if (known != null && isFinishedStatus(known)) remember(itemId, 'reading');
+  /// After a Mark Not Finished: the server has the book as Reading, unless
+  /// the finish was just taken back, and then the status it went back to is
+  /// already remembered here.
+  static void unfinished(String itemId, {String? account}) {
+    final known = of(itemId, account: account);
+    if (known != null && isFinishedStatus(known)) remember(itemId, 'reading', account: account);
   }
 
   @visibleForTesting
@@ -128,7 +129,6 @@ Future<String?> chooseReadStatus(
   }
   if (current == 'read' && !isFinishedStatus(picked)) {
     if (!await markNotFinished()) return null;
-    if (picked == 'reading') return null;
   }
   return picked;
 }

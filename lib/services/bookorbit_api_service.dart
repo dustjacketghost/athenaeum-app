@@ -5190,7 +5190,17 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   Future<void> _unfinish(String bookId) async {
     final status = ((await _detail(bookId, fresh: true))['readStatus'] as Map?)?['status'];
     if (status == 'read' || status == 'skimmed') {
-      await _setStatus(bookId, {'status': 'reading'});
+      final undone = await undoRecentFinish(
+        bookId,
+        attempts: () => readingAttempts(bookId),
+        reopen: (id) => _boPatch('/books/$bookId/reading-attempts/$id', {'endedOn': null, 'outcome': null}),
+        delete: (id) => _boDelete('/books/$bookId/reading-attempts/$id'),
+        statusNow: () async {
+          _forgetProgress(bookId);
+          return ((await _detail(bookId, fresh: true))['readStatus'] as Map?)?['status'] as String?;
+        },
+      );
+      if (!undone) await _setStatus(bookId, {'status': 'reading'});
     }
   }
 
