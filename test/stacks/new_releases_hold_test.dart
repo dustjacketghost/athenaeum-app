@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:absorb/services/api_service.dart';
 import 'package:absorb/stacks/releases/new_releases_screen.dart';
 import 'package:flutter/material.dart';
@@ -70,5 +72,19 @@ void main() {
     expect(StacksNewReleasesHold.run(ctx, 'newReleases', orbit(const [])), isTrue);
     await tester.pumpAndSettle();
     expect(find.byType(NewReleasesScreen), findsOneWidget);
+  });
+
+  test('an older check finishing last does not overwrite the newer one', () async {
+    final slow = Completer<http.Response>();
+    final old = BookOrbitApiService(
+      baseUrl: 'http://orbit.test',
+      token: '',
+      httpClient: MockClient((_) => slow.future),
+    );
+    final pending = StacksNewReleasesHold.refresh(old);
+    expect(await StacksNewReleasesHold.refresh(orbit(['new_releases_access'])), isTrue);
+    slow.complete(http.Response('{"permissions": []}', 200));
+    expect(await pending, isFalse);
+    expect(StacksNewReleasesHold.available, isTrue);
   });
 }

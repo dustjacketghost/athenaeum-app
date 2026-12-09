@@ -14,9 +14,15 @@ class StacksNewReleasesHold {
 
   static bool available = false;
 
+  static int _latest = 0;
+
+  /// Only the newest check may set [available]: after an account switch, the
+  /// old account's answer can arrive last and must not replace the new one's.
   static Future<bool> refresh(ApiService? api) async {
-    available = api is BookOrbitApiService && await api.stacksNewReleasesAvailable();
-    return available;
+    final call = ++_latest;
+    final on = api is BookOrbitApiService && await api.stacksNewReleasesAvailable();
+    if (call == _latest) available = on;
+    return on;
   }
 
   static void open(BuildContext context, ApiService? api) {
