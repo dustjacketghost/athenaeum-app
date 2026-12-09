@@ -147,22 +147,28 @@ Future<void> changeReadStatus(BuildContext context,
   unawaited(lib.refresh());
 }
 
+Future<bool> _confirm(BuildContext context, String title, String content, String action) async {
+  final l = AppLocalizations.of(context)!;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(content),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action)),
+      ],
+    ),
+  );
+  return confirmed == true;
+}
+
 /// Book details' Mark Finished, from the player.
 Future<void> _finish(BuildContext context, String itemId, double duration, String title) async {
   final l = AppLocalizations.of(context)!;
   final w = Wording.of(context);
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(w.markAsFullyAbsorbedQuestion),
-      content: Text(l.markAsFullyAbsorbedContent),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(w.fullyAbsorbAction)),
-      ],
-    ),
-  );
-  if (confirmed != true || !context.mounted) return;
+  final confirmed = await _confirm(context, w.markAsFullyAbsorbedQuestion, l.markAsFullyAbsorbedContent, w.fullyAbsorbAction);
+  if (!confirmed || !context.mounted) return;
   final api = context.read<AuthProvider>().apiService;
   if (api == null) return;
   final lib = context.read<LibraryProvider>();
@@ -206,18 +212,8 @@ Future<void> _offerRating(
 /// Book details' Mark Not Finished, from the player.
 Future<bool> _unfinish(BuildContext context, String itemId, double duration) async {
   final l = AppLocalizations.of(context)!;
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(l.markAsNotFinishedQuestion),
-      content: Text(l.markAsNotFinishedContent),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.unmark)),
-      ],
-    ),
-  );
-  if (confirmed != true || !context.mounted) return false;
+  final confirmed = await _confirm(context, l.markAsNotFinishedQuestion, l.markAsNotFinishedContent, l.unmark);
+  if (!confirmed || !context.mounted) return false;
   final api = context.read<AuthProvider>().apiService;
   if (api == null) return false;
   final lib = context.read<LibraryProvider>();
