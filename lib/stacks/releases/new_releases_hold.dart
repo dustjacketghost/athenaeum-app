@@ -42,7 +42,8 @@ class StacksNewReleasesHold {
     available = false;
     var pause = firstPause;
     for (var i = 0; i < tries; i++) {
-      if (await refresh(api()) || session != _session) return;
+      await refresh(api());
+      if (available || session != _session) return;
       await Future<void>.delayed(pause);
       if (session != _session) return;
       pause *= 2;
