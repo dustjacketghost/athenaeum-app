@@ -15,6 +15,7 @@ Map<String, dynamic> attempt(int id, {String? started, String? ended, String? ou
       'endedOn': ended,
       'outcome': outcome,
       'updatedAt': now.subtract(ago).toIso8601String(),
+      'createdAt': now.subtract(ago).toIso8601String(),
     };
 
 String today() => DateTime.now().toIso8601String().substring(0, 10);
@@ -132,6 +133,13 @@ void main() {
       expect(ReadStatusMemory.of('7'), isNull);
     });
 
+    test('an old made-up read edited today is never deleted', () async {
+      final edited = {...attempt(3, ended: '2026-12-09', outcome: 'completed'), 'createdAt': '2026-12-08T01:00:00Z'};
+      final (undone, calls) = await run([edited]);
+      expect(undone, isFalse);
+      expect(calls, isEmpty);
+    });
+
     test('an older finish is left for a reread', () async {
       final (undone, calls) =
           await run([attempt(3, ended: '2026-11-01', outcome: 'completed', ago: const Duration(days: 38))]);
@@ -170,7 +178,11 @@ void main() {
     }
 
     test('right after an accidental finish, the book goes back to unread', () async {
-      final fresh = {...attempt(3, ended: today(), outcome: 'completed'), 'updatedAt': DateTime.now().toIso8601String()};
+      final fresh = {
+        ...attempt(3, ended: today(), outcome: 'completed'),
+        'updatedAt': DateTime.now().toIso8601String(),
+        'createdAt': DateTime.now().toIso8601String(),
+      };
       final (calls, status) = await unfinish(fresh);
       expect(calls, contains('DELETE /books/7/reading-attempts/3'));
       expect(calls.where((c) => c.contains('/status')), isEmpty);

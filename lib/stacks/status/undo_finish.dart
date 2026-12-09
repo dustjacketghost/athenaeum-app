@@ -47,12 +47,17 @@ Future<bool> undoRecentFinish(
   DateTime? now,
 }) async {
   final account = ReadStatusMemory.accountKey();
-  final finish = recentFinish(await attempts(), now ?? DateTime.now());
+  final at = now ?? DateTime.now();
+  final finish = recentFinish(await attempts(), at);
   final id = (finish?['id'] as num?)?.toInt();
   if (finish == null || id == null) return false;
   if (finish['startedOn'] != null) {
     await reopen(id);
   } else {
+    // Deleting cannot be undone, so the read itself must be new: an edit
+    // never moves when it was made.
+    final made = DateTime.tryParse('${finish['createdAt']}');
+    if (made == null || at.difference(made) > undoFinishWindow) return false;
     await delete(id);
   }
   String? status;
