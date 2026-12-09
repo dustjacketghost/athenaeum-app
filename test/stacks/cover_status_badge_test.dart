@@ -41,6 +41,17 @@ void main() {
     expect(coverReadStatus(book('2', 'reading')), 'reading');
   });
 
+  test('a status only fetched does not hide a newer listed one', () {
+    ReadStatusMemory.remember('1', 'unread', fetched: true);
+    expect(coverReadStatus(book('1', 'reading')), 'reading');
+  });
+
+  test('odd status data counts as none', () {
+    expect(coverReadStatus({'id': '1', 'bookOrbit': {'readStatus': 'reading'}}), isNull);
+    expect(coverReadStatus({'id': '1', 'bookOrbit': 'x'}), isNull);
+    expect(coverReadStatus({'id': 1, 'bookOrbit': {'readStatus': {'status': 3}}}), isNull);
+  });
+
   testWidgets('the badge shows in the status color and follows changes', (tester) async {
     await tester.pumpWidget(host(CoverStatusBadge(item: book('1', 'want_to_read'))));
     final badge = find.byKey(const ValueKey('cover-status-badge'));
@@ -58,10 +69,23 @@ void main() {
     expect(badge, findsNothing);
   });
 
-  testWidgets('the setting hides the badge', (tester) async {
-    PlayerSettings.showStatusBadge = false;
+  testWidgets('the setting hides and shows badges already on screen', (tester) async {
     await tester.pumpWidget(host(CoverStatusBadge(item: book('1', 'reading'))));
+    expect(find.byKey(const ValueKey('cover-status-badge')), findsOneWidget);
+    await PlayerSettings.setShowStatusBadge(false);
+    await tester.pump();
     expect(find.byKey(const ValueKey('cover-status-badge')), findsNothing);
+    await PlayerSettings.setShowStatusBadge(true);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('cover-status-badge')), findsOneWidget);
+  });
+
+  testWidgets('the Settings switch follows a change made elsewhere, like a restore', (tester) async {
+    await tester.pumpWidget(host(const StatusBadgeSettingTile()));
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    await PlayerSettings.setShowStatusBadge(false);
+    await tester.pump();
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
   });
 
   testWidgets('the badge below moves under the status, and stays without one', (tester) async {

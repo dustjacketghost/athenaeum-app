@@ -180,6 +180,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
         if (finished) {
           try {
             await api.markFinished(libraryItemId, duration);
+            ReadStatusMemory.remember(libraryItemId, 'read');
           } catch (_) {
             await ProgressSyncService().saveFinishedOffline(libraryItemId, duration);
           }

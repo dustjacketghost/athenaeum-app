@@ -852,6 +852,7 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
       if (bookId.isEmpty) continue;
       if (lib.getProgressData(bookId)?['isFinished'] == true) continue;
       await api.markFinished(bookId, _lengthOf(book));
+      ReadStatusMemory.remember(bookId, 'read');
       lib.markFinishedLocally(bookId, skipRefresh: true, skipAutoAdvance: true);
       lib.removeFromAbsorbing(bookId);
     }
