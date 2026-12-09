@@ -62,6 +62,7 @@ import '../widgets/action_pill.dart';
 import '../widgets/book_detail_sheet.dart' show showBookDetailSheet;
 import '../widgets/ebook_router.dart';
 import '../widgets/nav_hold_options.dart';
+import '../stacks/releases/new_releases_hold.dart';
 import '../widgets/sleep_timer_sheet.dart';
 import '../l10n/app_localizations.dart';
 import '../services/wording.dart';
@@ -2033,6 +2034,7 @@ class _AppShellState extends State<AppShell>
     if (!mounted) return;
     final api = context.read<AuthProvider>().apiService;
     _bookRequests = api != null && (await api.bookRequestAccess()).canRequest;
+    await StacksNewReleasesHold.refresh(api);
   }
 
   Future<void> _runNavHold(String tab) async {
@@ -2445,6 +2447,8 @@ class _AppShellState extends State<AppShell>
         unawaited(_openRmabSite());
       case 'bookRequests':
         unawaited(BookRequestsScreen.open(context));
+      case StacksNewReleasesHold.id:
+        StacksNewReleasesHold.open(context, context.read<AuthProvider>().apiService);
       case 'none':
         break;
     }
