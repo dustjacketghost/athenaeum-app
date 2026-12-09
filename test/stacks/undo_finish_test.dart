@@ -59,6 +59,10 @@ void main() {
       expect(recentFinish([attempt(3, ended: '2025-06-01', outcome: 'completed')], now), isNull);
     });
 
+    test('a finish from yesterday edited just now is not taken back', () {
+      expect(recentFinish([attempt(3, ended: '2026-12-08', outcome: 'completed')], now), isNull);
+    });
+
     test('nothing to take back without reads', () {
       expect(recentFinish([], now), isNull);
     });

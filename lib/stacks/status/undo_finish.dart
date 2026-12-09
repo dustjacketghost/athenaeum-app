@@ -5,9 +5,9 @@ import 'reading_status.dart';
 const undoFinishWindow = Duration(hours: 24);
 
 /// The finished read a Mark Not Finished should take back: the newest
-/// closed read, when it was finished or skimmed within [undoFinishWindow] of
-/// [now] and no read is still open. Null when there is none, and then the
-/// finish is older and the book is being read again.
+/// closed read, when it was finished or skimmed today and changed within
+/// [undoFinishWindow] of [now], and no read is still open. Null when there
+/// is none, and then the finish is older and the book is being read again.
 Map<String, dynamic>? recentFinish(List<Map<String, dynamic>> attempts, DateTime now) {
   if (attempts.any((a) => a['outcome'] == null)) return null;
   Map<String, dynamic>? newest;
@@ -17,12 +17,15 @@ Map<String, dynamic>? recentFinish(List<Map<String, dynamic>> attempts, DateTime
   if (newest == null || (newest['outcome'] != 'completed' && newest['outcome'] != 'skimmed')) return null;
   final changed = DateTime.tryParse('${newest['updatedAt']}');
   if (changed == null || now.difference(changed) > undoFinishWindow) return null;
-  // A rating or a date edit also touches an old read: the day it ended must
-  // be recent too. A day either side covers the server's time zone.
-  final ended = DateTime.tryParse('${newest['endedOn']}');
-  if (ended == null || now.difference(ended).abs() > undoFinishWindow * 2) return null;
+  // A rating or a date edit also touches an old read, so it must also have
+  // ended today: here, or in UTC when the server keeps its dates that way.
+  final today = {_day(now.toLocal()), _day(now.toUtc())};
+  if (!today.contains(newest['endedOn'])) return null;
   return newest;
 }
+
+String _day(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 bool _closedAfter(Map<String, dynamic> a, Map<String, dynamic> b) {
   final byDay = '${a['endedOn'] ?? ''}'.compareTo('${b['endedOn'] ?? ''}');
