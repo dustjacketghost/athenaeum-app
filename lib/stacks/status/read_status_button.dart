@@ -10,6 +10,8 @@ import '../../services/api_service.dart';
 import '../../services/audio_player_service.dart';
 import '../../services/progress_sync_service.dart';
 import '../../services/wording.dart';
+import '../rating/personal_rating.dart';
+import '../rating/personal_rating_card.dart';
 import '../../widgets/overlay_toast.dart';
 import 'reading_status.dart';
 
@@ -25,12 +27,14 @@ typedef ReadStatusButtonBuilder = Widget Function(
 class ReadStatusCardButton extends StatefulWidget {
   final String itemId;
   final double duration;
+  final String title;
   final ReadStatusButtonBuilder builder;
 
   const ReadStatusCardButton({
     super.key,
     required this.itemId,
     required this.duration,
+    this.title = '',
     required this.builder,
   });
 
@@ -68,7 +72,7 @@ class _ReadStatusCardButtonState extends State<ReadStatusCardButton> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await changeReadStatus(context, itemId: widget.itemId, duration: widget.duration);
+      await changeReadStatus(context, itemId: widget.itemId, duration: widget.duration, title: widget.title);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -112,18 +116,19 @@ Future<void> loadReadStatus(BuildContext context, String itemId) async {
 /// through the usual finish (progress to the end, off Now Playing), and
 /// Abandoned also takes the book off Now Playing and deletes its download.
 Future<void> changeReadStatus(BuildContext context,
-    {required String itemId, required double duration}) async {
+    {required String itemId, required double duration, String title = ''}) async {
   // From the More menu the button never showed, so the status may not be
   // loaded yet: an unknown status must not pass for Unread.
   if (shownReadStatus(context, itemId) == null) await loadReadStatus(context, itemId);
   if (!context.mounted) return;
   final current = shownReadStatus(context, itemId);
-  final picked = await showReadStatusPicker(context, current ?? '');
-  if (picked == null || (picked == current && picked != 'abandoned') || !context.mounted) return;
-  if (picked == 'read') {
-    await _finish(context, itemId, duration);
-    return;
-  }
+  final picked = await chooseReadStatus(
+    context,
+    current ?? '',
+    markFinished: () => _finish(context, itemId, duration, title),
+    markNotFinished: () => _unfinish(context, itemId, duration),
+  );
+  if (picked == null || !context.mounted) return;
   final l = AppLocalizations.of(context)!;
   final lib = context.read<LibraryProvider>();
   final navigator = Navigator.maybeOf(context, rootNavigator: true);
@@ -137,12 +142,13 @@ Future<void> changeReadStatus(BuildContext context,
     return;
   }
   ReadStatusMemory.remember(itemId, picked, account: account);
+  await dropPendingFinish(itemId);
   await abandon?.run(itemId);
   unawaited(lib.refresh());
 }
 
 /// Book details' Mark Finished, from the player.
-Future<void> _finish(BuildContext context, String itemId, double duration) async {
+Future<void> _finish(BuildContext context, String itemId, double duration, String title) async {
   final l = AppLocalizations.of(context)!;
   final w = Wording.of(context);
   final confirmed = await showDialog<bool>(
@@ -176,5 +182,59 @@ Future<void> _finish(BuildContext context, String itemId, double duration) async
   } catch (_) {
     await ProgressSyncService().saveFinishedOffline(itemId, duration);
     showNavigatorOverlayToast(navigator, l.markedFinishedWillSync, icon: Icons.cloud_off_rounded);
+    return;
   }
+  unawaited(_offerRating(api, navigator, itemId, title, lib));
+}
+
+/// The same "How was it?" prompt as book details' Mark Finished, shown on
+/// the root navigator so it still appears if the player closed.
+Future<void> _offerRating(
+    ApiService api, NavigatorState? navigator, String itemId, String title, LibraryProvider lib) async {
+  final id = int.tryParse(itemId);
+  if (api is! BookOrbitApiService || id == null || navigator == null || lib.isOffline) return;
+  try {
+    final rating = PersonalRatingController(client: BookOrbitRatingClient(api), bookId: id);
+    await rating.ready;
+    if (!navigator.mounted) return;
+    await askForRatingAfterFinish(navigator.context, rating, title);
+  } catch (e) {
+    debugPrint('[Stacks] rating prompt: $e');
+  }
+}
+
+/// Book details' Mark Not Finished, from the player.
+Future<bool> _unfinish(BuildContext context, String itemId, double duration) async {
+  final l = AppLocalizations.of(context)!;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l.markAsNotFinishedQuestion),
+      content: Text(l.markAsNotFinishedContent),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.unmark)),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return false;
+  final api = context.read<AuthProvider>().apiService;
+  if (api == null) return false;
+  final lib = context.read<LibraryProvider>();
+  final navigator = Navigator.maybeOf(context, rootNavigator: true);
+  final account = ReadStatusMemory.accountKey();
+  final currentTime = (lib.getProgressData(itemId)?['currentTime'] as num?)?.toDouble() ?? 0;
+  try {
+    await api.markNotFinished(itemId, currentTime: currentTime, duration: duration);
+  } catch (_) {
+    showNavigatorOverlayToast(navigator, l.failedToUpdateCheckConnection, icon: Icons.error_outline_rounded);
+    return false;
+  }
+  ReadStatusMemory.remember(itemId, 'reading', account: account);
+  await dropPendingFinish(itemId);
+  await lib.markNotFinishedLocally(itemId);
+  lib.unblockFromAbsorbing(itemId);
+  unawaited(lib.refresh());
+  showNavigatorOverlayToast(navigator, l.markedAsNotFinishedBackAtIt, icon: Icons.replay_rounded);
+  return true;
 }

@@ -5,6 +5,7 @@ import 'package:absorb/providers/auth_provider.dart';
 import 'package:absorb/providers/library_provider.dart';
 import 'package:absorb/services/api_service.dart';
 import 'package:absorb/services/audio_player_service.dart';
+import 'package:absorb/services/progress_sync_service.dart';
 import 'package:absorb/stacks/status/read_status_button.dart';
 import 'package:absorb/stacks/status/reading_status.dart';
 import 'package:absorb/widgets/card_button_config.dart';
@@ -67,6 +68,7 @@ Widget app(AuthProvider auth, LibraryProvider lib, Widget child) => MultiProvide
 Widget button() => ReadStatusCardButton(
       itemId: '7',
       duration: 3600,
+      title: 'Dune',
       builder: (_, status, busy, onTap) => TextButton(
         onPressed: onTap,
         child: Text('status:${status ?? 'loading'}${busy ? ' busy' : ''}'),
@@ -185,7 +187,42 @@ void main() {
     expect(ReadStatusMemory.of('7'), 'read');
     expect(find.text('status:read'), findsOneWidget);
     expect(lib.isItemFinishedByKey('7'), isTrue);
+    expect(find.text('Finished! How was Dune?'), findsOneWidget);
     await settleToasts(tester);
+  });
+
+  testWidgets('leaving Finished from the player marks it not finished first', (tester) async {
+    lib.markFinishedLocally('7', skipRefresh: true, skipAutoAdvance: true);
+    await tester.pumpWidget(app(FakeAuth(server.api), lib, button()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('status:read'));
+    await tester.pumpAndSettle();
+    await pick(tester, 'On Hold');
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    expect(lib.isItemFinishedByKey('7'), isFalse);
+    expect(server.calls, contains('PATCH /api/v1/books/7/status'));
+    expect(ReadStatusMemory.of('7'), 'on_hold');
+    await settleToasts(tester);
+  });
+
+  testWidgets('a newer status drops a finish still waiting to sync', (tester) async {
+    await ProgressSyncService().saveFinishedOffline('7', 3600);
+    ReadStatusMemory.remember('7', 'reading');
+    await tester.pumpWidget(app(FakeAuth(server.api), lib, button()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('status:reading'));
+    await tester.pumpAndSettle();
+    await pick(tester, 'On Hold');
+    expect(await ProgressSyncService().hasPendingSync('7'), isFalse);
+    await settleToasts(tester);
+  });
+
+  test('unsent listening progress is kept when a status changes', () async {
+    await ProgressSyncService().saveLocal(itemId: '7', currentTime: 60, duration: 3600, speed: 1);
+    await dropPendingFinish('7');
+    expect(await ProgressSyncService().hasPendingSync('7'), isTrue);
   });
 
   testWidgets('a finish the server refuses is kept to sync later', (tester) async {

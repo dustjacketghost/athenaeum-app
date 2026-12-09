@@ -2358,6 +2358,7 @@ class CardActionDelegate {
         return ReadStatusCardButton(
           itemId: itemId,
           duration: effectiveDuration,
+          title: title,
           builder: (ctx, status, busy, onTap) => CardWideButton(
             icon: readStatusIcon(status ?? 'unread'),
             label: status == null ? l.readStatusTitle : readStatusLabel(l, status),
@@ -2570,7 +2571,7 @@ class CardActionDelegate {
           accent: readStatusInk(context, status ?? 'unread'),
           onTap: () {
             Navigator.pop(ctx);
-            changeReadStatus(context, itemId: itemId, duration: effectiveDuration);
+            changeReadStatus(context, itemId: itemId, duration: effectiveDuration, title: title);
           },
         );
       case 'listenhelp':

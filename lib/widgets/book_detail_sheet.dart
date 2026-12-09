@@ -1800,6 +1800,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     final ok = await api.setReadStatus(widget.itemId, picked);
     if (ok) {
       ReadStatusMemory.remember(widget.itemId, picked, account: account);
+      await dropPendingFinish(widget.itemId);
       if (abandon != null) unawaited(abandon.run(widget.itemId));
     }
     if (!mounted) return;

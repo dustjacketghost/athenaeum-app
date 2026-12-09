@@ -8,6 +8,7 @@ import '../../providers/library_provider.dart';
 import '../../services/audio_player_service.dart';
 import '../../services/chromecast_service.dart';
 import '../../services/download_service.dart';
+import '../../services/progress_sync_service.dart';
 import '../../services/user_account_service.dart';
 import '../../utils/read_status.dart';
 import '../../widgets/adaptive_modal.dart';
@@ -213,6 +214,16 @@ Future<void> _stopCast(ChromecastService cast, String itemId) async {
   // it is still this book.
   final paused = await cast.pauseNowOrOnReconnect();
   if (paused && cast.castingItemId == itemId && cast.isConnected) await cast.stopCasting();
+}
+
+/// A finish that failed to save waits to be sent on the next sync. A newer
+/// status the server took replaces it, so it must not go out afterwards and
+/// mark the book Finished again. Other unsent listening progress is kept.
+Future<void> dropPendingFinish(String itemId) async {
+  final sync = ProgressSyncService();
+  if (!await sync.hasPendingSync(itemId)) return;
+  final local = await sync.getLocal(itemId);
+  if (local?['isFinished'] == true) await sync.deleteLocal(itemId);
 }
 
 @visibleForTesting
