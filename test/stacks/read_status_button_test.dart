@@ -148,6 +148,19 @@ void main() {
     await settleToasts(tester);
   });
 
+  testWidgets('picking Abandoned again redoes the clean-up', (tester) async {
+    ReadStatusMemory.remember('7', 'abandoned');
+    await lib.addToAbsorbing('7');
+    await tester.pumpWidget(app(FakeAuth(server.api), lib, button()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('status:abandoned'));
+    await tester.pumpAndSettle();
+    await pick(tester, 'Abandoned');
+    await tester.pump();
+    expect(lib.isOnAbsorbingList('7'), isFalse);
+    await settleToasts(tester);
+  });
+
   testWidgets('Finished asks first, then marks the book finished', (tester) async {
     ReadStatusMemory.remember('7', 'reading');
     await tester.pumpWidget(app(FakeAuth(server.api), lib, button()));

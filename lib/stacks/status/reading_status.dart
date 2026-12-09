@@ -97,7 +97,8 @@ Future<String?> chooseReadStatus(
   required Future<bool> Function() markNotFinished,
 }) async {
   final picked = await showReadStatusPicker(context, current);
-  if (picked == null || picked == current) return null;
+  // Abandoned again redoes its clean-up, in case the first one was cut short.
+  if (picked == null || (picked == current && picked != 'abandoned')) return null;
   if (picked == 'read') {
     await markFinished();
     return null;
@@ -187,7 +188,8 @@ class AbandonCleanup {
     if (cast.castingItemId == itemId && cast.isCasting) await cast.stopCasting();
     if (player.currentItemId == itemId) {
       await player.pause();
-      await player.stop();
+      // Another book may have started while pausing.
+      if (player.currentItemId == itemId) await player.stop();
     }
     if (wasListed) await lib.removeFromAbsorbing(itemId);
     if (hadDownload) await downloads.deleteDownload(itemId, byUser: true);

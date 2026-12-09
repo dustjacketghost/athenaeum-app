@@ -119,7 +119,7 @@ Future<void> changeReadStatus(BuildContext context,
   if (!context.mounted) return;
   final current = shownReadStatus(context, itemId);
   final picked = await showReadStatusPicker(context, current ?? '');
-  if (picked == null || picked == current || !context.mounted) return;
+  if (picked == null || (picked == current && picked != 'abandoned') || !context.mounted) return;
   if (picked == 'read') {
     await _finish(context, itemId, duration);
     return;
