@@ -40,6 +40,7 @@ import '../services/bookorbit_notification_socket.dart';
 import '../services/api_service.dart';
 import '../stacks/releases/new_releases_screen.dart';
 import '../stacks/releases/new_releases_hold.dart';
+import '../stacks/status/cover_status_badge.dart';
 import '../screens/downloads_screen.dart';
 import '../screens/bookmarks_screen.dart';
 import '../screens/backup_sync_screen.dart';
@@ -322,7 +323,6 @@ class SettingsScreenState extends State<SettingsScreen> {
   bool _homeCardsOpenDetails = false;
   bool _showExplicitBadge = true;
   bool _showEbookBadge = true;
-  bool _showStatusBadge = true;
   bool _loggingEnabled = false;
   bool _fullScreenPlayer = false;
   bool _lockPortrait = false;
@@ -1332,7 +1332,6 @@ class SettingsScreenState extends State<SettingsScreen> {
     final showAudibleRating = await PlayerSettings.getShowAudibleRating();
     final showSubtitles = await PlayerSettings.getShowSubtitles();
     final showEbookBadge = await PlayerSettings.getShowEbookBadge();
-    final showStatusBadge = await PlayerSettings.getShowStatusBadge();
     final einkMode = await PlayerSettings.getEinkMode();
     final colorSource = await PlayerSettings.getColorSource();
     final manualSeed = await PlayerSettings.getManualSeedColor();
@@ -1518,7 +1517,6 @@ class SettingsScreenState extends State<SettingsScreen> {
       _trustAllCerts = trustCerts;
       _showExplicitBadge = showExplicit;
       _showEbookBadge = showEbookBadge;
-      _showStatusBadge = showStatusBadge;
       _includePreReleases = preReleases;
       _sleepFadeDuration = fadeDur;
       _sleepChime = chime;
@@ -4649,17 +4647,7 @@ class SettingsScreenState extends State<SettingsScreen> {
               PlayerSettings.setShowEbookBadge(v);
             } : null,
           ),
-          SettingsSwitchTile(
-            title: l.showStatusBadge,
-            subtitle: _showStatusBadge
-                  ? l.showStatusBadgeOnSubtitle
-                  : l.showStatusBadgeOffSubtitle,
-            value: _showStatusBadge,
-            onChanged: _loaded ? (v) {
-              setState(() => _showStatusBadge = v);
-              PlayerSettings.setShowStatusBadge(v);
-            } : null,
-          ),
+          const StatusBadgeSettingTile(),
         ],
       ),
       SettingsGroup(

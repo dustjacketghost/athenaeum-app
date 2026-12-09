@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/player_settings.dart';
 import '../../utils/read_status.dart';
+import '../../widgets/settings_tiles.dart';
 import 'reading_status.dart';
 
 /// The reading status to show on a library cover: one set on this phone
@@ -60,6 +61,35 @@ class CoverStatusBadge extends StatelessWidget {
           children: [badge, const SizedBox(height: 4), below!],
         );
       },
+    );
+  }
+}
+
+/// Settings > Library switch for the cover badges.
+class StatusBadgeSettingTile extends StatefulWidget {
+  const StatusBadgeSettingTile({super.key});
+
+  @override
+  State<StatusBadgeSettingTile> createState() => _StatusBadgeSettingTileState();
+}
+
+class _StatusBadgeSettingTileState extends State<StatusBadgeSettingTile> {
+  bool _on = PlayerSettings.showStatusBadge;
+
+  Future<void> _set(bool value) async {
+    setState(() => _on = value);
+    await PlayerSettings.setShowStatusBadge(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    return SettingsSwitchTile(
+      key: const ValueKey('status-badge-setting'),
+      title: l.showStatusBadge,
+      subtitle: _on ? l.showStatusBadgeOnSubtitle : l.showStatusBadgeOffSubtitle,
+      value: _on,
+      onChanged: _set,
     );
   }
 }

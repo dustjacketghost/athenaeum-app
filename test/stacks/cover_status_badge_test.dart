@@ -2,8 +2,12 @@ import 'package:absorb/l10n/app_localizations.dart';
 import 'package:absorb/services/player_settings.dart';
 import 'package:absorb/stacks/status/cover_status_badge.dart';
 import 'package:absorb/stacks/status/reading_status.dart';
+import 'package:absorb/providers/library_provider.dart';
+import 'package:absorb/widgets/library_grid_tiles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Widget host(Widget child) => MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -18,7 +22,9 @@ Map<String, dynamic> book(String id, String? status) => {
 
 void main() {
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     ReadStatusMemory.clear();
+    ReadStatusMemory.accountSource = () => 'a';
     PlayerSettings.showStatusBadge = true;
   });
 
@@ -67,5 +73,36 @@ void main() {
     await tester.pumpWidget(host(CoverStatusBadge(item: book('2', null), below: below)));
     expect(find.byKey(const ValueKey('cover-status-badge')), findsNothing);
     expect(find.byKey(const ValueKey('below')), findsOneWidget);
+  });
+
+  testWidgets('the Settings switch turns the badge off and remembers it', (tester) async {
+    await tester.pumpWidget(host(const StatusBadgeSettingTile()));
+    expect(find.text('Show reading status badge'), findsOneWidget);
+    expect(find.textContaining('Books show a small colored'), findsOneWidget);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(PlayerSettings.showStatusBadge, isFalse);
+    expect(find.text('Off - reading status badge hidden'), findsOneWidget);
+    expect(await PlayerSettings.getShowStatusBadge(), isFalse);
+  });
+
+  testWidgets('library grid covers show the badge with the explicit tag under it', (tester) async {
+    final item = {
+      ...book('1', 'on_hold'),
+      'media': {
+        'metadata': {'title': 'Dune', 'authorName': 'Frank Herbert', 'explicit': true},
+      },
+    };
+    PlayerSettings.showExplicitBadge = true;
+    await tester.pumpWidget(ChangeNotifierProvider<LibraryProvider>(
+      create: (_) => LibraryProvider(),
+      child: host(SizedBox(width: 160, height: 240, child: GridBookTile(item: item))),
+    ));
+    await tester.pump();
+    final badge = find.byKey(const ValueKey('cover-status-badge'));
+    expect(badge, findsOneWidget);
+    expect(find.text('E'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('E')).dy, greaterThan(tester.getTopLeft(badge).dy));
   });
 }
