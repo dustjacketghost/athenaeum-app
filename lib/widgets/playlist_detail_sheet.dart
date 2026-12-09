@@ -191,7 +191,9 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
           final ct = (pd?['currentTime'] as num?)?.toDouble() ?? 0;
           await api.markNotFinished(libraryItemId, currentTime: ct, duration: duration);
           await lib.markNotFinishedLocally(libraryItemId);
-          ReadStatusMemory.unfinished(libraryItemId);
+          // The list may say Finished with nothing remembered yet: record Reading either way.
+          final known = ReadStatusMemory.of(libraryItemId, account: account);
+          if (known == null || isFinishedStatus(known)) ReadStatusMemory.remember(libraryItemId, 'reading', account: account);
         }
       }
     }
