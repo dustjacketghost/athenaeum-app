@@ -96,10 +96,13 @@ String? shownReadStatus(BuildContext context, String itemId) {
 Future<void> loadReadStatus(BuildContext context, String itemId) async {
   final api = context.read<AuthProvider>().apiService;
   if (api is! BookOrbitApiService || itemId.isEmpty) return;
-  if (ReadStatusMemory.of(itemId) != null) return;
+  final account = ReadStatusMemory.accountKey();
+  if (ReadStatusMemory.of(itemId, account: account) != null) return;
   try {
     final status = await api.stacksReadStatus(itemId);
-    if (ReadStatusMemory.of(itemId) == null) ReadStatusMemory.remember(itemId, status);
+    if (ReadStatusMemory.of(itemId, account: account) == null) {
+      ReadStatusMemory.remember(itemId, status, account: account);
+    }
   } catch (e) {
     debugPrint('[Stacks] read status $itemId: $e');
   }
@@ -110,8 +113,12 @@ Future<void> loadReadStatus(BuildContext context, String itemId) async {
 /// Abandoned also takes the book off Now Playing and deletes its download.
 Future<void> changeReadStatus(BuildContext context,
     {required String itemId, required double duration}) async {
-  final current = shownReadStatus(context, itemId) ?? 'unread';
-  final picked = await showReadStatusPicker(context, current);
+  // From the More menu the button never showed, so the status may not be
+  // loaded yet: an unknown status must not pass for Unread.
+  if (shownReadStatus(context, itemId) == null) await loadReadStatus(context, itemId);
+  if (!context.mounted) return;
+  final current = shownReadStatus(context, itemId);
+  final picked = await showReadStatusPicker(context, current ?? '');
   if (picked == null || picked == current || !context.mounted) return;
   if (picked == 'read') {
     await _finish(context, itemId, duration);
@@ -119,16 +126,17 @@ Future<void> changeReadStatus(BuildContext context,
   }
   final l = AppLocalizations.of(context)!;
   final lib = context.read<LibraryProvider>();
+  final navigator = Navigator.maybeOf(context, rootNavigator: true);
+  final abandon = picked == 'abandoned' ? AbandonCleanup(lib, navigator) : null;
   final api = context.read<AuthProvider>().apiService;
   if (api == null) return;
   final ok = await api.setReadStatus(itemId, picked);
-  if (!context.mounted) return;
   if (!ok) {
-    showOverlayToast(context, l.failedToUpdateCheckConnection, icon: Icons.error_outline_rounded);
+    showNavigatorOverlayToast(navigator, l.failedToUpdateCheckConnection, icon: Icons.error_outline_rounded);
     return;
   }
   ReadStatusMemory.remember(itemId, picked);
-  if (picked == 'abandoned') await clearAbandonedBook(context, itemId);
+  await abandon?.run(itemId);
   unawaited(lib.refresh());
 }
 
@@ -157,7 +165,9 @@ Future<void> _finish(BuildContext context, String itemId, double duration) async
   ReadStatusMemory.remember(itemId, 'read');
   if (player.currentItemId == itemId) await player.stopWithoutSaving();
   try {
-    await api.markFinished(itemId, duration);
+    // markFinished drops a refused save; this keeps it to fall back on.
+    final saved = await api.updateProgress(itemId, currentTime: duration, duration: duration, isFinished: true);
+    if (!saved) throw StateError('finish not saved');
     await ProgressSyncService().deleteLocal(itemId);
     await lib.refresh();
     await lib.removeFromAbsorbing(itemId);

@@ -1793,8 +1793,13 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     );
     final api = auth.apiService;
     if (picked == null || api == null || !mounted) return;
+    final abandon = picked == 'abandoned' ? AbandonCleanup.of(context) : null;
     setState(() => _savingStatus = true);
     final ok = await api.setReadStatus(widget.itemId, picked);
+    if (ok) {
+      ReadStatusMemory.remember(widget.itemId, picked);
+      if (abandon != null) unawaited(abandon.run(widget.itemId));
+    }
     if (!mounted) return;
     setState(() {
       _savingStatus = false;
@@ -1805,8 +1810,6 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       }
     });
     if (ok) {
-      ReadStatusMemory.remember(widget.itemId, picked);
-      if (picked == 'abandoned') await clearAbandonedBook(context, widget.itemId);
       unawaited(lib.refresh());
     } else {
       showOverlayToast(context, l.failedToUpdateCheckConnection, icon: Icons.error_outline_rounded);

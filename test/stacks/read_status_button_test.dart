@@ -28,6 +28,7 @@ class FakeAuth extends AuthProvider {
 class FakeServer {
   final calls = <String>[];
   bool failStatus = false;
+  bool failWrites = false;
   String status = 'on_hold';
 
   late final api = BookOrbitApiService(
@@ -35,6 +36,8 @@ class FakeServer {
     token: '',
     httpClient: MockClient((req) async {
       calls.add('${req.method} ${req.url.path}');
+      final isStatusRead = req.method == 'GET' && req.url.path.endsWith('/books/7');
+      if (failWrites && !isStatusRead) return http.Response('{"message":"down"}', 500);
       if (req.method == 'PATCH' && req.url.path.endsWith('/status')) {
         if (failStatus) return http.Response('{"message":"nope"}', 500);
         status = (jsonDecode(req.body) as Map)['status'] as String;
@@ -169,6 +172,26 @@ void main() {
     await settleToasts(tester);
   });
 
+  testWidgets('a finish the server refuses is kept to sync later', (tester) async {
+    server.failWrites = true;
+    ReadStatusMemory.remember('7', 'reading');
+    await tester.pumpWidget(app(FakeAuth(server.api), lib, button()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('status:reading'));
+    await tester.pumpAndSettle();
+    await pick(tester, 'Finished');
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('will sync'), findsOneWidget);
+    await settleToasts(tester);
+  });
+
+  test('statuses are kept apart by account', () {
+    ReadStatusMemory.remember('7', 'on_hold', account: 'a');
+    expect(ReadStatusMemory.of('7', account: 'a'), 'on_hold');
+    expect(ReadStatusMemory.of('7', account: 'b'), isNull);
+  });
+
   testWidgets('a book the app counts as finished shows Finished', (tester) async {
     ReadStatusMemory.remember('7', 'reading');
     lib.markFinishedLocally('7', skipRefresh: true, skipAutoAdvance: true);
@@ -248,9 +271,11 @@ void main() {
     await pick(tester, 'Want to Read');
     await open('read');
     await pick(tester, 'Skimmed');
+    await open('skimmed');
+    await pick(tester, 'Finished');
 
-    expect(steps, ['finish', 'unfinish', 'unfinish', 'unfinish']);
-    expect(results, [null, null, 'on_hold', null, 'want_to_read', 'skimmed']);
+    expect(steps, ['finish', 'unfinish', 'unfinish', 'unfinish', 'finish']);
+    expect(results, [null, null, 'on_hold', null, 'want_to_read', 'skimmed', null]);
   });
 
   group('player button', () {
@@ -316,6 +341,10 @@ void main() {
       await tester.tap(find.text('Reading status'));
       await tester.pumpAndSettle();
       expect(find.text('Not Interested'), findsOneWidget);
+      final onHold = find.byKey(const ValueKey('read-status-option-on_hold'));
+      expect(find.descendant(of: onHold, matching: find.byIcon(Icons.check_rounded)), findsOneWidget);
+      await pick(tester, 'Unread');
+      expect(server.status, 'unread');
     });
   });
 }

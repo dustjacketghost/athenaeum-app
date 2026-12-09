@@ -6,7 +6,9 @@ import 'package:provider/provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/library_provider.dart';
 import '../../services/audio_player_service.dart';
+import '../../services/chromecast_service.dart';
 import '../../services/download_service.dart';
+import '../../services/user_account_service.dart';
 import '../../utils/read_status.dart';
 import '../../widgets/adaptive_modal.dart';
 import '../../widgets/overlay_toast.dart';
@@ -25,18 +27,23 @@ Color readStatusColor(String status) => switch (status) {
 
 bool isFinishedStatus(String status) => status == 'read' || status == 'skimmed';
 
-/// Statuses set or seen in this run of the app, by book id, so book details
-/// and the player's Status button agree without reloading the book.
+/// Statuses set or seen in this run of the app, by account and book id, so
+/// book details and the player's Status button agree without reloading the
+/// book, and another account on the phone never sees them.
 class ReadStatusMemory {
   ReadStatusMemory._();
 
   static final ValueNotifier<Map<String, String>> known = ValueNotifier(const {});
 
-  static String? of(String itemId) => known.value[itemId];
+  static String accountKey() => UserAccountService().activeScopeKey;
 
-  static void remember(String itemId, String status) {
-    if (known.value[itemId] == status) return;
-    known.value = {...known.value, itemId: status};
+  static String? of(String itemId, {String? account}) =>
+      known.value['${account ?? accountKey()}|$itemId'];
+
+  static void remember(String itemId, String status, {String? account}) {
+    final key = '${account ?? accountKey()}|$itemId';
+    if (known.value[key] == status) return;
+    known.value = {...known.value, key: status};
   }
 
   @visibleForTesting
@@ -91,7 +98,7 @@ Future<String?> chooseReadStatus(
 }) async {
   final picked = await showReadStatusPicker(context, current);
   if (picked == null || picked == current) return null;
-  if (picked == 'read' && !isFinishedStatus(current)) {
+  if (picked == 'read') {
     await markFinished();
     return null;
   }
@@ -155,28 +162,40 @@ class ReadStatusCoverTag extends StatelessWidget {
 }
 
 /// What abandoning a book on the phone does besides the status: the book
-/// leaves Now Playing (stopping it if it is playing) and its download is
-/// deleted. Says what it did in a toast.
-Future<void> clearAbandonedBook(BuildContext context, String itemId) async {
-  final lib = context.read<LibraryProvider>();
-  // The player card this may be called from goes away with the book.
-  final navigator = Navigator.maybeOf(context, rootNavigator: true);
-  final player = AudioPlayerService();
-  final downloads = DownloadService();
-  final wasListed = lib.isOnAbsorbingList(itemId);
-  final hadDownload = downloads.isDownloaded(itemId) || downloads.isDownloading(itemId);
-  debugPrint('[Stacks] abandoned $itemId: nowPlaying=$wasListed download=$hadDownload');
+/// stops if it is playing here or casting, leaves Now Playing, and its
+/// download is deleted, with a toast that says what was done. Made before the
+/// status is saved, so it still runs if the screen it came from has closed.
+class AbandonCleanup {
+  final LibraryProvider lib;
+  final NavigatorState? navigator;
 
-  if (player.currentItemId == itemId) {
-    await player.pause();
-    await player.stop();
-  }
-  if (wasListed) await lib.removeFromAbsorbing(itemId);
-  if (hadDownload) await downloads.deleteDownload(itemId, byUser: true);
+  AbandonCleanup(this.lib, this.navigator);
 
-  final message = abandonedToastText(removed: wasListed, deleted: hadDownload);
-  if (message != null) {
-    showNavigatorOverlayToast(navigator, message, icon: Icons.do_not_disturb_on_outlined);
+  factory AbandonCleanup.of(BuildContext context) => AbandonCleanup(
+        context.read<LibraryProvider>(),
+        Navigator.maybeOf(context, rootNavigator: true),
+      );
+
+  Future<void> run(String itemId) async {
+    final player = AudioPlayerService();
+    final cast = ChromecastService();
+    final downloads = DownloadService();
+    final wasListed = lib.isOnAbsorbingList(itemId);
+    final hadDownload = downloads.isDownloaded(itemId) || downloads.isDownloading(itemId);
+    debugPrint('[Stacks] abandoned $itemId: nowPlaying=$wasListed download=$hadDownload');
+
+    if (cast.castingItemId == itemId && cast.isCasting) await cast.stopCasting();
+    if (player.currentItemId == itemId) {
+      await player.pause();
+      await player.stop();
+    }
+    if (wasListed) await lib.removeFromAbsorbing(itemId);
+    if (hadDownload) await downloads.deleteDownload(itemId, byUser: true);
+
+    final message = abandonedToastText(removed: wasListed, deleted: hadDownload);
+    if (message != null) {
+      showNavigatorOverlayToast(navigator, message, icon: Icons.do_not_disturb_on_outlined);
+    }
   }
 }
 
