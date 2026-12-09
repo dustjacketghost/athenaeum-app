@@ -529,7 +529,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     if (api != null && !lib.isOffline) {
       try {
         final statusAccount = ReadStatusMemory.accountKey();
-        final statusBefore = ReadStatusMemory.of(widget.itemId, account: statusAccount);
+        final statusBefore = ReadStatusMemory.saves(widget.itemId, account: statusAccount);
         final item = await api.getLibraryItem(widget.itemId);
         debugPrint('[BookDetail] server fetch done in ${DateTime.now().difference(loadStart).inMilliseconds}ms (item=${item != null ? "ok" : "null"})');
         if (item != null && mounted) {

@@ -44,8 +44,15 @@ class ReadStatusMemory {
   static String? of(String itemId, {String? account}) =>
       known.value['${account ?? accountKey()}|$itemId'];
 
+  static final Map<String, int> _saves = {};
+
+  /// Counts the statuses remembered for a book, so a reload can tell that
+  /// one was saved while it ran even if it ended on the same value.
+  static int saves(String itemId, {String? account}) => _saves['${account ?? accountKey()}|$itemId'] ?? 0;
+
   static void remember(String itemId, String status, {String? account}) {
     final key = '${account ?? accountKey()}|$itemId';
+    _saves[key] = (_saves[key] ?? 0) + 1;
     if (known.value[key] == status) return;
     known.value = {...known.value, key: status};
   }
@@ -58,7 +65,10 @@ class ReadStatusMemory {
   }
 
   @visibleForTesting
-  static void clear() => known.value = const {};
+  static void clear() {
+    known.value = const {};
+    _saves.clear();
+  }
 }
 
 /// The list of every status, with a check by [current]. Returns the one
@@ -224,12 +234,12 @@ Future<void> _stopCast(ChromecastService cast, String itemId) async {
 }
 
 /// Applies a reloaded book's status, unless a newer one was saved while it
-/// loaded ([before] is what was known when the load started): then the
-/// newer one is kept, in memory and in the returned book.
+/// loaded ([savesBefore] is [ReadStatusMemory.saves] when the load started):
+/// then the newer one is kept, in memory and in the returned book.
 Map<String, dynamic> keepNewerReadStatus(
-    String itemId, Map<String, dynamic> item, String account, String? before) {
+    String itemId, Map<String, dynamic> item, String account, int savesBefore) {
   final known = ReadStatusMemory.of(itemId, account: account);
-  if (known != null && known != before) {
+  if (known != null && ReadStatusMemory.saves(itemId, account: account) != savesBefore) {
     final bo = Map<String, dynamic>.from((item['bookOrbit'] as Map?) ?? const {});
     bo['readStatus'] = {...?(bo['readStatus'] as Map?)?.cast<String, dynamic>(), 'status': known};
     return {...item, 'bookOrbit': bo};
