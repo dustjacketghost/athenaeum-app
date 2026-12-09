@@ -18,6 +18,7 @@ import 'library_grid_tiles.dart';
 import 'library_search_results.dart';
 import 'series_books_sheet.dart';
 import 'stackable_sheet.dart';
+import '../stacks/releases/release_follow_button.dart';
 
 /// Show a bottom sheet with author info and books.
 void showAuthorDetailSheet(BuildContext context, {
@@ -169,6 +170,9 @@ class _AuthorBooksSheetState extends State<AuthorBooksSheet> {
     // Header + description are always at the top
     final headerWidgets = <Widget>[
       _buildHeader(cs, tt, headers, l, canEdit: canEdit),
+      ReleaseFollowButton(
+          kind: 'author', name: _displayName, id: widget.authorId,
+          padding: const EdgeInsets.fromLTRB(112, 0, 24, 12), alignment: AlignmentDirectional.centerStart),
       if (hasDesc) _buildDescription(cs, tt, l),
       if (_books.isNotEmpty) _buildViewModeBar(cs, l),
     ];

@@ -63,6 +63,11 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   tab hold shortcuts (and the hold menu) offer "New Releases" when the account
   has New Releases access (`lib/stacks/releases/new_releases_hold.dart`).
 
+- **Follow from author and series pages** (2026-12-09). An author's page and a
+  series' page have the website's Follow / Following button, which follows the
+  name for New Releases (`lib/stacks/releases/release_follow_button.dart`).
+  Shown only on BookOrbit with New Releases access.
+
 ## Installing on a phone
 
 1. On the phone, open this repo's
