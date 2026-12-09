@@ -26,6 +26,10 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   Server-facing names (client name, device label, User-Agent) are unchanged.
 - **Plain wording by default.** "Play", "Now Playing" and "Finished" instead of
   Absorb's own vocabulary. Settings can switch it back.
+- **Reading status you can see** (2026-12-09). Book details shows the status as a colored
+  tag on the cover's corner, and the player has a colored Status button
+  (`lib/stacks/status/`). Both open the full status list. Marking a book
+  Abandoned in the app also takes it off Now Playing and deletes its download.
 - **Updates come from this repo.** The in-app updater and the "what's new"
   link read this repo's GitHub releases.
 - **Build and release.** `.github/workflows/stacks.yml` builds every pull
@@ -48,11 +52,6 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   chapter to the last one finished before the spot being heard (found as for
   Listening help) and keeps doing so each time Constellations opens, until a
   chapter is picked by hand. Only when the guide was built from this book's EPUB.
-
-- **Reading status you can see.** Book details shows the status as a colored
-  tag on the cover's corner, and the player has a colored Status button
-  (`lib/stacks/status/`). Both open the full status list. Marking a book
-  Abandoned in the app also takes it off Now Playing and deletes its download.
 
 ## Installing on a phone
 
