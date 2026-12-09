@@ -220,7 +220,7 @@ class _ListeningHelpPanelState extends State<ListeningHelpPanel> {
         });
       case 'error':
         setState(() {
-          _error = readingHelpErrorText(event['errorCode'] as String?);
+          _error = readingHelpErrorText(event['errorCode'] as String?, event['message'] as String?);
           _busy = false;
           _step = null;
         });
@@ -230,7 +230,7 @@ class _ListeningHelpPanelState extends State<ListeningHelpPanel> {
   void _onStreamError(Object _) {
     if (!mounted) return;
     setState(() {
-      _error = readingHelpErrorText(null);
+      _error = readingHelpErrorText('READING_HELP_UNREACHABLE');
       _busy = false;
       _step = null;
     });

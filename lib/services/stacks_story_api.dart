@@ -84,8 +84,14 @@ extension StacksReadingHelpApi on BookOrbitApiService {
         final e = _BoHttpError(response.statusCode, body, body);
         yield {
           'type': 'error',
-          'errorCode': e.serverCode ?? (response.statusCode == 404 ? 'READING_HELP_MISSING' : 'READING_HELP_PROVIDER'),
-          'message': e.serverMessage ?? 'HTTP ${response.statusCode}',
+          'errorCode': e.serverCode ??
+              switch (response.statusCode) {
+                401 => 'READING_HELP_SIGNED_OUT',
+                403 => 'READING_HELP_NO_ACCESS',
+                404 => 'READING_HELP_MISSING',
+                _ => 'READING_HELP_PROVIDER',
+              },
+          'message': e.serverMessage == null ? 'HTTP ${response.statusCode}' : '${e.serverMessage} (HTTP ${response.statusCode})',
         };
         return;
       }

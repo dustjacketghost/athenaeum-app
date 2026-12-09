@@ -54,6 +54,33 @@ void main() {
     expect(readingHelpErrorText('READING_HELP_OFF'), contains('Settings > AI > Features > Reading help'));
   });
 
+  test("error text gives the server's reason when the code alone says nothing", () {
+    expect(readingHelpErrorText('READING_HELP_PROVIDER'), "The AI couldn't answer. Try again.");
+    expect(readingHelpErrorText('READING_HELP_PROVIDER', 'The AI provider could not answer'), "The AI couldn't answer. Try again.");
+    expect(readingHelpErrorText('READING_HELP_PROVIDER', 'The AI provider could not answer: The provider rejected the key'),
+        "The AI couldn't answer: The provider rejected the key");
+    expect(readingHelpErrorText(null, 'Internal server error (HTTP 500)'), "The AI couldn't answer: Internal server error (HTTP 500)");
+    expect(readingHelpErrorText('READING_HELP_OFF', 'anything'), contains('Settings > AI'));
+    expect(readingHelpErrorText('READING_HELP_SIGNED_OUT'), contains('Sign out'));
+  });
+
+  test('BookOrbit client names sign-in and access refusals and keeps the status of others', () async {
+    final mock = MockClient((req) async {
+      final term = (jsonDecode(req.body) as Map)['term'];
+      return switch (term) {
+        'a' => http.Response('{"message":"Unauthorized"}', 401),
+        'b' => http.Response('{"message":"Forbidden"}', 403),
+        _ => http.Response('{"message":"Internal server error"}', 500),
+      };
+    });
+    final client = BookOrbitListeningHelpClient(BookOrbitApiService(baseUrl: 'http://orbit.test', token: '', httpClient: mock));
+    expect((await client.ask({'term': 'a'}).toList()).single['errorCode'], 'READING_HELP_SIGNED_OUT');
+    expect((await client.ask({'term': 'b'}).toList()).single['errorCode'], 'READING_HELP_NO_ACCESS');
+    final other = (await client.ask({'term': 'c'}).toList()).single;
+    expect(other['errorCode'], 'READING_HELP_PROVIDER');
+    expect(other['message'], 'Internal server error (HTTP 500)');
+  });
+
   test('BookOrbit client reads app-info and streams the answer', () async {
     final calls = <String>[];
     final mock = MockClient((req) async {
@@ -191,7 +218,7 @@ void main() {
     await pumpPanel(tester, client, (ask, term, b, step) async => const PreparedAsk(passages: ['Pages']));
     await tester.tap(find.text('What just happened?'));
     await tester.pumpAndSettle();
-    expect(find.textContaining("couldn't answer"), findsOneWidget);
+    expect(find.textContaining("Couldn't reach your server"), findsOneWidget);
   });
 
   testWidgets('in the reader, asks about the selected words', (tester) async {
