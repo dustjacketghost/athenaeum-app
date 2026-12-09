@@ -145,4 +145,19 @@ void main() {
     expect(find.text('E'), findsOneWidget);
     expect(tester.getTopLeft(find.text('E')).dy, greaterThan(tester.getTopLeft(badge).dy));
   });
+
+  test('bulk not-finished moves a Finished cover back to Reading', () {
+    rememberUnfinished('1', account: 'a');
+    expect(coverReadStatus(book('1', 'read')), 'reading');
+
+    ReadStatusMemory.remember('2', 'read');
+    ReadStatusMemory.remember('2', 'reading', fetched: true);
+    expect(coverReadStatus(book('2', 'reading')), 'read');
+    rememberUnfinished('2', account: 'a');
+    expect(coverReadStatus(book('2', 'reading')), 'reading');
+
+    ReadStatusMemory.remember('3', 'on_hold');
+    rememberUnfinished('3', account: 'a');
+    expect(coverReadStatus(book('3', 'read')), 'on_hold');
+  });
 }

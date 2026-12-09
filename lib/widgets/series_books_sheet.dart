@@ -37,6 +37,7 @@ import '../utils/duration_format.dart';
 import '../utils/app_platform.dart';
 import '../utils/series_number_match.dart';
 import '../stacks/status/reading_status.dart';
+import '../stacks/status/cover_status_badge.dart' show rememberUnfinished;
 
 /// Show a bottom sheet with all books in a series, sorted by sequence.
 /// Can be called from any screen.
@@ -880,8 +881,7 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
       await api.markNotFinished(bookId, currentTime: 0, duration: _lengthOf(book));
       await lib.markNotFinishedLocally(bookId);
       // The list may say Finished with nothing remembered yet: record Reading either way.
-      final known = ReadStatusMemory.of(bookId, account: account);
-      if (known == null || isFinishedStatus(known)) ReadStatusMemory.remember(bookId, 'reading', account: account);
+      rememberUnfinished(bookId, account: account);
       lib.clearAbsorbingBlock(bookId);
     }
 

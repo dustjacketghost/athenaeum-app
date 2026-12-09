@@ -30,13 +30,13 @@ class PhoneSavedStatus {
   static final Map<String, String> _saved = {};
   static bool _listening = false;
 
-  static String? of(String itemId) {
+  static String? of(String itemId, {String? account}) {
     if (!_listening) {
       _listening = true;
       ReadStatusMemory.known.addListener(_sync);
     }
     _sync();
-    return _saved['${ReadStatusMemory.accountKey()}|$itemId'];
+    return _saved['${account ?? ReadStatusMemory.accountKey()}|$itemId'];
   }
 
   static void _sync() {
@@ -53,6 +53,17 @@ class PhoneSavedStatus {
   static void clear() {
     _seen.clear();
     _saved.clear();
+  }
+}
+
+/// After a bulk "not finished", moves a remembered Finished status (fetched or
+/// saved on the phone) back to Reading so the cover stops showing Finished.
+/// Other remembered statuses are left alone.
+void rememberUnfinished(String itemId, {required String account}) {
+  final known = ReadStatusMemory.of(itemId, account: account);
+  final saved = PhoneSavedStatus.of(itemId, account: account);
+  if (known == null || isFinishedStatus(known) || (saved != null && isFinishedStatus(saved))) {
+    ReadStatusMemory.remember(itemId, 'reading', account: account);
   }
 }
 
