@@ -24,6 +24,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     ReadStatusMemory.clear();
+    PhoneSavedStatus.clear();
     ReadStatusMemory.accountSource = () => 'a';
     PlayerSettings.showStatusBadge = true;
   });
@@ -44,6 +45,15 @@ void main() {
   test('a status only fetched does not hide a newer listed one', () {
     ReadStatusMemory.remember('1', 'unread', fetched: true);
     expect(coverReadStatus(book('1', 'reading')), 'reading');
+  });
+
+  test('a fetch after a phone save does not replace the saved status', () {
+    ReadStatusMemory.remember('1', 'read');
+    expect(coverReadStatus(book('1', 'reading')), 'read');
+    ReadStatusMemory.remember('1', 'unread', fetched: true);
+    expect(coverReadStatus(book('1', 'reading')), 'read');
+    ReadStatusMemory.remember('1', 'on_hold');
+    expect(coverReadStatus(book('1', 'reading')), 'on_hold');
   });
 
   test('odd status data counts as none', () {

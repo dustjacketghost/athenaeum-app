@@ -12,10 +12,46 @@ import 'reading_status.dart';
 /// Unread), so the cover stays clean.
 String? coverReadStatus(Map<String, dynamic> item) {
   final id = item['id'];
-  final saved = id is String && ReadStatusMemory.saves(id) > 0 ? ReadStatusMemory.of(id) : null;
+  final saved = id is String ? PhoneSavedStatus.of(id) : null;
   final status = saved ?? _listedStatus(item);
   if (status == null || status == 'unread') return null;
   return status;
+}
+
+/// The last status saved on this phone per book, kept apart from statuses
+/// only fetched, which [ReadStatusMemory] holds in the same map. A save is
+/// seen by its save count going up.
+class PhoneSavedStatus {
+  PhoneSavedStatus._();
+
+  static final Map<String, int> _seen = {};
+  static final Map<String, String> _saved = {};
+  static bool _listening = false;
+
+  static String? of(String itemId) {
+    if (!_listening) {
+      _listening = true;
+      ReadStatusMemory.known.addListener(_sync);
+    }
+    _sync();
+    return _saved['${ReadStatusMemory.accountKey()}|$itemId'];
+  }
+
+  static void _sync() {
+    for (final MapEntry(:key, :value) in ReadStatusMemory.known.value.entries) {
+      final cut = key.indexOf('|');
+      final count = ReadStatusMemory.saves(key.substring(cut + 1), account: key.substring(0, cut));
+      if (count == (_seen[key] ?? 0)) continue;
+      _seen[key] = count;
+      _saved[key] = value;
+    }
+  }
+
+  @visibleForTesting
+  static void clear() {
+    _seen.clear();
+    _saved.clear();
+  }
 }
 
 String? _listedStatus(Map<String, dynamic> item) {
