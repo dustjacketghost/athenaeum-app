@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../l10n/app_localizations.dart';
 
@@ -27,12 +28,15 @@ String readStatusLabel(AppLocalizations l, String s) => switch (s) {
       _ => l.readStatusUnread,
     };
 
+// The website's icons (Lucide), so a status looks the same in both.
 IconData readStatusIcon(String s) => switch (s) {
-      'want_to_read' => Icons.bookmark_add_outlined,
-      'reading' || 'rereading' => Icons.auto_stories_outlined,
-      'on_hold' => Icons.pause_circle_outline_rounded,
-      'read' || 'skimmed' => Icons.check_circle_outline_rounded,
-      'abandoned' => Icons.do_not_disturb_on_outlined,
-      'not_interested' => Icons.block_rounded,
-      _ => Icons.radio_button_unchecked_rounded,
+      'want_to_read' => LucideIcons.bookMarked,
+      'reading' => LucideIcons.bookOpen,
+      'on_hold' => LucideIcons.pause,
+      'rereading' => LucideIcons.rotateCcw,
+      'read' => LucideIcons.bookCheck,
+      'skimmed' => LucideIcons.scanLine,
+      'abandoned' => LucideIcons.bookX,
+      'not_interested' => LucideIcons.ban,
+      _ => LucideIcons.book,
     };

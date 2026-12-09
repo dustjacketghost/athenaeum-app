@@ -1259,6 +1259,7 @@ class AuthProvider extends ChangeNotifier {
   /// override: if left stale, API calls route to the previous account's
   /// local URL with the new account's token, producing 401s.
   Future<void> _onAccountActivated() async {
+    PlayerSettings.showStatusBadge = await PlayerSettings.getShowStatusBadge();
     PlayerSettings.notifySettingsChanged();
     if (!AppPlatform.lacksPhonePlugins) {
       await EqualizerService().reloadForActiveAccount();
@@ -1576,6 +1577,7 @@ class AuthProvider extends ChangeNotifier {
     PlayerSettings.showExplicitBadge =
         await PlayerSettings.getShowExplicitBadge();
     PlayerSettings.showEbookBadge = await PlayerSettings.getShowEbookBadge();
+    PlayerSettings.showStatusBadge = await PlayerSettings.getShowStatusBadge();
     PlayerSettings.mp3IndexSeeking = await PlayerSettings.getMp3IndexSeeking();
     PlayerSettings.coverSize = await PlayerSettings.getCoverSize();
     PlayerSettings.cardButtonFill = await PlayerSettings.getCardButtonFill();

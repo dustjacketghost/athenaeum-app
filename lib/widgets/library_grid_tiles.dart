@@ -8,6 +8,7 @@ import 'package:cached_network_image_platform_interface/cached_network_image_pla
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import 'cover_badges.dart';
+import '../stacks/status/cover_status_badge.dart';
 import '../services/narrated_books.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
@@ -217,12 +218,13 @@ class _GridBookTileState extends State<GridBookTile> {
                       ),
                     ),
 
-                  // Explicit badge
-                  if (isExplicit)
-                    Positioned(
-                      top: (unfinishedCount > 0 ? 26 : 4) + (isSubscribed ? 22 : 0),
-                      right: 4,
-                      child: Container(
+                  // Reading status, with the explicit badge under it
+                  Positioned(
+                    top: (unfinishedCount > 0 ? 26 : 4) + (isSubscribed ? 22 : 0),
+                    right: 4,
+                    child: CoverStatusBadge(
+                      item: widget.item,
+                      below: !isExplicit ? null : Container(
                         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                         decoration: BoxDecoration(
                           color: Colors.red.withValues(alpha: 0.85),
@@ -231,6 +233,7 @@ class _GridBookTileState extends State<GridBookTile> {
                         child: Text(l.libraryGridTilesExplicitBadge, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
                       ),
                     ),
+                  ),
 
                   if (hasEbook && !widget.selectionMode)
                     Positioned(

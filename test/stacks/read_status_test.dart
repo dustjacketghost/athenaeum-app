@@ -1,6 +1,6 @@
 import 'package:absorb/l10n/app_localizations_en.dart';
 import 'package:absorb/utils/read_status.dart';
-import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -31,6 +31,6 @@ void main() {
       'Abandoned',
       'Not Interested',
     ]);
-    expect(readStatusIcon('not_interested'), Icons.block_rounded);
+    expect(readStatusIcon('not_interested'), LucideIcons.ban);
   });
 }

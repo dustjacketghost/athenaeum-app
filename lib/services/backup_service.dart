@@ -117,6 +117,7 @@ class BackupService {
       'collapseBookSeries': await PlayerSettings.getCollapseBookSeries(),
       'showExplicitBadge': await PlayerSettings.getShowExplicitBadge(),
       'showEbookBadge': await PlayerSettings.getShowEbookBadge(),
+      'showStatusBadge': await PlayerSettings.getShowStatusBadge(),
       'includePreReleases': await PlayerSettings.getIncludePreReleases(),
       'language': await PlayerSettings.getLanguage(),
       'showUpNextLabel': await PlayerSettings.getShowUpNextLabel(),
@@ -699,6 +700,12 @@ class BackupService {
     if (s['collapseBookSeries'] != null) await PlayerSettings.setCollapseBookSeries(s['collapseBookSeries'] as bool);
     if (s['showExplicitBadge'] != null) await PlayerSettings.setShowExplicitBadge(s['showExplicitBadge'] as bool);
     if (s['showEbookBadge'] != null) await PlayerSettings.setShowEbookBadge(s['showEbookBadge'] as bool);
+    if (s['showStatusBadge'] case final bool v) {
+      await PlayerSettings.setShowStatusBadge(v);
+    } else {
+      // The restore may have switched accounts: use that account's setting.
+      PlayerSettings.showStatusBadge = await PlayerSettings.getShowStatusBadge();
+    }
     if (s['includePreReleases'] != null) await PlayerSettings.setIncludePreReleases(s['includePreReleases'] as bool);
     if (s['language'] != null) await PlayerSettings.setLanguage(s['language'] as String);
     if (s['showUpNextLabel'] != null) await PlayerSettings.setShowUpNextLabel(s['showUpNextLabel'] as bool);

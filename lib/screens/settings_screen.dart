@@ -40,6 +40,7 @@ import '../services/bookorbit_notification_socket.dart';
 import '../services/api_service.dart';
 import '../stacks/releases/new_releases_screen.dart';
 import '../stacks/releases/new_releases_hold.dart';
+import '../stacks/status/cover_status_badge.dart';
 import '../screens/downloads_screen.dart';
 import '../screens/bookmarks_screen.dart';
 import '../screens/backup_sync_screen.dart';
@@ -4646,6 +4647,7 @@ class SettingsScreenState extends State<SettingsScreen> {
               PlayerSettings.setShowEbookBadge(v);
             } : null,
           ),
+          const StatusBadgeSettingTile(),
         ],
       ),
       SettingsGroup(

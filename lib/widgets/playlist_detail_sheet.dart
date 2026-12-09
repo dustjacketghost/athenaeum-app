@@ -28,6 +28,7 @@ import 'episode_list_sheet.dart';
 import 'stackable_sheet.dart';
 import 'swipe_action.dart';
 import '../stacks/status/reading_status.dart';
+import '../stacks/status/cover_status_badge.dart' show rememberUnfinished;
 
 class PlaylistDetailSheet extends StatefulWidget {
   final String playlistId;
@@ -148,6 +149,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
       (p) => p['id'] == widget.playlistId,
     ).firstOrNull;
     final items = (playlist?['items'] as List<dynamic>?) ?? [];
+    final account = ReadStatusMemory.accountKey();
 
     for (final key in List<String>.from(_selectedKeys)) {
       final item = items.cast<Map<String, dynamic>>().where(
@@ -180,6 +182,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
         if (finished) {
           try {
             await api.markFinished(libraryItemId, duration);
+            ReadStatusMemory.remember(libraryItemId, 'read', account: account);
           } catch (_) {
             await ProgressSyncService().saveFinishedOffline(libraryItemId, duration);
           }
@@ -189,7 +192,8 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
           final ct = (pd?['currentTime'] as num?)?.toDouble() ?? 0;
           await api.markNotFinished(libraryItemId, currentTime: ct, duration: duration);
           await lib.markNotFinishedLocally(libraryItemId);
-          ReadStatusMemory.unfinished(libraryItemId);
+          // The list may say Finished with nothing remembered yet: record Reading either way.
+          rememberUnfinished(libraryItemId, account: account);
         }
       }
     }

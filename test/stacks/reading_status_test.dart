@@ -21,12 +21,9 @@ Widget host(Widget child, {Brightness brightness = Brightness.dark}) => Material
 void main() {
   setUp(ReadStatusMemory.clear);
 
-  test('the five main statuses each have their own color', () {
-    final main = ['want_to_read', 'reading', 'on_hold', 'read', 'not_interested'];
-    expect(main.map(readStatusColor).toSet(), hasLength(5));
-    expect(readStatusColor('rereading'), readStatusColor('reading'));
-    expect(readStatusColor('skimmed'), readStatusColor('read'));
-    expect(readStatusColor('unread'), readStatusColor('not_interested'));
+  test('every status has its own website color', () {
+    expect(bookOrbitReadStatuses.map(readStatusColor).toSet(), hasLength(bookOrbitReadStatuses.length));
+    expect(readStatusColor('reading'), const Color(0xFF2B7FFF));
   });
 
   test('finished statuses', () {

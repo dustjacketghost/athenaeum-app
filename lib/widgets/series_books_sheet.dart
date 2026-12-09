@@ -37,6 +37,7 @@ import '../utils/duration_format.dart';
 import '../utils/app_platform.dart';
 import '../utils/series_number_match.dart';
 import '../stacks/status/reading_status.dart';
+import '../stacks/status/cover_status_badge.dart' show rememberUnfinished;
 
 /// Show a bottom sheet with all books in a series, sorted by sequence.
 /// Can be called from any screen.
@@ -845,6 +846,7 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
     if (api == null) return;
     final lib = context.read<LibraryProvider>();
 
+    final account = ReadStatusMemory.accountKey();
     setState(() => _isMarkingAll = true);
 
     for (final book in _books) {
@@ -852,6 +854,7 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
       if (bookId.isEmpty) continue;
       if (lib.getProgressData(bookId)?['isFinished'] == true) continue;
       await api.markFinished(bookId, _lengthOf(book));
+      ReadStatusMemory.remember(bookId, 'read', account: account);
       lib.markFinishedLocally(bookId, skipRefresh: true, skipAutoAdvance: true);
       lib.removeFromAbsorbing(bookId);
     }
@@ -867,6 +870,7 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
     final api = auth.apiService;
     if (api == null) return;
     final lib = context.read<LibraryProvider>();
+    final account = ReadStatusMemory.accountKey();
 
     setState(() => _isMarkingAll = true);
 
@@ -876,7 +880,8 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
       if (lib.getProgressData(bookId)?['isFinished'] != true) continue;
       await api.markNotFinished(bookId, currentTime: 0, duration: _lengthOf(book));
       await lib.markNotFinishedLocally(bookId);
-      ReadStatusMemory.unfinished(bookId);
+      // The list may say Finished with nothing remembered yet: record Reading either way.
+      rememberUnfinished(bookId, account: account);
       lib.clearAbsorbingBlock(bookId);
     }
 

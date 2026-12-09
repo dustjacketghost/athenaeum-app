@@ -1093,6 +1093,13 @@ class PlayerSettings {
     await _set('showEbookBadge', value, notify: true);
   }
 
+  static bool showStatusBadge = true;
+  static Future<bool> getShowStatusBadge() => _get('showStatusBadge', true);
+  static Future<void> setShowStatusBadge(bool value) async {
+    showStatusBadge = value;
+    await _set('showStatusBadge', value, notify: true);
+  }
+
   /// Cached value for synchronous access when building audio sources.
   static bool mp3IndexSeeking = false;
   static Future<bool> getMp3IndexSeeking() => _get('mp3IndexSeeking', false);
