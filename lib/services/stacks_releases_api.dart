@@ -81,7 +81,11 @@ extension StacksReleasesApi on BookOrbitApiService {
         return res['follow'] as Map<String, dynamic>?;
       });
 
-  Future<Map<String, dynamic>> stacksFollow(String kind, String name, {int? seriesId}) => _stacks(() async =>
-      await _boPost('/new-releases/follows', {'kind': kind, 'name': name, if (seriesId != null) 'seriesId': seriesId})
-          as Map<String, dynamic>);
+  Future<Map<String, dynamic>> stacksFollow(String kind, String name, {int? authorId, int? seriesId}) =>
+      _stacks(() async => await _boPost('/new-releases/follows', {
+            'kind': kind,
+            'name': name,
+            if (authorId != null) 'authorId': authorId,
+            if (seriesId != null) 'seriesId': seriesId,
+          }) as Map<String, dynamic>);
 }

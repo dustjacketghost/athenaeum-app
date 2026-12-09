@@ -29,6 +29,7 @@ import '../services/upcoming_releases_service.dart';
 import 'audible_series_sheet.dart';
 import '../stacks/series/series_books.dart';
 import '../stacks/series/series_books_sheet.dart';
+import '../stacks/releases/release_follow_button.dart';
 import 'action_pill.dart';
 import 'adaptive_modal.dart';
 import 'books_sheet_shared.dart';
@@ -1467,6 +1468,9 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
           }(),
           style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
         ),
+        ReleaseFollowButton(
+            kind: 'series', name: widget.seriesName, id: widget.seriesId, accent: accent,
+            padding: const EdgeInsets.only(top: 10)),
         if (_books.isNotEmpty) ...[
           const SizedBox(height: 12),
           Row(children: [
