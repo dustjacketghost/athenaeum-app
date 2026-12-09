@@ -11,6 +11,7 @@ import '../../services/download_service.dart';
 import '../../services/progress_sync_service.dart';
 import '../../services/user_account_service.dart';
 import '../../utils/read_status.dart';
+import '../../widgets/absorbing_card.dart';
 import '../../widgets/adaptive_modal.dart';
 import '../../widgets/overlay_toast.dart';
 
@@ -213,7 +214,10 @@ class AbandonCleanup {
       // Another book may have started while pausing.
       if (player.currentItemId == itemId) await player.stop();
     }
-    if (wasListed) await lib.removeFromAbsorbing(itemId);
+    if (wasListed) {
+      await closeRouteAndSettle(AbsorbingCard.liftedRoute(itemId));
+      await lib.removeFromAbsorbing(itemId);
+    }
     if (hadDownload) await downloads.deleteDownload(itemId, byUser: true);
 
     final message = abandonedToastText(removed: wasListed, deleted: hadDownload);
@@ -232,6 +236,30 @@ Future<void> _stopCast(ChromecastService cast, String itemId) async {
   // it is still this book.
   final paused = await cast.pauseNowOrOnReconnect();
   if (paused && cast.castingItemId == itemId && cast.isConnected) await cast.stopCasting();
+}
+
+/// Closes [route] with anything open on top of it, and waits until it has
+/// finished closing.
+Future<void> closeRouteAndSettle(ModalRoute<void>? route,
+    {Duration timeout = const Duration(seconds: 2)}) async {
+  if (route == null) return;
+  final nav = route.navigator;
+  if (nav != null && route.isActive) {
+    nav.popUntil((r) => r == route);
+    if (route.isCurrent) nav.pop();
+  }
+  final animation = route.animation;
+  if (animation == null || animation.isDismissed) return;
+  final done = Completer<void>();
+  void onStatus(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed && !done.isCompleted) done.complete();
+  }
+  animation.addStatusListener(onStatus);
+  try {
+    await done.future.timeout(timeout, onTimeout: () {});
+  } finally {
+    animation.removeStatusListener(onStatus);
+  }
 }
 
 /// Applies a reloaded book's status, unless a newer one was saved while it

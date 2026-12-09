@@ -187,4 +187,47 @@ void main() {
     ReadStatusMemory.unfinished('8');
     expect(ReadStatusMemory.of('8'), 'on_hold');
   });
+
+  group('closeRouteAndSettle', () {
+    Future<(NavigatorState, PageRoute<void>)> openPlayer(WidgetTester tester) async {
+      final key = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(MaterialApp(navigatorKey: key, home: const Text('home')));
+      final route = MaterialPageRoute<void>(builder: (_) => const Text('player'));
+      key.currentState!.push(route);
+      await tester.pumpAndSettle();
+      return (key.currentState!, route);
+    }
+
+    testWidgets('closes the player and what is on top, then waits for it to go', (tester) async {
+      final (nav, route) = await openPlayer(tester);
+      nav.push(MaterialPageRoute<void>(builder: (_) => const Text('details')));
+      await tester.pumpAndSettle();
+
+      var settled = false;
+      closeRouteAndSettle(route).then((_) => settled = true);
+      await tester.pump();
+      expect(settled, isFalse);
+      await tester.pumpAndSettle();
+      expect(settled, isTrue);
+      expect(find.text('home'), findsOneWidget);
+      expect(find.text('player'), findsNothing);
+      expect(find.text('details'), findsNothing);
+    });
+
+    testWidgets('waits for a player that is already closing', (tester) async {
+      final (nav, route) = await openPlayer(tester);
+      nav.pop();
+      var settled = false;
+      closeRouteAndSettle(route).then((_) => settled = true);
+      await tester.pump();
+      expect(settled, isFalse);
+      await tester.pumpAndSettle();
+      expect(settled, isTrue);
+      expect(find.text('home'), findsOneWidget);
+    });
+
+    test('does nothing without a player', () async {
+      await closeRouteAndSettle(null);
+    });
+  });
 }

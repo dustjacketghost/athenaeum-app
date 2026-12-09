@@ -99,6 +99,11 @@ class AbsorbingCard extends StatefulWidget {
     return card._openLiftRoute();
   }
 
+  /// The full player grown out of this book's card, while it is open or
+  /// still shrinking back. The card must not leave the list before it is
+  /// gone, or the open player has nothing left to show.
+  static ModalRoute<void>? liftedRoute(String key) => _shown[key]?._route;
+
   /// The card as the full player on its own, sliding up, for a book with no
   /// card on the Absorbing page to grow out of.
   static PageRoute<void> fullScreenRoute(Map<String, dynamic> item, AudioPlayerService player) =>
