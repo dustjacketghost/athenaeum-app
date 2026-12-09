@@ -27,6 +27,7 @@ import 'editable_sheet_item.dart';
 import 'episode_list_sheet.dart';
 import 'stackable_sheet.dart';
 import 'swipe_action.dart';
+import '../stacks/status/reading_status.dart';
 
 class PlaylistDetailSheet extends StatefulWidget {
   final String playlistId;
@@ -188,6 +189,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
           final ct = (pd?['currentTime'] as num?)?.toDouble() ?? 0;
           await api.markNotFinished(libraryItemId, currentTime: ct, duration: duration);
           await lib.markNotFinishedLocally(libraryItemId);
+          ReadStatusMemory.unfinished(libraryItemId);
         }
       }
     }

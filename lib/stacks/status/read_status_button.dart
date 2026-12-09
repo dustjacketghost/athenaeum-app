@@ -91,8 +91,6 @@ String? shownReadStatus(BuildContext context, String itemId) {
   final finished = context.read<LibraryProvider>().isItemFinishedByKey(itemId);
   if (known == null) return finished ? 'read' : null;
   if (finished && !isFinishedStatus(known)) return 'read';
-  // Unfinished elsewhere, such as a series' Mark Not Finished: as book details shows it.
-  if (!finished && isFinishedStatus(known)) return 'reading';
   return known;
 }
 

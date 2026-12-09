@@ -222,16 +222,6 @@ void main() {
     await settleToasts(tester);
   });
 
-  testWidgets('a book unfinished elsewhere no longer shows Finished', (tester) async {
-    ReadStatusMemory.remember('7', 'read');
-    late String? shown;
-    await tester.pumpWidget(app(FakeAuth(server.api), lib, Builder(builder: (c) {
-      shown = shownReadStatus(c, '7');
-      return const SizedBox();
-    })));
-    expect(shown, 'reading');
-  });
-
   testWidgets('a newer status drops a finish still waiting to sync', (tester) async {
     await ProgressSyncService().saveFinishedOffline('7', 3600);
     ReadStatusMemory.remember('7', 'reading');

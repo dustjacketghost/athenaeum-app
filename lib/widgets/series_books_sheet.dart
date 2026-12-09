@@ -36,6 +36,7 @@ import '../services/api_service.dart';
 import '../utils/duration_format.dart';
 import '../utils/app_platform.dart';
 import '../utils/series_number_match.dart';
+import '../stacks/status/reading_status.dart';
 
 /// Show a bottom sheet with all books in a series, sorted by sequence.
 /// Can be called from any screen.
@@ -875,6 +876,7 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
       if (lib.getProgressData(bookId)?['isFinished'] != true) continue;
       await api.markNotFinished(bookId, currentTime: 0, duration: _lengthOf(book));
       await lib.markNotFinishedLocally(bookId);
+      ReadStatusMemory.unfinished(bookId);
       lib.clearAbsorbingBlock(bookId);
     }
 

@@ -158,4 +158,14 @@ void main() {
       expect(out['bookOrbit']['readStatus']['status'], 'on_hold');
     });
   });
+
+  test('an unfinish elsewhere turns a remembered Finished into Reading', () {
+    ReadStatusMemory.accountSource = () => 'a';
+    ReadStatusMemory.remember('7', 'read');
+    ReadStatusMemory.unfinished('7');
+    expect(ReadStatusMemory.of('7'), 'reading');
+    ReadStatusMemory.remember('8', 'on_hold');
+    ReadStatusMemory.unfinished('8');
+    expect(ReadStatusMemory.of('8'), 'on_hold');
+  });
 }

@@ -50,6 +50,13 @@ class ReadStatusMemory {
     known.value = {...known.value, key: status};
   }
 
+  /// After a Mark Not Finished made outside the status list (a series' or a
+  /// playlist's): the server now has the book as Reading.
+  static void unfinished(String itemId) {
+    final known = of(itemId);
+    if (known != null && isFinishedStatus(known)) remember(itemId, 'reading');
+  }
+
   @visibleForTesting
   static void clear() => known.value = const {};
 }
