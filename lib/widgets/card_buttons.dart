@@ -29,6 +29,9 @@ import '../services/screen_wake.dart';
 import '../services/sleep_timer_service.dart';
 import '../utils/app_platform.dart';
 import '../utils/episode_key.dart';
+import '../stacks/status/read_status_button.dart';
+import '../stacks/status/reading_status.dart';
+import '../utils/read_status.dart';
 import 'absorb_slider.dart';
 import 'absorbing_shared.dart';
 import 'adaptive_modal.dart';
@@ -1927,6 +1930,7 @@ class CardActionDelegate {
     return buttonOrder.where((id) {
       if (narrated && id == 'findinebook') return false;
       if (id == 'listenhelp' && (episodeId != null || onListeningHelpTap == null || !_onBookOrbit)) return false;
+      if (id == readStatusButtonId && (isPodcastEpisode || episodeId != null || !_onBookOrbit)) return false;
       // A TV can't make a transcript, so read along shows only for a book
       // whose EPUB carries its own narration timings.
       if (AppPlatform.isTv && id == 'lyrics') return narrated && _readAlongInstead;
@@ -2350,6 +2354,19 @@ class CardActionDelegate {
           highlighted: LyricsService.instance.isOn,
           onTap: _toggleLyrics,
         );
+      case readStatusButtonId:
+        return ReadStatusCardButton(
+          itemId: itemId,
+          duration: effectiveDuration,
+          builder: (ctx, status, busy, onTap) => CardWideButton(
+            icon: readStatusIcon(status ?? 'unread'),
+            label: status == null ? l.readStatusTitle : readStatusLabel(l, status),
+            accent: readStatusInk(ctx, status ?? 'unread'),
+            isActive: true, alwaysEnabled: true, large: large, compact: compact, iconsOnly: iconsOnly,
+            highlighted: status != null && status != 'unread',
+            onTap: onTap,
+          ),
+        );
       default:
         return const SizedBox.shrink();
     }
@@ -2543,6 +2560,17 @@ class CardActionDelegate {
           onTap: () {
             Navigator.pop(ctx);
             onFindInEbookTap?.call();
+          },
+        );
+      case readStatusButtonId:
+        final status = shownReadStatus(context, itemId);
+        return MoreMenuItem(
+          icon: readStatusIcon(status ?? 'unread'),
+          label: status == null ? l.readStatusTitle : '${l.readStatusTitle}: ${readStatusLabel(l, status)}',
+          accent: readStatusInk(context, status ?? 'unread'),
+          onTap: () {
+            Navigator.pop(ctx);
+            changeReadStatus(context, itemId: itemId, duration: effectiveDuration);
           },
         );
       case 'listenhelp':

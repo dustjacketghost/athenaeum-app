@@ -48,6 +48,7 @@ import '../services/api_service.dart';
 import '../stacks/rating/personal_rating.dart';
 import '../stacks/rating/personal_rating_card.dart';
 import '../stacks/rating/my_rating_display.dart';
+import '../stacks/status/reading_status.dart';
 import '../stacks/story/constellations_screen.dart';
 import '../stacks/story/series_recap_card.dart';
 import '../stacks/story/story_client.dart';
@@ -540,6 +541,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           }
 
           setState(() { _item = finalItem; _isLoading = false; });
+          final fetchedStatus = ((finalItem['bookOrbit'] as Map?)?['readStatus'] as Map?)?['status'];
+          if (fetchedStatus is String) ReadStatusMemory.remember(widget.itemId, fetchedStatus);
           unawaited(_probeNarration());
           _loadCoverShape();
           if (BookDockInfo.of(finalItem)?.isWorking ?? false) {
@@ -851,7 +854,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       if (!ModalSurface.isDesktopOf(context)) Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 16),
         decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2)))),
       if (_coverUrl != null) ...[
-        Center(child: GestureDetector(
+        Center(child: Stack(children: [GestureDetector(
           onTap: () => _showFullCover(context, _fullResCoverUrl ?? _coverUrl!, lib.mediaHeaders, title),
           child: Container(
             height: 240,
@@ -889,7 +892,18 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                     errorWidget: (_, __, ___) => const SizedBox(),
                   ),
           ),
-        )),
+        ),
+          if (bookOrbitOnline)
+            Positioned(
+              left: 8,
+              top: 8,
+              child: ReadStatusCoverTag(
+                status: readStatus,
+                busy: _savingStatus,
+                onTap: () => _pickReadStatus(auth, lib, readStatus, currentTime: currentTime, duration: duration),
+              ),
+            ),
+        ])),
         const SizedBox(height: 16),
       ],
       Text(title, textAlign: TextAlign.center, style: tt.headlineSmall?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface)),
@@ -1460,11 +1474,14 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       ],
       const SizedBox(height: 16),
       Wrap(spacing: 8, runSpacing: 8, children: [
-        if (bookOrbitOnline)
+        // Without a cover the status has no tag, so it stays a chip here.
+        if (bookOrbitOnline && _coverUrl == null)
           _chip(
             _readStatusIcon(readStatus),
             _readStatusLabel(l, readStatus),
-            onTap: _savingStatus ? null : () => _pickReadStatus(auth, lib, readStatus),
+            onTap: _savingStatus
+                ? null
+                : () => _pickReadStatus(auth, lib, readStatus, currentTime: currentTime, duration: duration),
           ),
         if (year.isNotEmpty) _chip(Icons.calendar_today_rounded, year),
         _chip(Icons.schedule_rounded, formatHm(duration)),
@@ -1762,42 +1779,24 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
 
   static IconData _readStatusIcon(String s) => readStatusIcon(s);
 
-  // Read stays with the finish button, which also moves the spot to the end.
-  static const _pickableReadStatuses = [
-    'unread', 'want_to_read', 'reading', 'on_hold', 'rereading', 'skimmed', 'abandoned', 'not_interested'];
-
-  Future<void> _pickReadStatus(AuthProvider auth, LibraryProvider lib, String current) async {
+  /// Finished goes through Mark Finished, which also moves the spot to the
+  /// end, and leaving Finished through Mark Not Finished. Abandoned also takes
+  /// the book off Now Playing and deletes its download.
+  Future<void> _pickReadStatus(AuthProvider auth, LibraryProvider lib, String current,
+      {required double currentTime, required double duration}) async {
     final l = AppLocalizations.of(context)!;
-    final picked = await showAdaptiveActionMenu<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) {
-        final cs = Theme.of(ctx).colorScheme;
-        final tt = Theme.of(ctx).textTheme;
-        return SafeArea(
-          child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(24, ModalSurface.isDesktopOf(ctx) ? 20 : 0, 24, 4),
-              child: Text(l.readStatusTitle, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-              child: Text(l.readStatusHint, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-            ),
-            for (final s in _pickableReadStatuses)
-              ListTile(
-                leading: Icon(_readStatusIcon(s)),
-                title: Text(_readStatusLabel(l, s)),
-                trailing: s == current ? Icon(Icons.check_rounded, color: cs.primary) : null,
-                onTap: () => Navigator.pop(ctx, s),
-              ),
-          ])),
-        );
-      },
-    );
+    final picked = await showReadStatusPicker(context, current);
+    if (picked == null || picked == current || !mounted) return;
+    if (picked == 'read' && !isFinishedStatus(current)) {
+      await _markFinished(context, auth, duration);
+      return;
+    }
+    if (current == 'read' && !isFinishedStatus(picked)) {
+      if (!await _markNotFinished(context, auth, currentTime, duration) || !mounted) return;
+      if (picked == 'reading') return;
+    }
     final api = auth.apiService;
-    if (picked == null || picked == current || api == null || !mounted) return;
+    if (api == null || !mounted) return;
     setState(() => _savingStatus = true);
     final ok = await api.setReadStatus(widget.itemId, picked);
     if (!mounted) return;
@@ -1810,6 +1809,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       }
     });
     if (ok) {
+      ReadStatusMemory.remember(widget.itemId, picked);
+      if (picked == 'abandoned') await clearAbandonedBook(context, widget.itemId);
       unawaited(lib.refresh());
     } else {
       showOverlayToast(context, l.failedToUpdateCheckConnection, icon: Icons.error_outline_rounded);
@@ -3976,6 +3977,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     if (player.currentItemId == widget.itemId) await player.stopWithoutSaving();
     try {
       await api.markFinished(widget.itemId, duration);
+      ReadStatusMemory.remember(widget.itemId, 'read');
       await ProgressSyncService().deleteLocal(widget.itemId);
       if (context.mounted) {
         final lib = context.read<LibraryProvider>();
@@ -3997,7 +3999,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     }
   }
 
-  Future<void> _markNotFinished(BuildContext context, AuthProvider auth, double currentTime, double duration) async {
+  Future<bool> _markNotFinished(BuildContext context, AuthProvider auth, double currentTime, double duration) async {
     final l = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -4010,9 +4012,9 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true) return false;
     final api = auth.apiService;
-    if (api == null) return;
+    if (api == null) return false;
     try {
       await api.markNotFinished(widget.itemId, currentTime: currentTime, duration: duration);
       if (context.mounted) {
@@ -4024,10 +4026,12 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         if (mounted) setState(() {});
         showOverlayToast(context, l.markedAsNotFinishedBackAtIt, icon: Icons.replay_rounded);
       }
+      return true;
     } catch (_) {
       if (context.mounted) {
         showOverlayToast(context, l.failedToUpdateCheckConnection, icon: Icons.error_outline_rounded);
       }
+      return false;
     }
   }
 

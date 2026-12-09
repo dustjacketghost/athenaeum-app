@@ -49,6 +49,8 @@ String localizedCardButtonLabel(AppLocalizations l, CardButtonDef def) {
       return l.findInEbook;
     case 'listenhelp':
       return 'Listening help';
+    case 'readstatus':
+      return l.readStatusTitle;
     case 'lyrics':
       return l.lyricsMode;
     case 'night':
@@ -88,6 +90,7 @@ final Set<String> _hiddenButtons = {
 };
 
 const _allCardButtons = [
+  CardButtonDef('readstatus', 'Reading status', Icons.auto_stories_outlined),
   CardButtonDef('chapters', 'Chapters', Icons.list_rounded),
   CardButtonDef('speed', 'Speed', Icons.speed_rounded),
   CardButtonDef('sleep', 'Timer', Icons.nightlight_round_outlined),

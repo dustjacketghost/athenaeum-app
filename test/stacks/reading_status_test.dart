@@ -1,0 +1,140 @@
+import 'dart:convert';
+
+import 'package:absorb/l10n/app_localizations.dart';
+import 'package:absorb/services/api_service.dart';
+import 'package:absorb/services/player_settings.dart';
+import 'package:absorb/stacks/status/reading_status.dart';
+import 'package:absorb/utils/read_status.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Widget host(Widget child, {Brightness brightness = Brightness.dark}) => MaterialApp(
+      theme: ThemeData(brightness: brightness),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: Center(child: child)),
+    );
+
+void main() {
+  setUp(ReadStatusMemory.clear);
+
+  test('the five main statuses each have their own color', () {
+    final main = ['want_to_read', 'reading', 'on_hold', 'read', 'not_interested'];
+    expect(main.map(readStatusColor).toSet(), hasLength(5));
+    expect(readStatusColor('rereading'), readStatusColor('reading'));
+    expect(readStatusColor('skimmed'), readStatusColor('read'));
+    expect(readStatusColor('unread'), readStatusColor('not_interested'));
+  });
+
+  test('finished statuses', () {
+    expect(isFinishedStatus('read'), isTrue);
+    expect(isFinishedStatus('skimmed'), isTrue);
+    expect(isFinishedStatus('abandoned'), isFalse);
+  });
+
+  test('abandoning says only what it did', () {
+    expect(abandonedToastText(removed: true, deleted: true),
+        'Abandoned: removed from Now Playing and deleted the download');
+    expect(abandonedToastText(removed: true, deleted: false), 'Abandoned: removed from Now Playing');
+    expect(abandonedToastText(removed: false, deleted: true), 'Abandoned: deleted the download');
+    expect(abandonedToastText(removed: false, deleted: false), isNull);
+  });
+
+  test('status memory tells listeners about changes only', () {
+    var calls = 0;
+    void listener() => calls++;
+    ReadStatusMemory.known.addListener(listener);
+    ReadStatusMemory.remember('7', 'reading');
+    ReadStatusMemory.remember('7', 'reading');
+    ReadStatusMemory.remember('7', 'on_hold');
+    ReadStatusMemory.known.removeListener(listener);
+    expect(calls, 2);
+    expect(ReadStatusMemory.of('7'), 'on_hold');
+    expect(ReadStatusMemory.of('8'), isNull);
+  });
+
+  testWidgets('the cover tag shows the status and opens on tap', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(host(ReadStatusCoverTag(status: 'on_hold', onTap: () => taps++)));
+    expect(find.text('On Hold'), findsOneWidget);
+    expect(find.byIcon(readStatusIcon('on_hold')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('read-status-cover-tag')));
+    expect(taps, 1);
+  });
+
+  testWidgets('a busy cover tag ignores taps', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(host(ReadStatusCoverTag(status: 'reading', busy: true, onTap: () => taps++)));
+    await tester.tap(find.byKey(const ValueKey('read-status-cover-tag')));
+    expect(taps, 0);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets('status ink darkens on a light theme', (tester) async {
+    final seen = <Brightness, Color>{};
+    for (final b in Brightness.values) {
+      await tester.pumpWidget(Theme(
+        data: ThemeData(brightness: b),
+        child: Builder(builder: (c) {
+          seen[b] = readStatusInk(c, 'reading');
+          return const SizedBox();
+        }),
+      ));
+    }
+    expect(seen[Brightness.dark], readStatusColor('reading'));
+    expect(seen[Brightness.light]!.computeLuminance(), lessThan(seen[Brightness.dark]!.computeLuminance()));
+  });
+
+  testWidgets('the picker lists every status and returns the pick', (tester) async {
+    String? picked;
+    await tester.pumpWidget(host(Builder(
+      builder: (c) => TextButton(
+        onPressed: () async => picked = await showReadStatusPicker(c, 'reading'),
+        child: const Text('open'),
+      ),
+    )));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    for (final s in bookOrbitReadStatuses) {
+      expect(find.byKey(ValueKey('read-status-option-$s'), skipOffstage: false), findsOneWidget);
+    }
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    await tester.ensureVisible(find.text('Abandoned'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Abandoned'));
+    await tester.pumpAndSettle();
+    expect(picked, 'abandoned');
+  });
+
+  test('the Status button joins a saved button order up front', () async {
+    SharedPreferences.setMockInitialValues({
+      'card_button_order': ['speed', 'chapters', 'sleep'],
+    });
+    final order = await PlayerSettings.getCardButtonOrder();
+    expect(order.first, 'readstatus');
+    expect(order.sublist(1, 4), ['speed', 'chapters', 'sleep']);
+  });
+
+  test('a moved Status button stays where it was put', () async {
+    SharedPreferences.setMockInitialValues({
+      'card_button_order': ['speed', 'readstatus', 'chapters'],
+    });
+    final order = await PlayerSettings.getCardButtonOrder();
+    expect(order.sublist(0, 3), ['speed', 'readstatus', 'chapters']);
+  });
+
+  test('the server status, or unread when there is none', () async {
+    final mock = MockClient((req) async {
+      final body = req.url.path.endsWith('/books/7')
+          ? {'id': 7, 'readStatus': {'status': 'on_hold'}}
+          : {'id': 8, 'readStatus': null};
+      return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
+    });
+    final api = BookOrbitApiService(baseUrl: 'http://orbit.test', token: '', httpClient: mock);
+    expect(await api.stacksReadStatus('7'), 'on_hold');
+    expect(await api.stacksReadStatus('8'), 'unread');
+  });
+}

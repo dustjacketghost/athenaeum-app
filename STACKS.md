@@ -49,6 +49,11 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   Listening help) and keeps doing so each time Constellations opens, until a
   chapter is picked by hand. Only when the guide was built from this book's EPUB.
 
+- **Reading status you can see.** Book details shows the status as a colored
+  tag on the cover's corner, and the player has a colored Status button
+  (`lib/stacks/status/`). Both open the full status list. Marking a book
+  Abandoned in the app also takes it off Now Playing and deletes its download.
+
 ## Installing on a phone
 
 1. On the phone, open this repo's
