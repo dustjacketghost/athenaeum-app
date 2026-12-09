@@ -845,6 +845,7 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
     if (api == null) return;
     final lib = context.read<LibraryProvider>();
 
+    final account = ReadStatusMemory.accountKey();
     setState(() => _isMarkingAll = true);
 
     for (final book in _books) {
@@ -852,7 +853,7 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
       if (bookId.isEmpty) continue;
       if (lib.getProgressData(bookId)?['isFinished'] == true) continue;
       await api.markFinished(bookId, _lengthOf(book));
-      ReadStatusMemory.remember(bookId, 'read');
+      ReadStatusMemory.remember(bookId, 'read', account: account);
       lib.markFinishedLocally(bookId, skipRefresh: true, skipAutoAdvance: true);
       lib.removeFromAbsorbing(bookId);
     }

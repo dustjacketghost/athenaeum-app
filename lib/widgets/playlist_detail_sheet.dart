@@ -148,6 +148,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
       (p) => p['id'] == widget.playlistId,
     ).firstOrNull;
     final items = (playlist?['items'] as List<dynamic>?) ?? [];
+    final account = ReadStatusMemory.accountKey();
 
     for (final key in List<String>.from(_selectedKeys)) {
       final item = items.cast<Map<String, dynamic>>().where(
@@ -180,7 +181,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
         if (finished) {
           try {
             await api.markFinished(libraryItemId, duration);
-            ReadStatusMemory.remember(libraryItemId, 'read');
+            ReadStatusMemory.remember(libraryItemId, 'read', account: account);
           } catch (_) {
             await ProgressSyncService().saveFinishedOffline(libraryItemId, duration);
           }
