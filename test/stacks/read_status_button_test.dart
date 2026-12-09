@@ -207,6 +207,21 @@ void main() {
     await settleToasts(tester);
   });
 
+  testWidgets('a refused unfinish keeps the book finished', (tester) async {
+    server.failWrites = true;
+    lib.markFinishedLocally('7', skipRefresh: true, skipAutoAdvance: true);
+    await tester.pumpWidget(app(FakeAuth(server.api), lib, button()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('status:read'));
+    await tester.pumpAndSettle();
+    await pick(tester, 'Reading');
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    expect(lib.isItemFinishedByKey('7'), isTrue);
+    expect(server.calls.where((c) => c.endsWith('/status')), isEmpty);
+    await settleToasts(tester);
+  });
+
   testWidgets('a newer status drops a finish still waiting to sync', (tester) async {
     await ProgressSyncService().saveFinishedOffline('7', 3600);
     ReadStatusMemory.remember('7', 'reading');

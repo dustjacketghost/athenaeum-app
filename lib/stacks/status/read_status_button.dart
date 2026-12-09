@@ -88,8 +88,8 @@ class _ReadStatusCardButtonState extends State<ReadStatusCardButton> {
 /// last said, as book details does.
 String? shownReadStatus(BuildContext context, String itemId) {
   final known = ReadStatusMemory.of(itemId);
-  if (known == null) return null;
   final finished = context.read<LibraryProvider>().isItemFinishedByKey(itemId);
+  if (known == null) return finished ? 'read' : null;
   if (finished && !isFinishedStatus(known)) return 'read';
   return known;
 }
@@ -221,7 +221,9 @@ Future<bool> _unfinish(BuildContext context, String itemId, double duration) asy
   final account = ReadStatusMemory.accountKey();
   final currentTime = (lib.getProgressData(itemId)?['currentTime'] as num?)?.toDouble() ?? 0;
   try {
-    await api.markNotFinished(itemId, currentTime: currentTime, duration: duration);
+    // markNotFinished drops a refused save; this one has to stop on it.
+    final saved = await api.updateProgress(itemId, currentTime: currentTime, duration: duration, isFinished: false);
+    if (!saved) throw StateError('unfinish not saved');
   } catch (_) {
     showNavigatorOverlayToast(navigator, l.failedToUpdateCheckConnection, icon: Icons.error_outline_rounded);
     return false;
