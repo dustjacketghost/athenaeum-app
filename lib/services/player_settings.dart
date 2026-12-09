@@ -1630,7 +1630,7 @@ class PlayerSettings {
 
   // ── Card button order ──
 
-  static const defaultButtonOrder = ['chapters', 'speed', 'sleep', 'night', 'bookmarks', 'details', 'ebook', 'findinebook', 'listenhelp', 'lyrics', 'equalizer', 'cast', 'airplay', 'history', 'remove', 'car', 'notes', 'wake', 'download'];
+  static const defaultButtonOrder = ['readstatus', 'chapters', 'speed', 'sleep', 'night', 'bookmarks', 'details', 'ebook', 'findinebook', 'listenhelp', 'lyrics', 'equalizer', 'cast', 'airplay', 'history', 'remove', 'car', 'notes', 'wake', 'download'];
 
   static Future<List<String>> getCardButtonOrder() async {
     final stored = await ScopedPrefs.getStringList('card_button_order');
@@ -1644,7 +1644,13 @@ class PlayerSettings {
         .where((id) => knownIds.contains(id) || id == '_more')
         .toList();
     for (final b in allCardButtons) {
-      if (!result.contains(b.id)) result.add(b.id);
+      if (result.contains(b.id)) continue;
+      // Athenaeum: the Status button arrives up front, where it can be seen.
+      if (b.id == 'readstatus') {
+        result.insert(0, b.id);
+      } else {
+        result.add(b.id);
+      }
     }
     return result;
   }

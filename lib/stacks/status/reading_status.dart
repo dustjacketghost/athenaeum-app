@@ -1,0 +1,269 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../l10n/app_localizations.dart';
+import '../../providers/library_provider.dart';
+import '../../services/audio_player_service.dart';
+import '../../services/chromecast_service.dart';
+import '../../services/download_service.dart';
+import '../../services/progress_sync_service.dart';
+import '../../services/user_account_service.dart';
+import '../../utils/read_status.dart';
+import '../../widgets/adaptive_modal.dart';
+import '../../widgets/overlay_toast.dart';
+
+/// Each status's own color, so they can be told apart at a glance. Kept
+/// light enough to sit on a cover with dark text, and the player's buttons
+/// darken them on a light theme.
+Color readStatusColor(String status) => switch (status) {
+      'want_to_read' => const Color(0xFF8FB4FF),
+      'reading' || 'rereading' => const Color(0xFF7FD6C4),
+      'on_hold' => const Color(0xFFF2C062),
+      'read' || 'skimmed' => const Color(0xFF8FDC96),
+      'abandoned' => const Color(0xFFE89A8F),
+      _ => const Color(0xFFB4AEAC),
+    };
+
+bool isFinishedStatus(String status) => status == 'read' || status == 'skimmed';
+
+/// Statuses set or seen in this run of the app, by account and book id, so
+/// book details and the player's Status button agree without reloading the
+/// book, and another account on the phone never sees them.
+class ReadStatusMemory {
+  ReadStatusMemory._();
+
+  static final ValueNotifier<Map<String, String>> known = ValueNotifier(const {});
+
+  @visibleForTesting
+  static String Function() accountSource = () => UserAccountService().activeScopeKey;
+
+  static String accountKey() => accountSource();
+
+  static String? of(String itemId, {String? account}) =>
+      known.value['${account ?? accountKey()}|$itemId'];
+
+  static final Map<String, int> _saves = {};
+
+  /// Counts the statuses saved for a book (not ones only fetched), so a
+  /// reload can tell that one was saved while it ran even if it ended on the
+  /// same value.
+  static int saves(String itemId, {String? account}) => _saves['${account ?? accountKey()}|$itemId'] ?? 0;
+
+  static void remember(String itemId, String status, {String? account, bool fetched = false}) {
+    final key = '${account ?? accountKey()}|$itemId';
+    if (!fetched) _saves[key] = (_saves[key] ?? 0) + 1;
+    if (known.value[key] == status) return;
+    known.value = {...known.value, key: status};
+  }
+
+  /// After a Mark Not Finished made outside the status list (a series' or a
+  /// playlist's): the server now has the book as Reading.
+  static void unfinished(String itemId) {
+    final known = of(itemId);
+    if (known != null && isFinishedStatus(known)) remember(itemId, 'reading');
+  }
+
+  @visibleForTesting
+  static void clear() {
+    known.value = const {};
+    _saves.clear();
+  }
+}
+
+/// The list of every status, with a check by [current]. Returns the one
+/// picked, or null when dismissed.
+Future<String?> showReadStatusPicker(BuildContext context, String current) {
+  final l = AppLocalizations.of(context)!;
+  return showAdaptiveActionMenu<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) {
+      final cs = Theme.of(ctx).colorScheme;
+      final tt = Theme.of(ctx).textTheme;
+      return SafeArea(
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(24, ModalSurface.isDesktopOf(ctx) ? 20 : 0, 24, 4),
+              child: Text(l.readStatusTitle, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(l.readStatusHint, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            ),
+            for (final s in bookOrbitReadStatuses)
+              ListTile(
+                key: ValueKey('read-status-option-$s'),
+                leading: Icon(readStatusIcon(s), color: s == current ? readStatusInk(ctx, s) : null),
+                title: Text(readStatusLabel(l, s)),
+                trailing: s == current ? Icon(Icons.check_rounded, color: cs.primary) : null,
+                onTap: () => Navigator.pop(ctx, s),
+              ),
+          ]),
+        ),
+      );
+    },
+  );
+}
+
+/// Book details' status pick. Finished goes through [markFinished], which
+/// also moves the spot to the end; leaving Finished goes through
+/// [markNotFinished] first, which leaves the book Reading. Returns the status
+/// still to save, or null when there is nothing left to do.
+Future<String?> chooseReadStatus(
+  BuildContext context,
+  String current, {
+  required Future<void> Function() markFinished,
+  required Future<bool> Function() markNotFinished,
+}) async {
+  final picked = await showReadStatusPicker(context, current);
+  // Abandoned again redoes its clean-up, in case the first one was cut short.
+  if (picked == null || (picked == current && picked != 'abandoned')) return null;
+  if (picked == 'read') {
+    await markFinished();
+    return null;
+  }
+  if (current == 'read' && !isFinishedStatus(picked)) {
+    if (!await markNotFinished()) return null;
+    if (picked == 'reading') return null;
+  }
+  return picked;
+}
+
+/// The status color as text or an icon on the theme's own background: as is
+/// on a dark theme, darkened on a light one so it stays readable.
+Color readStatusInk(BuildContext context, String status) {
+  final c = readStatusColor(status);
+  if (Theme.of(context).brightness == Brightness.dark) return c;
+  return Color.lerp(c, Colors.black, 0.45)!;
+}
+
+/// A colored tag for the corner of a book's cover, like a library sticker.
+class ReadStatusCoverTag extends StatelessWidget {
+  final String status;
+  final bool busy;
+  final VoidCallback? onTap;
+
+  const ReadStatusCoverTag({super.key, required this.status, this.busy = false, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final fill = readStatusColor(status);
+    const ink = Color(0xFF1B1514);
+    return Semantics(
+      button: true,
+      label: '${l.readStatusTitle}: ${readStatusLabel(l, status)}',
+      excludeSemantics: true,
+      child: Material(
+        color: fill.withValues(alpha: 0.94),
+        shape: const StadiumBorder(),
+        elevation: 2,
+        shadowColor: Colors.black54,
+        child: InkWell(
+          key: const ValueKey('read-status-cover-tag'),
+          customBorder: const StadiumBorder(),
+          onTap: busy ? null : onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (busy)
+                const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2, color: ink))
+              else
+                Icon(readStatusIcon(status), size: 14, color: ink),
+              const SizedBox(width: 5),
+              Text(readStatusLabel(l, status),
+                  style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What abandoning a book on the phone does besides the status: the book
+/// stops if it is playing here or casting, leaves Now Playing, and its
+/// download is deleted, with a toast that says what was done. Made before the
+/// status is saved, so it still runs if the screen it came from has closed.
+class AbandonCleanup {
+  final LibraryProvider lib;
+  final NavigatorState? navigator;
+
+  AbandonCleanup(this.lib, this.navigator);
+
+  factory AbandonCleanup.of(BuildContext context) => AbandonCleanup(
+        context.read<LibraryProvider>(),
+        Navigator.maybeOf(context, rootNavigator: true),
+      );
+
+  Future<void> run(String itemId) async {
+    final player = AudioPlayerService();
+    final cast = ChromecastService();
+    final downloads = DownloadService();
+    final wasListed = lib.isOnAbsorbingList(itemId);
+    final hadDownload = downloads.isDownloaded(itemId) || downloads.isDownloading(itemId);
+    debugPrint('[Stacks] abandoned $itemId: nowPlaying=$wasListed download=$hadDownload');
+
+    unawaited(_stopCast(cast, itemId));
+    if (player.currentItemId == itemId) {
+      await player.pause();
+      // Another book may have started while pausing.
+      if (player.currentItemId == itemId) await player.stop();
+    }
+    if (wasListed) await lib.removeFromAbsorbing(itemId);
+    if (hadDownload) await downloads.deleteDownload(itemId, byUser: true);
+
+    final message = abandonedToastText(removed: wasListed, deleted: hadDownload);
+    if (message != null) {
+      showNavigatorOverlayToast(navigator, message, icon: Icons.do_not_disturb_on_outlined);
+    }
+  }
+}
+
+Future<void> _stopCast(ChromecastService cast, String itemId) async {
+  if (cast.castingItemId != itemId) return;
+  if (cast.isCasting) return cast.stopCasting();
+  if (!cast.isReconnecting) return;
+  // The cast device keeps playing while the phone reconnects, and a stop sent
+  // now goes nowhere: pause it the moment the link is back, then stop it if
+  // it is still this book.
+  final paused = await cast.pauseNowOrOnReconnect();
+  if (paused && cast.castingItemId == itemId && cast.isConnected) await cast.stopCasting();
+}
+
+/// Applies a reloaded book's status, unless a newer one was saved while it
+/// loaded ([savesBefore] is [ReadStatusMemory.saves] when the load started):
+/// then the newer one is kept, in memory and in the returned book.
+Map<String, dynamic> keepNewerReadStatus(
+    String itemId, Map<String, dynamic> item, String account, int savesBefore) {
+  final known = ReadStatusMemory.of(itemId, account: account);
+  if (known != null && ReadStatusMemory.saves(itemId, account: account) != savesBefore) {
+    final bo = Map<String, dynamic>.from((item['bookOrbit'] as Map?) ?? const {});
+    bo['readStatus'] = {...?(bo['readStatus'] as Map?)?.cast<String, dynamic>(), 'status': known};
+    return {...item, 'bookOrbit': bo};
+  }
+  final fetched = ((item['bookOrbit'] as Map?)?['readStatus'] as Map?)?['status'];
+  if (fetched is String) ReadStatusMemory.remember(itemId, fetched, account: account, fetched: true);
+  return item;
+}
+
+/// A finish that failed to save waits to be sent on the next sync. A newer
+/// status the server took replaces it, so it must not go out afterwards and
+/// mark the book Finished again. Other unsent listening progress is kept.
+Future<void> dropPendingFinish(String itemId) async {
+  final sync = ProgressSyncService();
+  if (!await sync.hasPendingSync(itemId)) return;
+  final local = await sync.getLocal(itemId);
+  if (local?['isFinished'] == true) await sync.deleteLocal(itemId);
+}
+
+@visibleForTesting
+String? abandonedToastText({required bool removed, required bool deleted}) {
+  if (removed && deleted) return 'Abandoned: removed from Now Playing and deleted the download';
+  if (removed) return 'Abandoned: removed from Now Playing';
+  if (deleted) return 'Abandoned: deleted the download';
+  return null;
+}
