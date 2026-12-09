@@ -14,11 +14,12 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
 
 - **Own app identity.** A `stacks` Android build flavor with the app id
   `com.hadsdawson.stacks`, the name "Athenaeum", and its own launcher and
-  splash icons: a gold library seal (Greek key border, ATHENAEUM, laurel and
-  an open book) on deep red (`android/app/src/stacks/res`, made by
-  `scripts/stacks/make_icons.py` from `scripts/stacks/athenaeum_seal.svg`).
-  Settings > App icon offers the seal in oxblood, forest green, teal, navy
-  and Glinda pink (`lib/stacks/app_icons.dart`, names set in `rebrand.py`).
+  splash icons (`android/app/src/stacks/res`, made by
+  `scripts/stacks/make_icons.py`). The launcher icon is a painting of a temple
+  over an open book (`scripts/stacks/icon_art/`); Settings > App icon offers it
+  in Twilight purple (the default), Celestial indigo, Amethyst and rose,
+  Midnight teal, Royal cobalt and Cosmic plum (`lib/stacks/app_icons.dart`,
+  names set in `rebrand.py`). The splash screen shows Twilight purple too.
   It installs beside Absorb rather than over it.
 - **App name in the English text.** `scripts/stacks/rebrand.py` swaps the app's
   name in `lib/l10n/app_en.arb` and a few Dart strings at build time, so the

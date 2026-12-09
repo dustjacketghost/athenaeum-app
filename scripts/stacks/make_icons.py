@@ -1,73 +1,46 @@
 """Draws the Athenaeum launcher and splash icons into the stacks flavor.
 
 Run from the repo root: python3 scripts/stacks/make_icons.py
-Needs Pillow. The artwork is the gold library seal in
-scripts/stacks/athenaeum_seal.svg, rendered once to athenaeum_seal_1024.png
-(transparent, 1024 px; the SVG embeds Cinzel so any browser draws it the same)
-so this script only needs Pillow.
+Needs Pillow.
 
-The Athenaeum offers the colors in PICKABLE, each a background that darkens
-from the middle toward the edges. They must match stacksAppIcons in
-lib/stacks/app_icons.dart, which draws the previews in Settings. Absorb's
-other icon colors in OTHER still get launcher files, because their launcher
-entries still exist, but Settings no longer offers them.
+The icons are finished 1024 px paintings in scripts/stacks/icon_art/ (a
+temple over an open book). Their corners are transparent, so the script fills
+them in, then splits each into a blurred background layer and a sharp middle
+that fades out at its edges, so any launcher shape shows the whole temple and
+book. PICTURES must match stacksIconArt in lib/stacks/app_icons.dart, which
+draws the previews in Settings. "classic" (Twilight purple) is the default.
+
+Absorb's other launcher entries in HIDDEN still exist, so they get the
+default painting too: a phone left on one of them shows the default icon.
+
+The splash screen shows the default painting too: on Android 12 and up the
+same layers as the launcher (the system crops it to a circle), and before
+that the painting as drawn, in the middle of the black screen.
 """
 
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 HERE = Path(__file__).parent
-SEAL = Image.open(HERE / "athenaeum_seal_1024.png").convert("RGBA")
+ART = HERE / "icon_art"
 RES = Path("android/app/src/stacks/res")
 DENSITIES = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
 
-# id: (middle, edge)
-PICKABLE = {
-    "classic": (0x5E1220, 0x22060B),
-    "green": (0x2A5A3E, 0x0E2618),
-    "teal": (0x1F6F6A, 0x0A2E2C),
-    "blue": (0x1E3355, 0x0B1426),
-    "pink": (0xE0559A, 0x9A2462),
+# id: file in icon_art/ (without .png)
+PICTURES = {
+    "classic": "twilight_purple",
+    "light": "celestial_indigo",
+    "purple": "amethyst_and_rose",
+    "sky": "midnight_teal",
+    "yellow": "royal_cobalt_and_blue",
+    "orange": "cosmic_plum_and_magenta",
 }
-OTHER = {
-    "light": 0xF7F7F5,
-    "sky": 0x9FD0EE,
-    "purple": 0x6A4CAF,
-    "red": 0xC8432B,
-    "orange": 0xE8833A,
-    "yellow": 0xF2C94C,
-}
+HIDDEN = ["red", "green", "teal", "blue", "pink"]
 
-# Matches the gradient in the XML backgrounds and in the Settings preview:
-# centered a little above the middle, reaching the edge color at 75% of the width.
-CENTER_Y = 0.42
-RADIUS = 0.75
-
-
-def rgb(value):
-    return ((value >> 16) & 255, (value >> 8) & 255, value & 255)
-
-
-def background(id):
-    if id in OTHER:
-        return Image.new("RGBA", (1024, 1024), rgb(OTHER[id]) + (255,))
-    middle, edge = (rgb(c) for c in PICKABLE[id])
-    small = Image.new("RGBA", (256, 256))
-    px = small.load()
-    for y in range(256):
-        for x in range(256):
-            t = min(1.0, ((x - 128) ** 2 + (y - 256 * CENTER_Y) ** 2) ** 0.5 / (256 * RADIUS))
-            px[x, y] = tuple(round(a + (b - a) * t) for a, b in zip(middle, edge)) + (255,)
-    return small.resize((1024, 1024), Image.BICUBIC)
-
-
-def seal(size, id=None, scale=1.0):
-    canvas = background(id) if id else Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
-    art = SEAL if scale == 1.0 else SEAL.resize((round(1024 * scale),) * 2, Image.LANCZOS)
-    offset = (1024 - art.width) // 2
-    canvas.alpha_composite(art, (offset, offset))
-    return canvas.resize((size, size), Image.LANCZOS)
+# How wide a painting's sharp middle is in the 108 dp adaptive layer. Launchers
+# show the middle 72 dp; at 68 a round mask still keeps the book's corners.
+PICTURE_DP = 68
 
 
 def save(img, path):
@@ -84,62 +57,102 @@ def write_xml(path, text):
     path.write_text('<?xml version="1.0" encoding="utf-8"?>\n' + text)
 
 
-def write_adaptive(id):
-    middle, edge = PICKABLE[id]
-    write_xml(
-        RES / f"drawable/ic_launcher_{id}_background.xml",
-        '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
-        "    <gradient\n"
-        '        android:type="radial"\n'
-        '        android:centerX="0.5"\n'
-        f'        android:centerY="{CENTER_Y}"\n'
-        f'        android:gradientRadius="{round(RADIUS * 100)}%p"\n'
-        f'        android:startColor="#{middle:06X}"\n'
-        f'        android:endColor="#{edge:06X}" />\n'
-        "</shape>\n",
-    )
+def filled(art):
+    """The painting with its transparent corners filled from nearby colors."""
+    small = art.resize((128, 128), Image.LANCZOS)
+    for _ in range(6):
+        under = small.filter(ImageFilter.GaussianBlur(4))
+        under.putalpha(255)
+        under.alpha_composite(small)
+        small = under
+    out = small.resize(art.size, Image.BICUBIC)
+    out.alpha_composite(art)
+    return out
+
+
+def stretched(middle, layer):
+    """[middle] centered on a [layer] px square, its edge pixels stretched out to fill it."""
+    size = middle.width
+    pad = (layer - size) // 2
+    out = Image.new("RGBA", (layer, layer))
+    for box, strip in [
+        ((0, 0, 1, 1), (pad, pad)),
+        ((size - 1, 0, size, 1), (pad, pad)),
+        ((0, size - 1, 1, size), (pad, pad)),
+        ((size - 1, size - 1, size, size), (pad, pad)),
+    ]:
+        x = 0 if box[0] == 0 else pad + size
+        y = 0 if box[1] == 0 else pad + size
+        out.paste(middle.crop(box).resize((layer - x if x else pad, layer - y if y else pad)), (x, y))
+    out.paste(middle.crop((0, 0, size, 1)).resize((size, pad)), (pad, 0))
+    out.paste(middle.crop((0, size - 1, size, size)).resize((size, layer - pad - size)), (pad, pad + size))
+    out.paste(middle.crop((0, 0, 1, size)).resize((pad, size)), (0, pad))
+    out.paste(middle.crop((size - 1, 0, size, size)).resize((layer - pad - size, size)), (pad + size, pad))
+    out.paste(middle, (pad, pad))
+    return out
+
+
+def layers(full, layer):
+    """The blurred background and the faded-edge foreground, each [layer] px."""
+    size = round(layer * PICTURE_DP / 108)
+    middle = full.resize((size, size), Image.LANCZOS)
+    bg = stretched(middle, layer).filter(ImageFilter.GaussianBlur(layer * 0.03))
+    mask = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, size - 1, size - 1], radius=size * 0.18, fill=255)
+    middle.putalpha(mask.filter(ImageFilter.GaussianBlur(size * 0.025)))
+    fg = Image.new("RGBA", (layer, layer), (0, 0, 0, 0))
+    fg.alpha_composite(middle, ((layer - size) // 2,) * 2)
+    return bg, fg
+
+
+def edge_color(full):
+    """The average color of the painting's outer rim, as RRGGBB."""
+    small = full.resize((64, 64), Image.LANCZOS).convert("RGB")
+    rim = [small.getpixel((x, y)) for x in range(64) for y in range(64) if min(x, y, 63 - x, 63 - y) < 4]
+    return "".join(f"{round(sum(c[i] for c in rim) / len(rim)):02X}" for i in range(3))
+
+
+def write_launcher(id, art, full):
+    for density, factor in DENSITIES.items():
+        bg, fg = layers(full, round(108 * factor))
+        save(bg, RES / f"drawable-{density}/ic_launcher_{id}_background.png")
+        save(fg, RES / f"drawable-{density}/ic_launcher{suffix(id)}_foreground.png")
+        legacy = art.resize((round(48 * factor),) * 2, Image.LANCZOS)
+        save(legacy, RES / f"mipmap-{density}/ic_launcher{suffix(id)}.png")
+    (RES / f"drawable/ic_launcher_{id}_background.xml").unlink(missing_ok=True)
     write_xml(
         RES / f"mipmap-anydpi-v26/ic_launcher{suffix(id)}.xml",
         '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
         f'  <background android:drawable="@drawable/ic_launcher_{id}_background"/>\n'
-        "  <foreground>\n"
-        "      <inset\n"
-        f'          android:drawable="@drawable/ic_launcher{suffix(id)}_foreground"\n'
-        '          android:inset="16%" />\n'
-        "  </foreground>\n"
+        f'  <foreground android:drawable="@drawable/ic_launcher{suffix(id)}_foreground"/>\n'
         "</adaptive-icon>\n",
     )
 
 
-def main():
-    ids = [*PICKABLE, *OTHER]
+def write_splash(art, full):
     for density, factor in DENSITIES.items():
-        fg_size = round(108 * factor)
-        legacy_size = round(48 * factor)
-        splash_size = round(96 * factor)
-        fg = seal(fg_size)
-        for id in ids:
-            save(fg, RES / f"drawable-{density}/ic_launcher{suffix(id)}_foreground.png")
-            legacy = seal(legacy_size, id)
-            mask = Image.new("L", legacy.size, 0)
-            ImageDraw.Draw(mask).rounded_rectangle(
-                [0, 0, legacy_size - 1, legacy_size - 1], radius=legacy_size * 0.22, fill=255
+        bg, fg = layers(full, round(96 * factor))
+        bg.alpha_composite(fg)
+        save(bg, RES / f"drawable-{density}/android12splash.png")
+        save(bg, RES / f"drawable-night-{density}/android12splash.png")
+        save(art.resize((round(128 * factor),) * 2, Image.LANCZOS), RES / f"drawable-{density}/splash.png")
+
+
+def main():
+    for id, name in PICTURES.items():
+        art = Image.open(ART / f"{name}.png").convert("RGBA")
+        full = filled(art)
+        write_launcher(id, art, full)
+        save(full.resize((192, 192), Image.LANCZOS), Path(f"assets/icon/athenaeum_{name}.png"))
+        if id == "classic":
+            default = (art, full)
+            write_xml(
+                RES / "values/colors.xml",
+                f'<resources>\n    <color name="ic_launcher_background">#{edge_color(full)}</color>\n</resources>\n',
             )
-            legacy.putalpha(mask)
-            save(legacy, RES / f"mipmap-{density}/ic_launcher{suffix(id)}.png")
-        splash = seal(splash_size, scale=0.8)
-        save(splash, RES / f"drawable-{density}/splash.png")
-        save(splash, RES / f"drawable-{density}/android12splash.png")
-        save(splash, RES / f"drawable-night-{density}/android12splash.png")
-    for id in PICKABLE:
-        write_adaptive(id)
-    write_xml(
-        RES / "values/colors.xml",
-        "<resources>\n"
-        f'    <color name="ic_launcher_background">#{PICKABLE["classic"][0]:06X}</color>\n'
-        "</resources>\n",
-    )
-    save(SEAL.resize((256, 256), Image.LANCZOS), Path("assets/icon/athenaeum_seal.png"))
+    for id in HIDDEN:
+        write_launcher(id, *default)
+    write_splash(*default)
 
 
 if __name__ == "__main__":

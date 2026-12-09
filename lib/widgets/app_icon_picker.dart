@@ -9,7 +9,7 @@ import 'overlay_toast.dart';
 
 const _isDevBuild = bool.fromEnvironment('DEV_BUILD');
 
-String appIconName(AppLocalizations l, String id) => switch (id) {
+String appIconName(AppLocalizations l, String id) => switch (appIconOption(id).id) {
       'light' => l.appIconLight,
       'teal' => l.appIconTeal,
       'blue' => l.appIconBlue,
@@ -53,7 +53,10 @@ Future<void> showAppIconPicker(BuildContext context) {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: ValueListenableBuilder<String>(
             valueListenable: AppIconService.current,
-            builder: (context, current, _) => Column(
+            builder: (context, shown, _) {
+              // A launcher entry Settings no longer offers shows the default icon.
+              final current = appIconOption(shown).id;
+              return Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -102,7 +105,8 @@ Future<void> showAppIconPicker(BuildContext context) {
                   Text(l.appIconAndroidNote, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                 ],
               ],
-            ),
+            );
+            },
           ),
         ),
       );
