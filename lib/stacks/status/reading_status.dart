@@ -70,8 +70,10 @@ class ReadStatusMemory {
   /// Drops what is known of a book, so the next look asks the server.
   static void forget(String itemId, {String? account}) {
     final key = '${account ?? accountKey()}|$itemId';
-    if (!known.value.containsKey(key)) return;
+    // Counted even with nothing known, so a look that started before this
+    // does not bring back what it saw then.
     _saves[key] = (_saves[key] ?? 0) + 1;
+    if (!known.value.containsKey(key)) return;
     known.value = {...known.value}..remove(key);
   }
 
@@ -276,7 +278,8 @@ Future<void> closeRouteAndSettle(ModalRoute<void>? route,
 Map<String, dynamic> keepNewerReadStatus(
     String itemId, Map<String, dynamic> item, String account, int savesBefore) {
   final known = ReadStatusMemory.of(itemId, account: account);
-  if (known != null && ReadStatusMemory.saves(itemId, account: account) != savesBefore) {
+  if (ReadStatusMemory.saves(itemId, account: account) != savesBefore) {
+    if (known == null) return item;
     final bo = Map<String, dynamic>.from((item['bookOrbit'] as Map?) ?? const {});
     bo['readStatus'] = {...?(bo['readStatus'] as Map?)?.cast<String, dynamic>(), 'status': known};
     return {...item, 'bookOrbit': bo};

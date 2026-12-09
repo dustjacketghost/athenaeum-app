@@ -102,9 +102,10 @@ Future<void> loadReadStatus(BuildContext context, String itemId) async {
   if (api is! BookOrbitApiService || itemId.isEmpty) return;
   final account = ReadStatusMemory.accountKey();
   if (ReadStatusMemory.of(itemId, account: account) != null) return;
+  final savesBefore = ReadStatusMemory.saves(itemId, account: account);
   try {
     final status = await api.stacksReadStatus(itemId);
-    if (ReadStatusMemory.of(itemId, account: account) == null) {
+    if (ReadStatusMemory.saves(itemId, account: account) == savesBefore) {
       ReadStatusMemory.remember(itemId, status, account: account, fetched: true);
     }
   } catch (e) {

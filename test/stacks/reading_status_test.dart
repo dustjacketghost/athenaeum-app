@@ -230,4 +230,12 @@ void main() {
       await closeRouteAndSettle(null);
     });
   });
+
+  test('a load from before a forget does not bring the old status back', () {
+    ReadStatusMemory.accountSource = () => 'a';
+    final before = ReadStatusMemory.saves('9', account: 'a');
+    ReadStatusMemory.forget('9', account: 'a');
+    keepNewerReadStatus('9', {'bookOrbit': {'readStatus': {'status': 'read'}}}, 'a', before);
+    expect(ReadStatusMemory.of('9', account: 'a'), isNull);
+  });
 }
