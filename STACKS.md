@@ -19,8 +19,7 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   over an open book (`scripts/stacks/icon_art/`); Settings > App icon offers it
   in Twilight purple (the default), Celestial indigo, Amethyst and rose,
   Midnight teal, Royal cobalt and Cosmic plum (`lib/stacks/app_icons.dart`,
-  names set in `rebrand.py`). The splash screen is still the gold library seal
-  (`scripts/stacks/athenaeum_seal.svg`).
+  names set in `rebrand.py`). The splash screen shows Twilight purple too.
   It installs beside Absorb rather than over it.
 - **App name in the English text.** `scripts/stacks/rebrand.py` swaps the app's
   name in `lib/l10n/app_en.arb` and a few Dart strings at build time, so the

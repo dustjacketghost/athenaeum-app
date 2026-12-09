@@ -13,9 +13,9 @@ draws the previews in Settings. "classic" (Twilight purple) is the default.
 Absorb's other launcher entries in HIDDEN still exist, so they get the
 default painting too: a phone left on one of them shows the default icon.
 
-The splash screen is still the gold library seal in
-scripts/stacks/athenaeum_seal.svg, rendered once to athenaeum_seal_1024.png
-(transparent, 1024 px; the SVG embeds Cinzel so any browser draws it the same).
+The splash screen shows the default painting too: on Android 12 and up the
+same layers as the launcher (the system crops it to a circle), and before
+that the painting as drawn, in the middle of the black screen.
 """
 
 from pathlib import Path
@@ -24,7 +24,6 @@ from PIL import Image, ImageDraw, ImageFilter
 
 HERE = Path(__file__).parent
 ART = HERE / "icon_art"
-SEAL = Image.open(HERE / "athenaeum_seal_1024.png").convert("RGBA")
 RES = Path("android/app/src/stacks/res")
 DENSITIES = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
 
@@ -130,16 +129,13 @@ def write_launcher(id, art, full):
     )
 
 
-def write_splash():
+def write_splash(art, full):
     for density, factor in DENSITIES.items():
-        size = round(96 * factor)
-        art = SEAL.resize((round(1024 * 0.8),) * 2, Image.LANCZOS)
-        canvas = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
-        canvas.alpha_composite(art, ((1024 - art.width) // 2,) * 2)
-        splash = canvas.resize((size, size), Image.LANCZOS)
-        save(splash, RES / f"drawable-{density}/splash.png")
-        save(splash, RES / f"drawable-{density}/android12splash.png")
-        save(splash, RES / f"drawable-night-{density}/android12splash.png")
+        bg, fg = layers(full, round(96 * factor))
+        bg.alpha_composite(fg)
+        save(bg, RES / f"drawable-{density}/android12splash.png")
+        save(bg, RES / f"drawable-night-{density}/android12splash.png")
+        save(art.resize((round(128 * factor),) * 2, Image.LANCZOS), RES / f"drawable-{density}/splash.png")
 
 
 def main():
@@ -156,7 +152,7 @@ def main():
             )
     for id in HIDDEN:
         write_launcher(id, *default)
-    write_splash()
+    write_splash(*default)
 
 
 if __name__ == "__main__":
