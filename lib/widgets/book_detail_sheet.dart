@@ -1785,18 +1785,14 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   Future<void> _pickReadStatus(AuthProvider auth, LibraryProvider lib, String current,
       {required double currentTime, required double duration}) async {
     final l = AppLocalizations.of(context)!;
-    final picked = await showReadStatusPicker(context, current);
-    if (picked == null || picked == current || !mounted) return;
-    if (picked == 'read' && !isFinishedStatus(current)) {
-      await _markFinished(context, auth, duration);
-      return;
-    }
-    if (current == 'read' && !isFinishedStatus(picked)) {
-      if (!await _markNotFinished(context, auth, currentTime, duration) || !mounted) return;
-      if (picked == 'reading') return;
-    }
+    final picked = await chooseReadStatus(
+      context,
+      current,
+      markFinished: () => _markFinished(context, auth, duration),
+      markNotFinished: () => _markNotFinished(context, auth, currentTime, duration),
+    );
     final api = auth.apiService;
-    if (api == null || !mounted) return;
+    if (picked == null || api == null || !mounted) return;
     setState(() => _savingStatus = true);
     final ok = await api.setReadStatus(widget.itemId, picked);
     if (!mounted) return;

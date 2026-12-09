@@ -79,6 +79,29 @@ Future<String?> showReadStatusPicker(BuildContext context, String current) {
   );
 }
 
+/// Book details' status pick. Finished goes through [markFinished], which
+/// also moves the spot to the end; leaving Finished goes through
+/// [markNotFinished] first, which leaves the book Reading. Returns the status
+/// still to save, or null when there is nothing left to do.
+Future<String?> chooseReadStatus(
+  BuildContext context,
+  String current, {
+  required Future<void> Function() markFinished,
+  required Future<bool> Function() markNotFinished,
+}) async {
+  final picked = await showReadStatusPicker(context, current);
+  if (picked == null || picked == current) return null;
+  if (picked == 'read' && !isFinishedStatus(current)) {
+    await markFinished();
+    return null;
+  }
+  if (current == 'read' && !isFinishedStatus(picked)) {
+    if (!await markNotFinished()) return null;
+    if (picked == 'reading') return null;
+  }
+  return picked;
+}
+
 /// The status color as text or an icon on the theme's own background: as is
 /// on a dark theme, darkened on a light one so it stays readable.
 Color readStatusInk(BuildContext context, String status) {
