@@ -4,8 +4,8 @@ import '../../services/api_service.dart';
 import 'new_releases_screen.dart';
 
 /// Athenaeum: New Releases as a nav-tab hold shortcut. Whether the account can
-/// open it is a server check, made once when the app shell starts and
-/// remembered here for the synchronous availability test the hold menu and
+/// open it is a server check, made when the app shell starts (and retried for
+/// a while if the server could not say yes yet) and remembered here for the synchronous availability test the hold menu and
 /// the settings dropdown use.
 class StacksNewReleasesHold {
   static const id = 'newReleases';
@@ -23,6 +23,25 @@ class StacksNewReleasesHold {
     final on = api is BookOrbitApiService && await api.stacksNewReleasesAvailable();
     if (call == _latest) available = on;
     return on;
+  }
+
+  static int _session = 0;
+
+  /// The app shell's check, once per shell (so once per account). A "no" is
+  /// asked again with growing pauses, about half an hour in all, so a server
+  /// that was unreachable at start-up still unlocks the shortcut. Asking again
+  /// costs nothing once the account's permissions have loaded. A newer shell's
+  /// watch ends this one.
+  static Future<void> watch(ApiService? api, {Duration firstPause = const Duration(seconds: 30), int tries = 6}) async {
+    final session = ++_session;
+    available = false;
+    var pause = firstPause;
+    for (var i = 0; i < tries; i++) {
+      if (await refresh(api) || session != _session) return;
+      await Future<void>.delayed(pause);
+      if (session != _session) return;
+      pause *= 2;
+    }
   }
 
   static void open(BuildContext context, ApiService? api) {
