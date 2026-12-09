@@ -159,5 +159,11 @@ void main() {
     ReadStatusMemory.remember('3', 'on_hold');
     rememberUnfinished('3', account: 'a');
     expect(coverReadStatus(book('3', 'read')), 'on_hold');
+
+    ReadStatusMemory.remember('4', 'on_hold');
+    expect(coverReadStatus(book('4', 'read')), 'on_hold');
+    ReadStatusMemory.remember('4', 'read', fetched: true);
+    rememberUnfinished('4', account: 'a');
+    expect(coverReadStatus(book('4', 'read')), 'on_hold');
   });
 }

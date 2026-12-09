@@ -56,13 +56,14 @@ class PhoneSavedStatus {
   }
 }
 
-/// After a bulk "not finished", moves a remembered Finished status (fetched or
-/// saved on the phone) back to Reading so the cover stops showing Finished.
-/// Other remembered statuses are left alone.
+/// After a bulk "not finished", moves a remembered Finished status back to
+/// Reading so the cover stops showing Finished. A status saved on the phone
+/// wins over a fetched one, and other statuses are left alone.
 void rememberUnfinished(String itemId, {required String account}) {
   final known = ReadStatusMemory.of(itemId, account: account);
   final saved = PhoneSavedStatus.of(itemId, account: account);
-  if (known == null || isFinishedStatus(known) || (saved != null && isFinishedStatus(saved))) {
+  final current = saved ?? known;
+  if (current == null || isFinishedStatus(current)) {
     ReadStatusMemory.remember(itemId, 'reading', account: account);
   }
 }
