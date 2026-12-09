@@ -108,8 +108,13 @@ Map<String, dynamic> readingHelpRequest({
       'passages': passages,
     };
 
-/// What to tell the listener for a reading help error code.
-String readingHelpErrorText(String? code) => switch (code) {
+/// The server's catch-all wording, which says nothing a listener can act on.
+const _genericReasons = {'The AI provider could not answer', 'Internal server error'};
+const _providerPrefix = 'The AI provider could not answer: ';
+
+/// What to tell the listener for a reading help error code. [reason] is the
+/// server's own words, shown when the code alone would only say "try again".
+String readingHelpErrorText(String? code, [String? reason]) => switch (code) {
       'READING_HELP_OFF' =>
         'Reading help is turned off on your server. Turn it on in the website under Settings > AI > Features > Reading help.',
       'READING_HELP_CAREFUL_OFF' => 'Your server has no Careful model set, so there is no more careful answer.',
@@ -119,5 +124,15 @@ String readingHelpErrorText(String? code) => switch (code) {
       'READING_HELP_REFUSED' => 'The AI declined to answer about this part of the book.',
       'READING_HELP_TOO_LONG' => 'That was more text than the AI model takes.',
       'READING_HELP_MISSING' => "Your server doesn't have listening help yet. Update your Athenaeum server and try again.",
-      _ => "The AI couldn't answer. Try again.",
+      'READING_HELP_SIGNED_OUT' => 'Your sign-in to the server ran out. Sign out of the app and back in, then try again.',
+      'READING_HELP_NO_ACCESS' => "Your account on the server can't open this book's ebook.",
+      'READING_HELP_UNREACHABLE' => "Couldn't reach your server. Check your connection and try again.",
+      _ => _withReason(reason),
     };
+
+String _withReason(String? reason) {
+  var text = reason?.trim() ?? '';
+  if (text.startsWith(_providerPrefix)) text = text.substring(_providerPrefix.length).trim();
+  if (text.isEmpty || _genericReasons.contains(text)) return "The AI couldn't answer. Try again.";
+  return "The AI couldn't answer: $text";
+}
