@@ -56,6 +56,11 @@ void main() {
     expect(coverReadStatus(book('1', 'reading')), 'on_hold');
   });
 
+  test('books without BookOrbit data never show a status', () {
+    ReadStatusMemory.remember('9', 'read');
+    expect(coverReadStatus({'id': '9'}), isNull);
+  });
+
   test('odd status data counts as none', () {
     expect(coverReadStatus({'id': '1', 'bookOrbit': {'readStatus': 'reading'}}), isNull);
     expect(coverReadStatus({'id': '1', 'bookOrbit': 'x'}), isNull);

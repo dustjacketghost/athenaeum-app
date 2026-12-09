@@ -11,6 +11,8 @@ import 'reading_status.dart';
 /// since a refreshed list may be newer). Null when the book has none (or is
 /// Unread), so the cover stays clean.
 String? coverReadStatus(Map<String, dynamic> item) {
+  // Only BookOrbit books have reading statuses; Audiobookshelf ones don't.
+  if (item['bookOrbit'] is! Map) return null;
   final id = item['id'];
   final saved = id is String ? PhoneSavedStatus.of(id) : null;
   final status = saved ?? _listedStatus(item);
