@@ -65,6 +65,7 @@ void main() {
     expect(coverReadStatus({'id': '1', 'bookOrbit': {'readStatus': 'reading'}}), isNull);
     expect(coverReadStatus({'id': '1', 'bookOrbit': 'x'}), isNull);
     expect(coverReadStatus({'id': 1, 'bookOrbit': {'readStatus': {'status': 3}}}), isNull);
+    expect(coverReadStatus(book('1', 'future_status')), isNull);
   });
 
   testWidgets('the badge shows in the status color and follows changes', (tester) async {

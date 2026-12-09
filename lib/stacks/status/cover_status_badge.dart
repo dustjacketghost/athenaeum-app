@@ -16,7 +16,7 @@ String? coverReadStatus(Map<String, dynamic> item) {
   final id = item['id'];
   final saved = id is String ? PhoneSavedStatus.of(id) : null;
   final status = saved ?? _listedStatus(item);
-  if (status == null || status == 'unread') return null;
+  if (status == null || status == 'unread' || !bookOrbitReadStatuses.contains(status)) return null;
   return status;
 }
 
