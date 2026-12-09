@@ -48,6 +48,9 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   chapter to the last one finished before the spot being heard (found as for
   Listening help) and keeps doing so each time Constellations opens, until a
   chapter is picked by hand. Only when the guide was built from this book's EPUB.
+- **New Releases as a tab hold shortcut** (2026-12-09). Settings > Advanced >
+  tab hold shortcuts (and the hold menu) offer "New Releases" when the account
+  has New Releases access (`lib/stacks/releases/new_releases_hold.dart`).
 
 ## Installing on a phone
 

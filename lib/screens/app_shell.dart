@@ -62,6 +62,7 @@ import '../widgets/action_pill.dart';
 import '../widgets/book_detail_sheet.dart' show showBookDetailSheet;
 import '../widgets/ebook_router.dart';
 import '../widgets/nav_hold_options.dart';
+import '../stacks/releases/new_releases_hold.dart';
 import '../widgets/sleep_timer_sheet.dart';
 import '../l10n/app_localizations.dart';
 import '../services/wording.dart';
@@ -599,6 +600,7 @@ class _AppShellState extends State<AppShell>
       _onDesktopExitGuardChanged,
     );
     unawaited(_loadDesktopSidebarPreference());
+    unawaited(StacksNewReleasesHold.watch(() => mounted ? context.read<AuthProvider>().apiService : null));
     if (!AppPlatform.lacksPhonePlugins) PlayerScreenWake.start();
     if (AppPlatform.lacksPhonePlugins) {
       _currentIndex = 0;
@@ -2346,6 +2348,7 @@ class _AppShellState extends State<AppShell>
   }
 
   void _runNavHoldAction(String id) {
+    if (StacksNewReleasesHold.run(context, id, context.read<AuthProvider>().apiService)) return;
     if (id.startsWith('admin:')) {
       unawaited(_openAdminPage(id.substring(6)));
       return;

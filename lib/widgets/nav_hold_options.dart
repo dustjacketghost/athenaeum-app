@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/bookorbit_admin.dart';
 import '../services/wording.dart';
+import '../stacks/releases/new_releases_hold.dart';
 
 /// One choice for what holding a nav tab does. The shell maps ids to the
 /// actual actions; the settings dialog only needs ids, icons and labels for
@@ -38,6 +39,7 @@ const navHoldOptions = [
   NavHoldOption('rmabRequests', Icons.playlist_add_check_rounded),
   NavHoldOption('rmabWeb', Icons.public_rounded),
   NavHoldOption('bookRequests', Icons.playlist_add_rounded),
+  NavHoldOption(StacksNewReleasesHold.id, StacksNewReleasesHold.icon),
   NavHoldOption('admin', Icons.admin_panel_settings_rounded, isFolder: true),
   NavHoldOption('scan', Icons.sync_rounded, isFolder: true),
   NavHoldOption('menu', Icons.apps_rounded),
@@ -154,6 +156,7 @@ String navHoldLabel(
     'rmabRequests' => l.navHoldRmabRequests,
     'rmabWeb' => l.navHoldRmabWeb,
     'bookRequests' => l.navHoldBookRequests,
+    StacksNewReleasesHold.id => StacksNewReleasesHold.label,
     'menu' => l.navHoldMenu,
     'none' => l.navHoldNothing,
     _ => id,
@@ -196,6 +199,7 @@ bool navHoldIdAvailable(
   if (id.startsWith('admin:')) return admin.pages.contains(id.substring(6));
   if (id == 'scan' || id.startsWith('scan:')) return admin.scans;
   if (id == 'bookRequests') return bookRequests;
+  if (id == StacksNewReleasesHold.id) return StacksNewReleasesHold.available;
   if (id == 'rmabWeb') return rmabWeb;
   if (id.startsWith('rmab')) return rmabConfigured;
   return true;
