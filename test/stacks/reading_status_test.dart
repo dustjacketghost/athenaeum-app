@@ -159,6 +159,14 @@ void main() {
       expect(out['bookOrbit']['readStatus']['status'], 'on_hold');
     });
 
+    test('an overlapping reload is not mistaken for a save', () {
+      final before = ReadStatusMemory.saves('7', account: 'a');
+      keepNewerReadStatus('7', book('reading'), 'a', before);
+      final out = keepNewerReadStatus('7', book('on_hold'), 'a', before);
+      expect(ReadStatusMemory.of('7', account: 'a'), 'on_hold');
+      expect(out['bookOrbit']['readStatus']['status'], 'on_hold');
+    });
+
     test('keeps saves that end on the starting status', () {
       ReadStatusMemory.remember('7', 'reading', account: 'a');
       final before = ReadStatusMemory.saves('7', account: 'a');

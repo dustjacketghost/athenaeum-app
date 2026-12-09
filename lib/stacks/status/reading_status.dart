@@ -46,13 +46,14 @@ class ReadStatusMemory {
 
   static final Map<String, int> _saves = {};
 
-  /// Counts the statuses remembered for a book, so a reload can tell that
-  /// one was saved while it ran even if it ended on the same value.
+  /// Counts the statuses saved for a book (not ones only fetched), so a
+  /// reload can tell that one was saved while it ran even if it ended on the
+  /// same value.
   static int saves(String itemId, {String? account}) => _saves['${account ?? accountKey()}|$itemId'] ?? 0;
 
-  static void remember(String itemId, String status, {String? account}) {
+  static void remember(String itemId, String status, {String? account, bool fetched = false}) {
     final key = '${account ?? accountKey()}|$itemId';
-    _saves[key] = (_saves[key] ?? 0) + 1;
+    if (!fetched) _saves[key] = (_saves[key] ?? 0) + 1;
     if (known.value[key] == status) return;
     known.value = {...known.value, key: status};
   }
@@ -245,7 +246,7 @@ Map<String, dynamic> keepNewerReadStatus(
     return {...item, 'bookOrbit': bo};
   }
   final fetched = ((item['bookOrbit'] as Map?)?['readStatus'] as Map?)?['status'];
-  if (fetched is String) ReadStatusMemory.remember(itemId, fetched, account: account);
+  if (fetched is String) ReadStatusMemory.remember(itemId, fetched, account: account, fetched: true);
   return item;
 }
 

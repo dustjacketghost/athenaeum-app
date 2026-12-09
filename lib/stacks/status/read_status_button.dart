@@ -105,7 +105,7 @@ Future<void> loadReadStatus(BuildContext context, String itemId) async {
   try {
     final status = await api.stacksReadStatus(itemId);
     if (ReadStatusMemory.of(itemId, account: account) == null) {
-      ReadStatusMemory.remember(itemId, status, account: account);
+      ReadStatusMemory.remember(itemId, status, account: account, fetched: true);
     }
   } catch (e) {
     debugPrint('[Stacks] read status $itemId: $e');
