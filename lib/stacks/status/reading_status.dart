@@ -14,16 +14,20 @@ import '../../utils/read_status.dart';
 import '../../widgets/adaptive_modal.dart';
 import '../../widgets/overlay_toast.dart';
 
-/// Each status's own color, so they can be told apart at a glance. Kept
-/// light enough to sit on a cover with dark text, and the player's buttons
-/// darken them on a light theme.
+/// Each status's own color, the website's (Tailwind's violet-500, blue-500,
+/// amber-500, fuchsia-500, emerald-500, cyan-500, rose-400, zinc-500), so a
+/// status looks the same in both. The player's buttons darken them on a
+/// light theme.
 Color readStatusColor(String status) => switch (status) {
-      'want_to_read' => const Color(0xFF8FB4FF),
-      'reading' || 'rereading' => const Color(0xFF7FD6C4),
-      'on_hold' => const Color(0xFFF2C062),
-      'read' || 'skimmed' => const Color(0xFF8FDC96),
-      'abandoned' => const Color(0xFFE89A8F),
-      _ => const Color(0xFFB4AEAC),
+      'want_to_read' => const Color(0xFF8E51FF),
+      'reading' => const Color(0xFF2B7FFF),
+      'on_hold' => const Color(0xFFFE9A00),
+      'rereading' => const Color(0xFFE12AFB),
+      'read' => const Color(0xFF00BC7D),
+      'skimmed' => const Color(0xFF00B8DB),
+      'abandoned' => const Color(0xFFFF637E),
+      'not_interested' => const Color(0xFF71717B),
+      _ => const Color(0xFF9F9FA9),
     };
 
 bool isFinishedStatus(String status) => status == 'read' || status == 'skimmed';

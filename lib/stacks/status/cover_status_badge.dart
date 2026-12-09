@@ -61,8 +61,8 @@ String? _listedStatus(Map<String, dynamic> item) {
   return null;
 }
 
-/// A small round badge in the status's own color, for the top right corner
-/// of a library cover. Matches the tag on the book details cover. Draws
+/// The website's cover badge: the status icon in its color on a dark circle,
+/// for the top right corner of a library cover. Draws
 /// nothing when the setting is off or the book has no status. [below] is the
 /// cover's other top right badge, which moves down under it when it shows.
 class CoverStatusBadge extends StatelessWidget {
@@ -70,8 +70,6 @@ class CoverStatusBadge extends StatelessWidget {
   final Widget? below;
 
   const CoverStatusBadge({super.key, required this.item, this.below});
-
-  static const double size = 20;
 
   @override
   Widget build(BuildContext context) {
@@ -86,15 +84,12 @@ class CoverStatusBadge extends StatelessWidget {
           excludeSemantics: true,
           child: Container(
             key: const ValueKey('cover-status-badge'),
-            width: size,
-            height: size,
+            padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: readStatusColor(status).withValues(alpha: 0.95),
+              color: Colors.black.withValues(alpha: 0.6),
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.black.withValues(alpha: 0.35), width: 0.8),
-              boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 3, offset: Offset(0, 1))],
             ),
-            child: Icon(readStatusIcon(status), size: 13, color: const Color(0xFF1B1514)),
+            child: Icon(readStatusIcon(status), size: 12, color: readStatusColor(status)),
           ),
         );
         if (below == null) return badge;

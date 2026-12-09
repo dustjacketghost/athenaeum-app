@@ -72,7 +72,7 @@ void main() {
     await tester.pumpWidget(host(CoverStatusBadge(item: book('1', 'want_to_read'))));
     final badge = find.byKey(const ValueKey('cover-status-badge'));
     expect(badge, findsOneWidget);
-    Color fill() => ((tester.widget<Container>(badge).decoration as BoxDecoration).color!).withValues(alpha: 1);
+    Color fill() => tester.widget<Icon>(find.descendant(of: badge, matching: find.byType(Icon))).color!;
     expect(fill(), readStatusColor('want_to_read'));
     expect(find.bySemanticsLabel('Reading status: Want to Read'), findsOneWidget);
 
