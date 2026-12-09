@@ -600,7 +600,7 @@ class _AppShellState extends State<AppShell>
       _onDesktopExitGuardChanged,
     );
     unawaited(_loadDesktopSidebarPreference());
-    unawaited(StacksNewReleasesHold.watch(context.read<AuthProvider>().apiService));
+    unawaited(StacksNewReleasesHold.watch(() => mounted ? context.read<AuthProvider>().apiService : null));
     if (!AppPlatform.lacksPhonePlugins) PlayerScreenWake.start();
     if (AppPlatform.lacksPhonePlugins) {
       _currentIndex = 0;

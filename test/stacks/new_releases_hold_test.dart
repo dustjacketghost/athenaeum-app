@@ -98,7 +98,7 @@ void main() {
             ++calls < 3 ? http.Response('{}', 503) : http.Response('{"permissions": ["new_releases_access"]}', 200),
       ),
     );
-    await StacksNewReleasesHold.watch(api, firstPause: Duration.zero);
+    await StacksNewReleasesHold.watch(() => api, firstPause: Duration.zero);
     expect(StacksNewReleasesHold.available, isTrue);
     expect(calls, 3);
   });
@@ -113,13 +113,13 @@ void main() {
         return http.Response('{}', 503);
       }),
     );
-    await StacksNewReleasesHold.watch(api, firstPause: Duration.zero, tries: 2);
+    await StacksNewReleasesHold.watch(() => api, firstPause: Duration.zero, tries: 2);
     expect(calls, 2);
 
     calls = 0;
-    final older = StacksNewReleasesHold.watch(api, firstPause: const Duration(milliseconds: 20));
+    final older = StacksNewReleasesHold.watch(() => api, firstPause: const Duration(milliseconds: 20));
     await Future<void>.delayed(const Duration(milliseconds: 5));
-    final newer = StacksNewReleasesHold.watch(orbit(['new_releases_access']), firstPause: Duration.zero);
+    final newer = StacksNewReleasesHold.watch(() => orbit(['new_releases_access']), firstPause: Duration.zero);
     await Future.wait([older, newer]);
     expect(calls, 1);
     expect(StacksNewReleasesHold.available, isTrue);
@@ -129,12 +129,25 @@ void main() {
     StacksNewReleasesHold.available = true;
     final slow = Completer<http.Response>();
     final pending = StacksNewReleasesHold.watch(
-      BookOrbitApiService(baseUrl: 'http://orbit.test', token: '', httpClient: MockClient((_) => slow.future)),
+      () => BookOrbitApiService(baseUrl: 'http://orbit.test', token: '', httpClient: MockClient((_) => slow.future)),
       tries: 1,
     );
     expect(StacksNewReleasesHold.available, isFalse);
     slow.complete(http.Response('{"permissions": ["new_releases_access"]}', 200));
     await pending;
+    expect(StacksNewReleasesHold.available, isTrue);
+  });
+
+  test('watch asks the current client each try, so an address switch is picked up', () async {
+    BookOrbitApiService current = BookOrbitApiService(
+      baseUrl: 'http://remote.test',
+      token: '',
+      httpClient: MockClient((_) async => http.Response('{}', 503)),
+    );
+    final watching = StacksNewReleasesHold.watch(() => current, firstPause: const Duration(milliseconds: 10));
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+    current = orbit(['new_releases_access']);
+    await watching;
     expect(StacksNewReleasesHold.available, isTrue);
   });
 }

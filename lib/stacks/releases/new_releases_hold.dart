@@ -31,13 +31,18 @@ class StacksNewReleasesHold {
   /// asked again with growing pauses, about half an hour in all, so a server
   /// that was unreachable at start-up still unlocks the shortcut. Asking again
   /// costs nothing once the account's permissions have loaded. A newer shell's
-  /// watch ends this one.
-  static Future<void> watch(ApiService? api, {Duration firstPause = const Duration(seconds: 30), int tries = 6}) async {
+  /// watch ends this one. [api] is read on every try, so a switch between the
+  /// server's local and remote address is picked up.
+  static Future<void> watch(
+    ApiService? Function() api, {
+    Duration firstPause = const Duration(seconds: 30),
+    int tries = 6,
+  }) async {
     final session = ++_session;
     available = false;
     var pause = firstPause;
     for (var i = 0; i < tries; i++) {
-      if (await refresh(api) || session != _session) return;
+      if (await refresh(api()) || session != _session) return;
       await Future<void>.delayed(pause);
       if (session != _session) return;
       pause *= 2;
