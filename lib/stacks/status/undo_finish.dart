@@ -17,6 +17,10 @@ Map<String, dynamic>? recentFinish(List<Map<String, dynamic>> attempts, DateTime
   if (newest == null || (newest['outcome'] != 'completed' && newest['outcome'] != 'skimmed')) return null;
   final changed = DateTime.tryParse('${newest['updatedAt']}');
   if (changed == null || now.difference(changed) > undoFinishWindow) return null;
+  // A rating or a date edit also touches an old read: the day it ended must
+  // be recent too. A day either side covers the server's time zone.
+  final ended = DateTime.tryParse('${newest['endedOn']}');
+  if (ended == null || now.difference(ended).abs() > undoFinishWindow * 2) return null;
   return newest;
 }
 
@@ -39,6 +43,7 @@ Future<bool> undoRecentFinish(
   required Future<String?> Function() statusNow,
   DateTime? now,
 }) async {
+  final account = ReadStatusMemory.accountKey();
   final finish = recentFinish(await attempts(), now ?? DateTime.now());
   final id = (finish?['id'] as num?)?.toInt();
   if (finish == null || id == null) return false;
@@ -47,7 +52,16 @@ Future<bool> undoRecentFinish(
   } else {
     await delete(id);
   }
-  final status = await statusNow();
-  if (status != null) ReadStatusMemory.remember(bookId, status);
+  String? status;
+  try {
+    status = await statusNow();
+  } catch (_) {
+    // The finish is already taken back: only the status to show is unknown.
+  }
+  if (status != null) {
+    ReadStatusMemory.remember(bookId, status, account: account);
+  } else {
+    ReadStatusMemory.forget(bookId, account: account);
+  }
   return true;
 }

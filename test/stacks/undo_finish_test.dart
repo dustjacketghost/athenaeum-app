@@ -17,6 +17,8 @@ Map<String, dynamic> attempt(int id, {String? started, String? ended, String? ou
       'updatedAt': now.subtract(ago).toIso8601String(),
     };
 
+String today() => DateTime.now().toIso8601String().substring(0, 10);
+
 void main() {
   setUp(() {
     ReadStatusMemory.accountSource = () => 'a';
@@ -53,6 +55,10 @@ void main() {
       expect(recentFinish([attempt(3, ended: '2026-12-09', outcome: 'skimmed')], now)?['id'], 3);
     });
 
+    test('an old read rated today is not a recent finish', () {
+      expect(recentFinish([attempt(3, ended: '2025-06-01', outcome: 'completed')], now), isNull);
+    });
+
     test('nothing to take back without reads', () {
       expect(recentFinish([], now), isNull);
     });
@@ -87,6 +93,39 @@ void main() {
       expect(undone, isTrue);
       expect(calls, ['reopen 3']);
       expect(ReadStatusMemory.of('7'), 'reading');
+    });
+
+    test('keeps the result with the account that asked', () async {
+      final calls = <String>[];
+      await undoRecentFinish(
+        '7',
+        attempts: () async => [attempt(3, ended: '2026-12-09', outcome: 'completed')],
+        reopen: (id) async {},
+        delete: (id) async => calls.add('delete $id'),
+        statusNow: () async {
+          ReadStatusMemory.accountSource = () => 'b';
+          return 'unread';
+        },
+        now: now,
+      );
+      expect(ReadStatusMemory.of('7', account: 'a'), 'unread');
+      expect(ReadStatusMemory.of('7', account: 'b'), isNull);
+    });
+
+    test('a failed status check after the take-back still counts as done', () async {
+      ReadStatusMemory.remember('7', 'read');
+      final undone = await undoRecentFinish(
+        '7',
+        attempts: () async => [attempt(3, ended: '2026-12-09', outcome: 'completed')],
+        reopen: (id) async {},
+        delete: (id) async {},
+        statusNow: () async => throw Exception('offline'),
+        now: now,
+      );
+      expect(undone, isTrue);
+      expect(ReadStatusMemory.of('7'), isNull);
+      ReadStatusMemory.unfinished('7');
+      expect(ReadStatusMemory.of('7'), isNull);
     });
 
     test('an older finish is left for a reread', () async {
@@ -127,7 +166,7 @@ void main() {
     }
 
     test('right after an accidental finish, the book goes back to unread', () async {
-      final fresh = {...attempt(3, ended: '2026-12-09', outcome: 'completed'), 'updatedAt': DateTime.now().toIso8601String()};
+      final fresh = {...attempt(3, ended: today(), outcome: 'completed'), 'updatedAt': DateTime.now().toIso8601String()};
       final (calls, status) = await unfinish(fresh);
       expect(calls, contains('DELETE /books/7/reading-attempts/3'));
       expect(calls.where((c) => c.contains('/status')), isEmpty);
@@ -137,7 +176,7 @@ void main() {
 
     test('right after finishing a read under way, that read opens again', () async {
       final fresh = {
-        ...attempt(3, started: '2026-12-01', ended: '2026-12-09', outcome: 'completed'),
+        ...attempt(3, started: '2026-12-01', ended: today(), outcome: 'completed'),
         'updatedAt': DateTime.now().toIso8601String(),
       };
       final (calls, status) = await unfinish(fresh);

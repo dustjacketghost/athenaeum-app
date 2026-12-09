@@ -67,6 +67,14 @@ class ReadStatusMemory {
     if (known != null && isFinishedStatus(known)) remember(itemId, 'reading', account: account);
   }
 
+  /// Drops what is known of a book, so the next look asks the server.
+  static void forget(String itemId, {String? account}) {
+    final key = '${account ?? accountKey()}|$itemId';
+    if (!known.value.containsKey(key)) return;
+    _saves[key] = (_saves[key] ?? 0) + 1;
+    known.value = {...known.value}..remove(key);
+  }
+
   @visibleForTesting
   static void clear() {
     known.value = const {};
