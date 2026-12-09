@@ -2,22 +2,33 @@ import 'package:flutter/material.dart';
 
 import '../utils/app_icon_palette.dart';
 
-/// The Athenaeum's icon colors: the gold library seal on a background that
-/// darkens from the middle toward the edges. The ids reuse Absorb's launcher
-/// entries, and scripts/stacks/make_icons.py draws those launcher files from
-/// the same colors (its PICKABLE list), so change both together.
+/// The Athenaeum's icons: paintings of a temple over an open book, Twilight
+/// purple being the default. The ids reuse Absorb's launcher entries, and
+/// scripts/stacks/make_icons.py draws those launcher files from the same
+/// paintings (its PICTURES list), so change both together. Each option's
+/// colors are its painting's rim color, for anything that needs one.
 const stacksAppIcons = <AppIconOption>[
-  AppIconOption('classic', 0xFF5E1220, 0xFF22060B, 0xFF22060B),
-  AppIconOption('green', 0xFF2A5A3E, 0xFF0E2618, 0xFF0E2618),
-  AppIconOption('teal', 0xFF1F6F6A, 0xFF0A2E2C, 0xFF0A2E2C),
-  AppIconOption('blue', 0xFF1E3355, 0xFF0B1426, 0xFF0B1426),
-  AppIconOption('pink', 0xFFE0559A, 0xFF9A2462, 0xFF9A2462),
+  AppIconOption('classic', 0xFF45385A, 0xFF45385A, 0xFF45385A),
+  AppIconOption('light', 0xFF2E2C52, 0xFF2E2C52, 0xFF2E2C52),
+  AppIconOption('purple', 0xFF543454, 0xFF543454, 0xFF543454),
+  AppIconOption('sky', 0xFF143545, 0xFF143545, 0xFF143545),
+  AppIconOption('yellow', 0xFF1F2A5A, 0xFF1F2A5A, 0xFF1F2A5A),
+  AppIconOption('orange', 0xFF361A33, 0xFF361A33, 0xFF361A33),
 ];
 
-const stacksSealAsset = 'assets/icon/athenaeum_seal.png';
+/// Icon id to the painting's name, as in assets/icon/athenaeum_<name>.png.
+const stacksIconArt = <String, String>{
+  'classic': 'twilight_purple',
+  'light': 'celestial_indigo',
+  'purple': 'amethyst_and_rose',
+  'sky': 'midnight_teal',
+  'yellow': 'royal_cobalt_and_blue',
+  'orange': 'cosmic_plum_and_magenta',
+};
 
-/// The seal on [option]'s background, as the launcher shows it. The middle
-/// color is [AppIconOption.background] and the edge color is its fade.
+String stacksIconArtAsset(String id) => 'assets/icon/athenaeum_${stacksIconArt[id] ?? stacksIconArt['classic']}.png';
+
+/// [option]'s painting, as the launcher shows it.
 class StacksAppIconPreview extends StatelessWidget {
   final AppIconOption option;
   final double size;
@@ -27,15 +38,11 @@ class StacksAppIconPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ClipRRect(
         borderRadius: BorderRadius.circular(size * 0.225),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: const Alignment(0, -0.16),
-              radius: 0.75,
-              colors: [Color(option.background), Color(option.fade)],
-            ),
-          ),
-          child: Image.asset(stacksSealAsset, width: size, height: size, filterQuality: FilterQuality.medium),
+        child: Image.asset(
+          stacksIconArtAsset(option.id),
+          width: size,
+          height: size,
+          filterQuality: FilterQuality.medium,
         ),
       );
 }

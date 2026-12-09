@@ -28,11 +28,13 @@ VERB_KEYS = {
 }
 FIXED = {
     "narrationDownloadStarted": ("Tap Absorb", "Tap Play"),
-    # The Athenaeum's icon colors (lib/stacks/app_icons.dart).
-    "appIconClassic": ("Classic", "Oxblood"),
-    "appIconGreen": ("Green", "Forest green"),
-    "appIconBlue": ("Blue", "Navy"),
-    "appIconPink": ("Pink", "Glinda pink"),
+    # The Athenaeum's icons (lib/stacks/app_icons.dart).
+    "appIconClassic": ("Classic", "Twilight purple"),
+    "appIconLight": ("Light", "Celestial indigo"),
+    "appIconPurple": ("Purple", "Amethyst and rose"),
+    "appIconSky": ("Sky", "Midnight teal"),
+    "appIconYellow": ("Yellow", "Royal cobalt"),
+    "appIconOrange": ("Orange", "Cosmic plum"),
 }
 
 DART_LITERALS = [
