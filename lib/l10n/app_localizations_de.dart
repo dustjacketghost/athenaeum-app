@@ -5387,6 +5387,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get showEbookBadgeOffSubtitle => 'Aus - E-Book Abzeichen versteckt';
 
   @override
+  String get showStatusBadge => 'Show reading status badge';
+
+  @override
+  String get showStatusBadgeOnSubtitle =>
+      'Books show a small colored reading status icon on the cover';
+
+  @override
+  String get showStatusBadgeOffSubtitle => 'Off - reading status badge hidden';
+
+  @override
   String get libraryFallback => 'Bibliothek';
 
   @override

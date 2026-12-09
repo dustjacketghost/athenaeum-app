@@ -322,6 +322,7 @@ class SettingsScreenState extends State<SettingsScreen> {
   bool _homeCardsOpenDetails = false;
   bool _showExplicitBadge = true;
   bool _showEbookBadge = true;
+  bool _showStatusBadge = true;
   bool _loggingEnabled = false;
   bool _fullScreenPlayer = false;
   bool _lockPortrait = false;
@@ -1331,6 +1332,7 @@ class SettingsScreenState extends State<SettingsScreen> {
     final showAudibleRating = await PlayerSettings.getShowAudibleRating();
     final showSubtitles = await PlayerSettings.getShowSubtitles();
     final showEbookBadge = await PlayerSettings.getShowEbookBadge();
+    final showStatusBadge = await PlayerSettings.getShowStatusBadge();
     final einkMode = await PlayerSettings.getEinkMode();
     final colorSource = await PlayerSettings.getColorSource();
     final manualSeed = await PlayerSettings.getManualSeedColor();
@@ -1516,6 +1518,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       _trustAllCerts = trustCerts;
       _showExplicitBadge = showExplicit;
       _showEbookBadge = showEbookBadge;
+      _showStatusBadge = showStatusBadge;
       _includePreReleases = preReleases;
       _sleepFadeDuration = fadeDur;
       _sleepChime = chime;
@@ -4644,6 +4647,17 @@ class SettingsScreenState extends State<SettingsScreen> {
             onChanged: _loaded ? (v) {
               setState(() => _showEbookBadge = v);
               PlayerSettings.setShowEbookBadge(v);
+            } : null,
+          ),
+          SettingsSwitchTile(
+            title: l.showStatusBadge,
+            subtitle: _showStatusBadge
+                  ? l.showStatusBadgeOnSubtitle
+                  : l.showStatusBadgeOffSubtitle,
+            value: _showStatusBadge,
+            onChanged: _loaded ? (v) {
+              setState(() => _showStatusBadge = v);
+              PlayerSettings.setShowStatusBadge(v);
             } : null,
           ),
         ],

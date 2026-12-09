@@ -30,6 +30,10 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   tag on the cover's corner, and the player has a colored Status button
   (`lib/stacks/status/`). Both open the full status list. Marking a book
   Abandoned in the app also takes it off Now Playing and deletes its download.
+- **Status badges on library covers** (2026-12-09). Library grid covers show a small
+  round badge in the status's color at the top right (Unread shows none).
+  Settings > Library > "Show reading status badge" turns it off
+  (`lib/stacks/status/cover_status_badge.dart`).
 - **Updates come from this repo.** The in-app updater and the "what's new"
   link read this repo's GitHub releases.
 - **Build and release.** `.github/workflows/stacks.yml` builds every pull

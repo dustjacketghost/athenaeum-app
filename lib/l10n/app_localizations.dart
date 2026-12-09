@@ -9424,6 +9424,24 @@ abstract class AppLocalizations {
   /// **'Off - ebook badge hidden'**
   String get showEbookBadgeOffSubtitle;
 
+  /// No description provided for @showStatusBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Show reading status badge'**
+  String get showStatusBadge;
+
+  /// No description provided for @showStatusBadgeOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Books show a small colored reading status icon on the cover'**
+  String get showStatusBadgeOnSubtitle;
+
+  /// No description provided for @showStatusBadgeOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Off - reading status badge hidden'**
+  String get showStatusBadgeOffSubtitle;
+
   /// No description provided for @libraryFallback.
   ///
   /// In en, this message translates to:
