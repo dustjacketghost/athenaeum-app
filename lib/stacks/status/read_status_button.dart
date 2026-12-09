@@ -91,6 +91,8 @@ String? shownReadStatus(BuildContext context, String itemId) {
   final finished = context.read<LibraryProvider>().isItemFinishedByKey(itemId);
   if (known == null) return finished ? 'read' : null;
   if (finished && !isFinishedStatus(known)) return 'read';
+  // Unfinished elsewhere, such as a series' Mark Not Finished: as book details shows it.
+  if (!finished && isFinishedStatus(known)) return 'reading';
   return known;
 }
 
@@ -175,7 +177,8 @@ Future<void> _finish(BuildContext context, String itemId, double duration, Strin
   final navigator = Navigator.maybeOf(context, rootNavigator: true);
   final player = AudioPlayerService();
   lib.markFinishedLocally(itemId, skipRefresh: true, skipAutoAdvance: true);
-  ReadStatusMemory.remember(itemId, 'read', account: ReadStatusMemory.accountKey());
+  final account = ReadStatusMemory.accountKey();
+  ReadStatusMemory.remember(itemId, 'read', account: account);
   if (player.currentItemId == itemId) await player.stopWithoutSaving();
   try {
     // markFinished drops a refused save; this keeps it to fall back on.
@@ -186,6 +189,8 @@ Future<void> _finish(BuildContext context, String itemId, double duration, Strin
     await lib.removeFromAbsorbing(itemId);
     showNavigatorOverlayToast(navigator, l.markedAsFinishedNiceWork, icon: Icons.check_circle_rounded);
   } catch (_) {
+    // A status picked while this was saving wins over the failed finish.
+    if (ReadStatusMemory.of(itemId, account: account) != 'read') return;
     await ProgressSyncService().saveFinishedOffline(itemId, duration);
     showNavigatorOverlayToast(navigator, l.markedFinishedWillSync, icon: Icons.cloud_off_rounded);
     return;

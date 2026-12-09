@@ -137,4 +137,25 @@ void main() {
     expect(await api.stacksReadStatus('7'), 'on_hold');
     expect(await api.stacksReadStatus('8'), 'unread');
   });
+
+  group('keepNewerReadStatus', () {
+    Map<String, dynamic> book(String status) => {
+          'id': '7',
+          'bookOrbit': {'readStatus': {'status': status}},
+        };
+
+    test('takes the reloaded status when nothing newer was saved', () {
+      final out = keepNewerReadStatus('7', book('reading'), 'a', null);
+      expect(ReadStatusMemory.of('7', account: 'a'), 'reading');
+      expect(out['bookOrbit']['readStatus']['status'], 'reading');
+    });
+
+    test('keeps a status saved while the reload ran', () {
+      ReadStatusMemory.remember('7', 'reading', account: 'a');
+      ReadStatusMemory.remember('7', 'on_hold', account: 'a');
+      final out = keepNewerReadStatus('7', book('reading'), 'a', 'reading');
+      expect(ReadStatusMemory.of('7', account: 'a'), 'on_hold');
+      expect(out['bookOrbit']['readStatus']['status'], 'on_hold');
+    });
+  });
 }

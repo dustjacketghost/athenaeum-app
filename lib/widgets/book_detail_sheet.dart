@@ -529,6 +529,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     if (api != null && !lib.isOffline) {
       try {
         final statusAccount = ReadStatusMemory.accountKey();
+        final statusBefore = ReadStatusMemory.of(widget.itemId, account: statusAccount);
         final item = await api.getLibraryItem(widget.itemId);
         debugPrint('[BookDetail] server fetch done in ${DateTime.now().difference(loadStart).inMilliseconds}ms (item=${item != null ? "ok" : "null"})');
         if (item != null && mounted) {
@@ -541,9 +542,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
             _hasLocalOverride = true;
           }
 
+          finalItem = keepNewerReadStatus(widget.itemId, finalItem, statusAccount, statusBefore);
           setState(() { _item = finalItem; _isLoading = false; });
-          final fetchedStatus = ((finalItem['bookOrbit'] as Map?)?['readStatus'] as Map?)?['status'];
-          if (fetchedStatus is String) ReadStatusMemory.remember(widget.itemId, fetchedStatus, account: statusAccount);
           unawaited(_probeNarration());
           _loadCoverShape();
           if (BookDockInfo.of(finalItem)?.isWorking ?? false) {
@@ -4018,8 +4018,11 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     if (confirmed != true) return false;
     final api = auth.apiService;
     if (api == null) return false;
+    final account = ReadStatusMemory.accountKey();
     try {
-      await api.markNotFinished(widget.itemId, currentTime: currentTime, duration: duration);
+      final saved = await api.updateProgress(widget.itemId, currentTime: currentTime, duration: duration, isFinished: false);
+      if (!saved) throw StateError('unfinish not saved');
+      ReadStatusMemory.remember(widget.itemId, 'reading', account: account);
       if (context.mounted) {
         final lib = context.read<LibraryProvider>();
         await lib.markNotFinishedLocally(widget.itemId);

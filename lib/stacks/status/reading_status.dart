@@ -216,6 +216,22 @@ Future<void> _stopCast(ChromecastService cast, String itemId) async {
   if (paused && cast.castingItemId == itemId && cast.isConnected) await cast.stopCasting();
 }
 
+/// Applies a reloaded book's status, unless a newer one was saved while it
+/// loaded ([before] is what was known when the load started): then the
+/// newer one is kept, in memory and in the returned book.
+Map<String, dynamic> keepNewerReadStatus(
+    String itemId, Map<String, dynamic> item, String account, String? before) {
+  final known = ReadStatusMemory.of(itemId, account: account);
+  if (known != null && known != before) {
+    final bo = Map<String, dynamic>.from((item['bookOrbit'] as Map?) ?? const {});
+    bo['readStatus'] = {...?(bo['readStatus'] as Map?)?.cast<String, dynamic>(), 'status': known};
+    return {...item, 'bookOrbit': bo};
+  }
+  final fetched = ((item['bookOrbit'] as Map?)?['readStatus'] as Map?)?['status'];
+  if (fetched is String) ReadStatusMemory.remember(itemId, fetched, account: account);
+  return item;
+}
+
 /// A finish that failed to save waits to be sent on the next sync. A newer
 /// status the server took replaces it, so it must not go out afterwards and
 /// mark the book Finished again. Other unsent listening progress is kept.
