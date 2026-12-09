@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../releases/release_follow_button.dart' show releaseFollowsChanged;
 import 'series_books.dart';
 
 /// Opens the series pop-up: every book of [name], which ones are in the
@@ -193,6 +194,7 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
         _followId = await widget.client.follow(_seriesName, _result?.seriesId);
         if (mounted) _toast('Following $_seriesName');
       }
+      releaseFollowsChanged.value++;
     } catch (e) {
       debugPrint('[Stacks] series follow toggle: $e');
       if (mounted) _toast("Couldn't change that. Try again in a moment.");

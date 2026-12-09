@@ -48,6 +48,7 @@ void main() {
     expect(fake.calls, ['follow author Samantha Shannon author=42 series=null']);
     expect(find.text('Following'), findsOneWidget);
     expect(find.text('Following Samantha Shannon for new releases'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('unfollows a followed series', (tester) async {
@@ -60,6 +61,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(fake.calls, ['unfollow 7']);
     expect(find.text('Follow'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('passes a numeric series id and says when following fails', (tester) async {
@@ -71,6 +73,7 @@ void main() {
     expect(fake.calls, ['follow series Mistborn author=null series=12']);
     expect(find.text('Could not follow.'), findsOneWidget);
     expect(find.text('Follow'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('hides without New Releases access or a name', (tester) async {
@@ -91,6 +94,43 @@ void main() {
     await tester.pumpWidget(_host(ReleaseFollowButton(kind: 'author', name: 'B', client: fake)));
     await tester.pumpAndSettle();
     expect(find.text('Following'), findsOneWidget);
+  });
+
+  testWidgets('looks again when a follow changes elsewhere', (tester) async {
+    final fake = _FakeFollows();
+    await tester.pumpWidget(_host(ReleaseFollowButton(kind: 'series', name: 'Mistborn', client: fake)));
+    await tester.pumpAndSettle();
+    expect(find.text('Follow'), findsOneWidget);
+    fake.followed['series:Mistborn'] = 4;
+    releaseFollowsChanged.value++;
+    await tester.pumpAndSettle();
+    expect(find.text('Following'), findsOneWidget);
+  });
+
+  testWidgets('a failure shows above an open bottom sheet', (tester) async {
+    final fake = _FakeFollows()..fail = true;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showModalBottomSheet<void>(
+              context: context,
+              builder: (_) => SizedBox(
+                  height: 300, child: Center(child: ReleaseFollowButton(kind: 'author', name: 'A', client: fake))),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('author-follow')));
+    await tester.pumpAndSettle();
+    final toast = find.text('Could not follow.');
+    expect(toast, findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
   });
 
   test('BookOrbit client talks to the follow routes', () async {

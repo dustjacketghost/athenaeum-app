@@ -4,6 +4,11 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../services/api_service.dart';
+import '../../widgets/overlay_toast.dart';
+
+/// Bumped whenever a follow changes anywhere in the app (this button, the
+/// series pop-up), so every Follow button on screen looks again.
+final releaseFollowsChanged = ValueNotifier<int>(0);
 
 /// The New Releases follow calls the button makes, so it can be tried with made-up answers.
 abstract class ReleaseFollowClient {
@@ -81,7 +86,14 @@ class _ReleaseFollowButtonState extends State<ReleaseFollowButton> {
   void initState() {
     super.initState();
     _client = widget.client ?? _serverClient();
+    releaseFollowsChanged.addListener(_load);
     _load();
+  }
+
+  @override
+  void dispose() {
+    releaseFollowsChanged.removeListener(_load);
+    super.dispose();
   }
 
   @override
@@ -100,10 +112,15 @@ class _ReleaseFollowButtonState extends State<ReleaseFollowButton> {
   Future<void> _load() async {
     final gen = ++_gen;
     final client = _client;
-    if (_known) setState(() => _known = false);
-    if (client == null || _name.isEmpty) return;
+    if (client == null || _name.isEmpty) {
+      if (_known) setState(() => _known = false);
+      return;
+    }
     try {
-      if (!await client.allowed()) return;
+      if (!await client.allowed()) {
+        if (mounted && gen == _gen && _known) setState(() => _known = false);
+        return;
+      }
       final id = await client.find(widget.kind, _name);
       if (!mounted || gen != _gen) return;
       setState(() {
@@ -126,23 +143,24 @@ class _ReleaseFollowButtonState extends State<ReleaseFollowButton> {
       if (_followId != null) {
         await client.unfollow(_followId!);
         _followId = null;
-        _toast('Stopped following $name');
+        _toast('Stopped following $name', LucideIcons.bellOff);
       } else {
         _followId = await client.follow(widget.kind, name,
             authorId: widget.kind == 'author' ? id : null, seriesId: widget.kind == 'series' ? id : null);
-        _toast('Following $name for new releases');
+        _toast('Following $name for new releases', LucideIcons.bellRing);
       }
+      releaseFollowsChanged.value++;
     } catch (e) {
       debugPrint('[Stacks] ${widget.kind} follow toggle: $e');
-      _toast(_followId != null ? 'Could not unfollow.' : 'Could not follow.');
+      _toast(_followId != null ? 'Could not unfollow.' : 'Could not follow.', Icons.error_outline_rounded);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _toast(String text) {
-    if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
+  /// An overlay toast, not a snackbar: the button sits in a modal sheet, above the page's Scaffold.
+  void _toast(String text, IconData icon) {
+    if (mounted) showOverlayToast(context, text, icon: icon);
   }
 
   @override
