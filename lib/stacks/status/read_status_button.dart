@@ -130,12 +130,13 @@ Future<void> changeReadStatus(BuildContext context,
   final abandon = picked == 'abandoned' ? AbandonCleanup(lib, navigator) : null;
   final api = context.read<AuthProvider>().apiService;
   if (api == null) return;
+  final account = ReadStatusMemory.accountKey();
   final ok = await api.setReadStatus(itemId, picked);
   if (!ok) {
     showNavigatorOverlayToast(navigator, l.failedToUpdateCheckConnection, icon: Icons.error_outline_rounded);
     return;
   }
-  ReadStatusMemory.remember(itemId, picked);
+  ReadStatusMemory.remember(itemId, picked, account: account);
   await abandon?.run(itemId);
   unawaited(lib.refresh());
 }
@@ -162,7 +163,7 @@ Future<void> _finish(BuildContext context, String itemId, double duration) async
   final navigator = Navigator.maybeOf(context, rootNavigator: true);
   final player = AudioPlayerService();
   lib.markFinishedLocally(itemId, skipRefresh: true, skipAutoAdvance: true);
-  ReadStatusMemory.remember(itemId, 'read');
+  ReadStatusMemory.remember(itemId, 'read', account: ReadStatusMemory.accountKey());
   if (player.currentItemId == itemId) await player.stopWithoutSaving();
   try {
     // markFinished drops a refused save; this keeps it to fall back on.

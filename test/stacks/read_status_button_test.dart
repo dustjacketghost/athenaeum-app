@@ -30,6 +30,7 @@ class FakeServer {
   bool failStatus = false;
   bool failWrites = false;
   String status = 'on_hold';
+  void Function()? beforeStatusSave;
 
   late final api = BookOrbitApiService(
     baseUrl: 'http://orbit.test',
@@ -39,6 +40,7 @@ class FakeServer {
       final isStatusRead = req.method == 'GET' && req.url.path.endsWith('/books/7');
       if (failWrites && !isStatusRead) return http.Response('{"message":"down"}', 500);
       if (req.method == 'PATCH' && req.url.path.endsWith('/status')) {
+        beforeStatusSave?.call();
         if (failStatus) return http.Response('{"message":"nope"}', 500);
         status = (jsonDecode(req.body) as Map)['status'] as String;
       }
@@ -90,6 +92,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     ReadStatusMemory.clear();
+    ReadStatusMemory.accountSource = () => 'a';
     server = FakeServer();
     lib = LibraryProvider();
   });
@@ -196,6 +199,18 @@ void main() {
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
     expect(find.textContaining('will sync'), findsOneWidget);
+    await settleToasts(tester);
+  });
+
+  testWidgets('a save that ends after an account switch stays with its account', (tester) async {
+    await tester.pumpWidget(app(FakeAuth(server.api), lib, button()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('status:on_hold'));
+    await tester.pumpAndSettle();
+    server.beforeStatusSave = () => ReadStatusMemory.accountSource = () => 'b';
+    await pick(tester, 'Want to Read');
+    expect(ReadStatusMemory.of('7', account: 'a'), 'want_to_read');
+    expect(ReadStatusMemory.of('7', account: 'b'), isNull);
     await settleToasts(tester);
   });
 

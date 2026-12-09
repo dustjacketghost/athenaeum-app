@@ -528,6 +528,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     // Try server first
     if (api != null && !lib.isOffline) {
       try {
+        final statusAccount = ReadStatusMemory.accountKey();
         final item = await api.getLibraryItem(widget.itemId);
         debugPrint('[BookDetail] server fetch done in ${DateTime.now().difference(loadStart).inMilliseconds}ms (item=${item != null ? "ok" : "null"})');
         if (item != null && mounted) {
@@ -542,7 +543,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
 
           setState(() { _item = finalItem; _isLoading = false; });
           final fetchedStatus = ((finalItem['bookOrbit'] as Map?)?['readStatus'] as Map?)?['status'];
-          if (fetchedStatus is String) ReadStatusMemory.remember(widget.itemId, fetchedStatus);
+          if (fetchedStatus is String) ReadStatusMemory.remember(widget.itemId, fetchedStatus, account: statusAccount);
           unawaited(_probeNarration());
           _loadCoverShape();
           if (BookDockInfo.of(finalItem)?.isWorking ?? false) {
@@ -1795,9 +1796,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     if (picked == null || api == null || !mounted) return;
     final abandon = picked == 'abandoned' ? AbandonCleanup.of(context) : null;
     setState(() => _savingStatus = true);
+    final account = ReadStatusMemory.accountKey();
     final ok = await api.setReadStatus(widget.itemId, picked);
     if (ok) {
-      ReadStatusMemory.remember(widget.itemId, picked);
+      ReadStatusMemory.remember(widget.itemId, picked, account: account);
       if (abandon != null) unawaited(abandon.run(widget.itemId));
     }
     if (!mounted) return;
@@ -3973,10 +3975,11 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     if (context.mounted) {
       context.read<LibraryProvider>().markFinishedLocally(widget.itemId, skipRefresh: true, skipAutoAdvance: true);
     }
+    final account = ReadStatusMemory.accountKey();
     if (player.currentItemId == widget.itemId) await player.stopWithoutSaving();
     try {
       await api.markFinished(widget.itemId, duration);
-      ReadStatusMemory.remember(widget.itemId, 'read');
+      ReadStatusMemory.remember(widget.itemId, 'read', account: account);
       await ProgressSyncService().deleteLocal(widget.itemId);
       if (context.mounted) {
         final lib = context.read<LibraryProvider>();

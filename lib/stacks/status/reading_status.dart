@@ -35,7 +35,10 @@ class ReadStatusMemory {
 
   static final ValueNotifier<Map<String, String>> known = ValueNotifier(const {});
 
-  static String accountKey() => UserAccountService().activeScopeKey;
+  @visibleForTesting
+  static String Function() accountSource = () => UserAccountService().activeScopeKey;
+
+  static String accountKey() => accountSource();
 
   static String? of(String itemId, {String? account}) =>
       known.value['${account ?? accountKey()}|$itemId'];
@@ -185,7 +188,7 @@ class AbandonCleanup {
     final hadDownload = downloads.isDownloaded(itemId) || downloads.isDownloading(itemId);
     debugPrint('[Stacks] abandoned $itemId: nowPlaying=$wasListed download=$hadDownload');
 
-    if (cast.castingItemId == itemId && cast.isCasting) await cast.stopCasting();
+    unawaited(_stopCast(cast, itemId));
     if (player.currentItemId == itemId) {
       await player.pause();
       // Another book may have started while pausing.
@@ -199,6 +202,17 @@ class AbandonCleanup {
       showNavigatorOverlayToast(navigator, message, icon: Icons.do_not_disturb_on_outlined);
     }
   }
+}
+
+Future<void> _stopCast(ChromecastService cast, String itemId) async {
+  if (cast.castingItemId != itemId) return;
+  if (cast.isCasting) return cast.stopCasting();
+  if (!cast.isReconnecting) return;
+  // The cast device keeps playing while the phone reconnects, and a stop sent
+  // now goes nowhere: pause it the moment the link is back, then stop it if
+  // it is still this book.
+  final paused = await cast.pauseNowOrOnReconnect();
+  if (paused && cast.castingItemId == itemId && cast.isConnected) await cast.stopCasting();
 }
 
 @visibleForTesting
