@@ -39,7 +39,6 @@ import '../services/achievements.dart';
 import '../services/bookorbit_notification_socket.dart';
 import '../services/api_service.dart';
 import '../stacks/releases/new_releases_screen.dart';
-import '../stacks/releases/new_releases_hold.dart';
 import '../screens/downloads_screen.dart';
 import '../screens/bookmarks_screen.dart';
 import '../screens/backup_sync_screen.dart';
@@ -498,7 +497,7 @@ class SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _loadNewReleases() async {
     final api = context.read<AuthProvider>().apiService;
-    final on = await StacksNewReleasesHold.refresh(api);
+    final on = api is BookOrbitApiService && await api.stacksNewReleasesAvailable();
     if (mounted && on != _newReleasesOn) setState(() => _newReleasesOn = on);
   }
 

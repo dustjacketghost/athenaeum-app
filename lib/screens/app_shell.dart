@@ -600,6 +600,7 @@ class _AppShellState extends State<AppShell>
       _onDesktopExitGuardChanged,
     );
     unawaited(_loadDesktopSidebarPreference());
+    unawaited(StacksNewReleasesHold.refresh(context.read<AuthProvider>().apiService));
     if (!AppPlatform.lacksPhonePlugins) PlayerScreenWake.start();
     if (AppPlatform.lacksPhonePlugins) {
       _currentIndex = 0;
@@ -2034,7 +2035,6 @@ class _AppShellState extends State<AppShell>
     if (!mounted) return;
     final api = context.read<AuthProvider>().apiService;
     _bookRequests = api != null && (await api.bookRequestAccess()).canRequest;
-    await StacksNewReleasesHold.refresh(api);
   }
 
   Future<void> _runNavHold(String tab) async {
@@ -2348,6 +2348,7 @@ class _AppShellState extends State<AppShell>
   }
 
   void _runNavHoldAction(String id) {
+    if (StacksNewReleasesHold.run(context, id, context.read<AuthProvider>().apiService)) return;
     if (id.startsWith('admin:')) {
       unawaited(_openAdminPage(id.substring(6)));
       return;
@@ -2447,8 +2448,6 @@ class _AppShellState extends State<AppShell>
         unawaited(_openRmabSite());
       case 'bookRequests':
         unawaited(BookRequestsScreen.open(context));
-      case StacksNewReleasesHold.id:
-        StacksNewReleasesHold.open(context, context.read<AuthProvider>().apiService);
       case 'none':
         break;
     }
