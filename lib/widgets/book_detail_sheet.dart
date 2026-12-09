@@ -4022,7 +4022,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     try {
       final saved = await api.updateProgress(widget.itemId, currentTime: currentTime, duration: duration, isFinished: false);
       if (!saved) throw StateError('unfinish not saved');
-      ReadStatusMemory.remember(widget.itemId, 'reading', account: account);
+      ReadStatusMemory.unfinished(widget.itemId, account: account);
       if (context.mounted) {
         final lib = context.read<LibraryProvider>();
         await lib.markNotFinishedLocally(widget.itemId);

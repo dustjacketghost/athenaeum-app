@@ -11,6 +11,7 @@ import '../../services/download_service.dart';
 import '../../services/progress_sync_service.dart';
 import '../../services/user_account_service.dart';
 import '../../utils/read_status.dart';
+import '../../widgets/absorbing_card.dart';
 import '../../widgets/adaptive_modal.dart';
 import '../../widgets/overlay_toast.dart';
 
@@ -58,11 +59,22 @@ class ReadStatusMemory {
     known.value = {...known.value, key: status};
   }
 
-  /// After a Mark Not Finished made outside the status list (a series' or a
-  /// playlist's): the server now has the book as Reading.
-  static void unfinished(String itemId) {
-    final known = of(itemId);
-    if (known != null && isFinishedStatus(known)) remember(itemId, 'reading');
+  /// After a Mark Not Finished: the server has the book as Reading, unless
+  /// the finish was just taken back, and then the status it went back to is
+  /// already remembered here.
+  static void unfinished(String itemId, {String? account}) {
+    final known = of(itemId, account: account);
+    if (known != null && isFinishedStatus(known)) remember(itemId, 'reading', account: account);
+  }
+
+  /// Drops what is known of a book, so the next look asks the server.
+  static void forget(String itemId, {String? account}) {
+    final key = '${account ?? accountKey()}|$itemId';
+    // Counted even with nothing known, so a look that started before this
+    // does not bring back what it saw then.
+    _saves[key] = (_saves[key] ?? 0) + 1;
+    if (!known.value.containsKey(key)) return;
+    known.value = {...known.value}..remove(key);
   }
 
   @visibleForTesting
@@ -127,7 +139,6 @@ Future<String?> chooseReadStatus(
   }
   if (current == 'read' && !isFinishedStatus(picked)) {
     if (!await markNotFinished()) return null;
-    if (picked == 'reading') return null;
   }
   return picked;
 }
@@ -213,7 +224,10 @@ class AbandonCleanup {
       // Another book may have started while pausing.
       if (player.currentItemId == itemId) await player.stop();
     }
-    if (wasListed) await lib.removeFromAbsorbing(itemId);
+    if (wasListed) {
+      await closeRouteAndSettle(AbsorbingCard.liftedRoute(itemId));
+      await lib.removeFromAbsorbing(itemId);
+    }
     if (hadDownload) await downloads.deleteDownload(itemId, byUser: true);
 
     final message = abandonedToastText(removed: wasListed, deleted: hadDownload);
@@ -234,13 +248,38 @@ Future<void> _stopCast(ChromecastService cast, String itemId) async {
   if (paused && cast.castingItemId == itemId && cast.isConnected) await cast.stopCasting();
 }
 
+/// Closes [route] with anything open on top of it, and waits until it has
+/// finished closing.
+Future<void> closeRouteAndSettle(ModalRoute<void>? route,
+    {Duration timeout = const Duration(seconds: 2)}) async {
+  if (route == null) return;
+  final nav = route.navigator;
+  if (nav != null && route.isActive) {
+    nav.popUntil((r) => r == route);
+    if (route.isCurrent) nav.pop();
+  }
+  final animation = route.animation;
+  if (animation == null || animation.isDismissed) return;
+  final done = Completer<void>();
+  void onStatus(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed && !done.isCompleted) done.complete();
+  }
+  animation.addStatusListener(onStatus);
+  try {
+    await done.future.timeout(timeout, onTimeout: () {});
+  } finally {
+    animation.removeStatusListener(onStatus);
+  }
+}
+
 /// Applies a reloaded book's status, unless a newer one was saved while it
 /// loaded ([savesBefore] is [ReadStatusMemory.saves] when the load started):
 /// then the newer one is kept, in memory and in the returned book.
 Map<String, dynamic> keepNewerReadStatus(
     String itemId, Map<String, dynamic> item, String account, int savesBefore) {
   final known = ReadStatusMemory.of(itemId, account: account);
-  if (known != null && ReadStatusMemory.saves(itemId, account: account) != savesBefore) {
+  if (ReadStatusMemory.saves(itemId, account: account) != savesBefore) {
+    if (known == null) return item;
     final bo = Map<String, dynamic>.from((item['bookOrbit'] as Map?) ?? const {});
     bo['readStatus'] = {...?(bo['readStatus'] as Map?)?.cast<String, dynamic>(), 'status': known};
     return {...item, 'bookOrbit': bo};

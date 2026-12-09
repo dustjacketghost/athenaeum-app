@@ -355,7 +355,7 @@ void main() {
     await pick(tester, 'Finished');
 
     expect(steps, ['finish', 'unfinish', 'unfinish', 'unfinish', 'finish']);
-    expect(results, [null, null, 'on_hold', null, 'want_to_read', 'skimmed', null]);
+    expect(results, [null, 'reading', 'on_hold', null, 'want_to_read', 'skimmed', null]);
   });
 
   group('player button', () {

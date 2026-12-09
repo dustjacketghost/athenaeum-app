@@ -102,9 +102,10 @@ Future<void> loadReadStatus(BuildContext context, String itemId) async {
   if (api is! BookOrbitApiService || itemId.isEmpty) return;
   final account = ReadStatusMemory.accountKey();
   if (ReadStatusMemory.of(itemId, account: account) != null) return;
+  final savesBefore = ReadStatusMemory.saves(itemId, account: account);
   try {
     final status = await api.stacksReadStatus(itemId);
-    if (ReadStatusMemory.of(itemId, account: account) == null) {
+    if (ReadStatusMemory.saves(itemId, account: account) == savesBefore) {
       ReadStatusMemory.remember(itemId, status, account: account, fetched: true);
     }
   } catch (e) {
@@ -231,7 +232,7 @@ Future<bool> _unfinish(BuildContext context, String itemId, double duration) asy
     showNavigatorOverlayToast(navigator, l.failedToUpdateCheckConnection, icon: Icons.error_outline_rounded);
     return false;
   }
-  ReadStatusMemory.remember(itemId, 'reading', account: account);
+  ReadStatusMemory.unfinished(itemId, account: account);
   await dropPendingFinish(itemId);
   await lib.markNotFinishedLocally(itemId);
   lib.unblockFromAbsorbing(itemId);
