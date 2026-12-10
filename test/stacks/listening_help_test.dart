@@ -62,6 +62,8 @@ void main() {
     expect(readingHelpErrorText(null, 'Internal server error (HTTP 500)'), "The AI couldn't answer: Internal server error (HTTP 500)");
     expect(readingHelpErrorText('READING_HELP_OFF', 'anything'), contains('Settings > AI'));
     expect(readingHelpErrorText('READING_HELP_SIGNED_OUT'), contains('Sign out'));
+    expect(readingHelpErrorText('READING_HELP_NOT_ALLOWED'), contains('turned on for your account'));
+    expect(readingHelpErrorText('AI_ALLOWANCE_USED_UP'), contains('used up'));
   });
 
   test('BookOrbit client names sign-in and access refusals and keeps the status of others', () async {
@@ -70,12 +72,21 @@ void main() {
       return switch (term) {
         'a' => http.Response('{"message":"Unauthorized"}', 401),
         'b' => http.Response('{"message":"Forbidden"}', 403),
+        'd' => http.Response('{"message":"Missing permission: reading_help_access","statusCode":403}', 403),
+        'e' => http.Response(
+            jsonEncode({'message': 'Your AI allowance for this month is used up. It resets on January 1.', 'errorCode': 'AI_ALLOWANCE_USED_UP'}),
+            429),
         _ => http.Response('{"message":"Internal server error"}', 500),
       };
     });
     final client = BookOrbitListeningHelpClient(BookOrbitApiService(baseUrl: 'http://orbit.test', token: '', httpClient: mock));
     expect((await client.ask({'term': 'a'}).toList()).single['errorCode'], 'READING_HELP_SIGNED_OUT');
     expect((await client.ask({'term': 'b'}).toList()).single['errorCode'], 'READING_HELP_NO_ACCESS');
+    expect((await client.ask({'term': 'd'}).toList()).single['errorCode'], 'READING_HELP_NOT_ALLOWED');
+    final usedUp = (await client.ask({'term': 'e'}).toList()).single;
+    expect(usedUp['errorCode'], 'AI_ALLOWANCE_USED_UP');
+    expect(readingHelpErrorText(usedUp['errorCode'] as String?, usedUp['message'] as String?),
+        'Your AI allowance for this month is used up. It resets on January 1.');
     final other = (await client.ask({'term': 'c'}).toList()).single;
     expect(other['errorCode'], 'READING_HELP_PROVIDER');
     expect(other['message'], 'Internal server error (HTTP 500)');

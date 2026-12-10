@@ -126,6 +126,10 @@ class AuthProvider extends ChangeNotifier {
     return (bo['permissions'] as List? ?? const []).any((p) => p == 'api_keys' || p == '*');
   }
 
+  /// Stacks: whether the server lets this account ask reading and listening
+  /// help questions (the `reading_help_access` permission; superusers always).
+  bool get bookOrbitMayUseReadingHelp => isBookOrbit && bookOrbitHasPermission(_userJson?['bookOrbit'] as Map?, 'reading_help_access');
+
   Map<String, dynamic>? get userJson => _userJson;
   Map<String, dynamic>? get serverSettings => _serverSettings;
   String? get serverVersion => _serverVersion;
@@ -1780,4 +1784,12 @@ class AuthProvider extends ChangeNotifier {
 
   /// Get all saved accounts (for the account switcher UI).
   List<SavedAccount> get savedAccounts => UserAccountService().accounts;
+}
+
+/// Stacks: whether a BookOrbit account (the `bookOrbit` part of the user
+/// JSON) holds [permission]. Superusers hold every permission.
+bool bookOrbitHasPermission(Map? bookOrbitUser, String permission) {
+  if (bookOrbitUser == null) return false;
+  if (bookOrbitUser['isSuperuser'] == true) return true;
+  return (bookOrbitUser['permissions'] as List? ?? const []).any((p) => p == permission || p == '*');
 }
