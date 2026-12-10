@@ -70,7 +70,11 @@ class ReadStatusMemory {
       _saves[key] = (_saves[key] ?? 0) + 1;
       _phoneSaves[key] = (_phoneSaves[key] ?? 0) + 1;
     }
-    if (known.value[key] == status) return;
+    if (known.value[key] == status) {
+      // The value is the same, but covers now show it over their list's.
+      if (fresh) known.value = {...known.value};
+      return;
+    }
     known.value = {...known.value, key: status};
   }
 

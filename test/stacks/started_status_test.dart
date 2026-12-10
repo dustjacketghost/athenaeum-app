@@ -248,4 +248,17 @@ void main() {
         before);
     expect(ReadStatusMemory.of('7'), 'want_to_read');
   });
+
+  test('a fresh look that confirms a fetched status still tells the covers', () async {
+    ReadStatusMemory.remember('7', 'reading', fetched: true);
+    var told = 0;
+    void listener() => told++;
+    ReadStatusMemory.known.addListener(listener);
+    addTearDown(() => ReadStatusMemory.known.removeListener(listener));
+    ReadStatusMemory.remember('7', 'reading', fetched: true, fresh: true);
+    expect(told, 1);
+    expect(PhoneSavedStatus.of('7'), 'reading');
+    ReadStatusMemory.remember('7', 'reading', fetched: true);
+    expect(told, 1);
+  });
 }
