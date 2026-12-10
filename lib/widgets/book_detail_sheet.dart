@@ -1547,6 +1547,11 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           bookId: int.parse(widget.itemId),
           cover: (id) => _stacksRecapCover(lib, id),
           onOpenBook: (id) => showBookDetailSheet(context, '$id'),
+          onOpenConstellations: (id) => openConstellations(
+            context,
+            client: BookOrbitStoryClient(auth.apiService as BookOrbitApiService),
+            bookId: id,
+          ),
         ),
         const SizedBox(height: 8),
         StoryGuideCard(

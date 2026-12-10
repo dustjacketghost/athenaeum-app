@@ -60,14 +60,22 @@ class Connection {
   });
 
   /// As read from this entity's side: "Teaches Mara", "Taught by Ilse".
-  String get text {
-    final out = outgoing || symmetric;
-    final known = _tieText[type];
-    if (known != null) return (out ? known.$1 : known.$2).replaceAll('{name}', otherName);
-    if (out)
-      return '${label.isEmpty ? '' : label[0].toUpperCase()}${label.length > 1 ? label.substring(1) : ''} $otherName';
-    return '$otherName: $label';
-  }
+  String get text => tieText(type: type, outgoing: outgoing, symmetric: symmetric, label: label, otherName: otherName);
+}
+
+/// A tie as read from one side: "Teaches Mara", "Taught by Ilse".
+String tieText({
+  required String type,
+  required bool outgoing,
+  required bool symmetric,
+  required String label,
+  required String otherName,
+}) {
+  final out = outgoing || symmetric;
+  final known = _tieText[type];
+  if (known != null) return (out ? known.$1 : known.$2).replaceAll('{name}', otherName);
+  if (out) return '${label.isEmpty ? '' : label[0].toUpperCase()}${label.length > 1 ? label.substring(1) : ''} $otherName';
+  return '$otherName: $label';
 }
 
 class EntityView {

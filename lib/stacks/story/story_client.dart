@@ -12,6 +12,7 @@ abstract class StoryClient {
   Future<Map<String, dynamic>> guideMatch(int bookId, int? fileId, bool use);
   Future<Map<String, dynamic>> seriesRecap(int bookId);
   Future<Map<String, dynamic>> writeRecap(int bookId);
+  Future<Map<String, dynamic>> writeStorySoFar(int bookId, int seriesId);
   Future<Map<String, dynamic>> guideContent(int bookId);
 }
 
@@ -36,6 +37,8 @@ class BookOrbitStoryClient implements StoryClient {
   Future<Map<String, dynamic>> seriesRecap(int bookId) => api.stacksSeriesRecap(bookId);
   @override
   Future<Map<String, dynamic>> writeRecap(int bookId) => api.stacksWriteRecap(bookId);
+  @override
+  Future<Map<String, dynamic>> writeStorySoFar(int bookId, int seriesId) => api.stacksWriteStorySoFar(bookId, seriesId);
   @override
   Future<Map<String, dynamic>> guideContent(int bookId) => api.stacksStoryGuideContent(bookId);
 }
