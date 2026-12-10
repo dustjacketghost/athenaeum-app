@@ -5077,6 +5077,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         }) as Map<String, dynamic>;
         final rev = (saved['revision'] as num?)?.toInt();
         if (rev != null) _revisions[_key(bookId)] = rev;
+        _stacksPositionSaved(bookId);
         return 200;
       } on _BoHttpError catch (e) {
         if (e.status == 409) {
@@ -5910,6 +5911,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         'mediaOverlaySectionIndex': clip?.section,
         'source': 'narration',
       });
+      _stacksPositionSaved(bookId);
       return 200;
     } on _BoHttpError catch (e) {
       debugPrint('[BookOrbit] Narration position for $bookId not saved: ${e.status} ${e.message}');

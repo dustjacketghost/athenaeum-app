@@ -1,0 +1,178 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:absorb/services/api_service.dart';
+import 'package:absorb/stacks/status/cover_status_badge.dart';
+import 'package:absorb/stacks/status/reading_status.dart';
+import 'package:absorb/stacks/status/started_status.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// A BookOrbit server with one audiobook, book 7, that turns it to Reading
+/// once a listening position is saved, as the real server does.
+class FakeServer {
+  final calls = <String>[];
+  String status = 'unread';
+  bool movesToReading = true;
+  Completer<void>? holdStatusRead;
+
+  late final api = BookOrbitApiService(
+    baseUrl: 'http://orbit.test',
+    token: '',
+    httpClient: MockClient((req) async {
+      final path = req.url.path;
+      calls.add('${req.method} $path');
+      Object? body = const <String, dynamic>{};
+      if (req.method == 'GET' && path.endsWith('/books/7')) {
+        await holdStatusRead?.future;
+        body = {
+          'id': 7,
+          'readStatus': {'status': status},
+        };
+      } else if (path.endsWith('/audiobooks/7/manifest')) {
+        body = {
+          'revision': 'r1',
+          'assets': [
+            {'assetId': 'a1', 'fileId': 70, 'durationMs': 3600000},
+          ],
+        };
+      } else if (req.method == 'GET' && path.endsWith('/audiobooks/7/playback-state')) {
+        return http.Response('', 404);
+      } else if (req.method == 'PUT' && path.endsWith('/audiobooks/7/playback-state')) {
+        if (movesToReading) status = 'reading';
+        body = {'revision': 1};
+      }
+      return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
+    }),
+  );
+
+  int get statusReads => calls.where((c) => c == 'GET /api/v1/books/7').length;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late FakeServer server;
+  var now = DateTime(2026, 12, 10, 4);
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    ReadStatusMemory.accountSource = () => 'a';
+    ReadStatusMemory.clear();
+    PhoneSavedStatus.clear();
+    StartedStatusCheck.clear();
+    now = DateTime(2026, 12, 10, 4);
+    StartedStatusCheck.clock = () => now;
+    server = FakeServer();
+  });
+
+  test('a saved listening position brings in the Reading status', () async {
+    ReadStatusMemory.remember('7', 'unread', fetched: true);
+    expect(await server.api.stacksReadStatus('7'), 'unread');
+
+    await server.api.updateProgress('7', currentTime: 600, duration: 3600);
+    await pumpEventQueue();
+
+    expect(server.calls, contains('PUT /api/v1/audiobooks/7/playback-state'));
+    expect(ReadStatusMemory.of('7'), 'reading');
+    expect(await server.api.stacksReadStatus('7'), 'reading');
+  });
+
+  test('a book not loaded yet is looked up', () async {
+    server.status = 'reading';
+    await StartedStatusCheck.afterListening(server.api, '7');
+    expect(ReadStatusMemory.of('7'), 'reading');
+  });
+
+  test('a book already started is not asked about', () async {
+    for (final status in ['reading', 'rereading', 'on_hold', 'read', 'skimmed']) {
+      ReadStatusMemory.remember('7', status, fetched: true);
+      await StartedStatusCheck.afterListening(server.api, '7');
+    }
+    expect(server.statusReads, 0);
+  });
+
+  test('asks at most once per gap', () async {
+    ReadStatusMemory.remember('7', 'want_to_read', fetched: true);
+    server.status = 'want_to_read';
+    await StartedStatusCheck.afterListening(server.api, '7');
+    await StartedStatusCheck.afterListening(server.api, '7');
+    expect(server.statusReads, 1);
+
+    now = now.add(StartedStatusCheck.gap);
+    server.status = 'reading';
+    await StartedStatusCheck.afterListening(server.api, '7');
+    expect(server.statusReads, 2);
+    expect(ReadStatusMemory.of('7'), 'reading');
+  });
+
+  test('replaces a status picked on this phone on the covers too', () async {
+    ReadStatusMemory.remember('7', 'want_to_read');
+    expect(PhoneSavedStatus.of('7'), 'want_to_read');
+    server.status = 'reading';
+
+    await StartedStatusCheck.afterListening(server.api, '7');
+
+    expect(ReadStatusMemory.of('7'), 'reading');
+    expect(PhoneSavedStatus.of('7'), 'reading');
+  });
+
+  test('a status fetched for an unpicked book stays a fetched one', () async {
+    ReadStatusMemory.remember('7', 'unread', fetched: true);
+    server.status = 'reading';
+    await StartedStatusCheck.afterListening(server.api, '7');
+    expect(ReadStatusMemory.of('7'), 'reading');
+    expect(PhoneSavedStatus.of('7'), isNull);
+  });
+
+  test('a status picked while asking wins', () async {
+    ReadStatusMemory.remember('7', 'unread', fetched: true);
+    server.status = 'reading';
+    server.holdStatusRead = Completer<void>();
+    final check = StartedStatusCheck.afterListening(server.api, '7');
+    await pumpEventQueue();
+    ReadStatusMemory.remember('7', 'on_hold');
+    server.holdStatusRead!.complete();
+    await check;
+    expect(ReadStatusMemory.of('7'), 'on_hold');
+  });
+
+  test('a failed look leaves the status alone', () async {
+    final api = BookOrbitApiService(
+      baseUrl: 'http://orbit.test',
+      token: '',
+      httpClient: MockClient((_) async => http.Response('{"message":"down"}', 500)),
+    );
+    ReadStatusMemory.remember('7', 'unread', fetched: true);
+    await StartedStatusCheck.afterListening(api, '7');
+    expect(ReadStatusMemory.of('7'), 'unread');
+  });
+
+  test('a position the server turned away checks nothing', () async {
+    server.movesToReading = false;
+    final api = BookOrbitApiService(
+      baseUrl: 'http://orbit.test',
+      token: '',
+      httpClient: MockClient((req) async {
+        server.calls.add('${req.method} ${req.url.path}');
+        if (req.url.path.endsWith('/manifest')) {
+          return http.Response(
+              jsonEncode({
+                'revision': 'r1',
+                'assets': [
+                  {'assetId': 'a1', 'fileId': 70, 'durationMs': 3600000},
+                ],
+              }),
+              200,
+              headers: {'content-type': 'application/json'});
+        }
+        if (req.method == 'PUT') return http.Response('{"message":"bad"}', 400);
+        return http.Response('', 404);
+      }),
+    );
+    await api.updateProgress('7', currentTime: 600, duration: 3600);
+    await pumpEventQueue();
+    expect(server.statusReads, 0);
+  });
+}
