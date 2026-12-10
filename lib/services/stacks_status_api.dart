@@ -12,11 +12,14 @@ extension StacksStatusApi on BookOrbitApiService {
 
   /// The book's details from the server. They replace the app's copy only
   /// if the account didn't change meanwhile, since that copy is not kept per
-  /// account.
+  /// account, and no status was saved meanwhile, which they may predate.
   Future<Map<String, dynamic>> _stacksFreshDetail(String itemId) async {
     final account = ReadStatusMemory.accountKey();
+    final saves = ReadStatusMemory.phoneSaves(itemId, account: account);
     final d = await _boGet('/books/$itemId') as Map<String, dynamic>;
-    if (ReadStatusMemory.accountKey() == account) _keepDetail(_key(itemId), d);
+    if (ReadStatusMemory.accountKey() == account && ReadStatusMemory.phoneSaves(itemId, account: account) == saves) {
+      _keepDetail(_key(itemId), d);
+    }
     return d;
   }
 

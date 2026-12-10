@@ -148,6 +148,9 @@ void main() {
     server.holdStatusRead!.complete();
     await check;
     expect(ReadStatusMemory.of('7'), 'on_hold');
+
+    server.status = 'on_hold';
+    expect(await server.api.stacksReadStatus('7'), 'on_hold');
   });
 
   test('a failed look leaves the status alone', () async {
