@@ -88,7 +88,7 @@ void main() {
 
     expect(server.calls, contains('PUT /api/v1/audiobooks/7/playback-state'));
     expect(server.statusReads, 0);
-    expect(ReadStatusMemory.of('7'), 'unread');
+    expect(ReadStatusMemory.of('7'), 'read');
   });
 
   test('a book not loaded yet is looked up', () async {
@@ -163,10 +163,16 @@ void main() {
     server.status = 'read';
     server.holdStatusRead!.complete();
     await check;
-    expect(ReadStatusMemory.of('7'), 'unread');
+    expect(ReadStatusMemory.of('7'), 'read');
 
     server.holdStatusRead = null;
     expect(await server.api.stacksReadStatus('7'), 'read');
+  });
+
+  test('finishing a book replaces a Reading the app already had', () async {
+    ReadStatusMemory.remember('7', 'reading', fetched: true);
+    expect(await server.api.updateLibraryItemsFinished(['7'], isFinished: true), isTrue);
+    expect(ReadStatusMemory.of('7'), 'read');
   });
 
   test('a failed look leaves the status alone', () async {

@@ -5105,6 +5105,8 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
 
   Future<void> _setStatus(String bookId, Map<String, dynamic> body) async {
     await _boPatch('/books/$bookId/status', body);
+    final status = body['status'];
+    if (status is String) ReadStatusMemory.remember(bookId, status, fetched: true, fresh: true);
     // The refresh right after reads progress: a cached list from before the
     // change showed a just-finished book as still being read.
     _forgetProgress(bookId);
