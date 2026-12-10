@@ -166,9 +166,8 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     _details.clear();
     _detailAt.clear();
     _revisions.clear();
-    _statusWrites.clear();
-    _statusWritesStarted.clear();
-    _statusWritesDone.clear();
+    // The status write counters stay: a write still on its way must not
+    // find them back at zero.
     _sessions.clear();
     _coverVersions.clear();
     _bookLibrary.clear();
