@@ -52,6 +52,17 @@ class RatingScale {
   }
 }
 
+/// A typed 10-point rating as stored stars, or null when it is not 1 to 10
+/// in steps of 0.5 (the website's rule, so both take the same numbers).
+double? parseTenPointRating(String text) {
+  final normalized = text.trim().replaceFirst(',', '.');
+  if (!RegExp(r'^\d{1,2}(\.\d+)?$').hasMatch(normalized)) return null;
+  final value = double.parse(normalized);
+  if (value < 1 || value > 10) return null;
+  if ((value * 2).roundToDouble() != value * 2) return null;
+  return value / 2;
+}
+
 String formatPoints(double value) {
   final s = value.toStringAsFixed(2);
   return s.replaceFirst(RegExp(r'\.?0+$'), '');
