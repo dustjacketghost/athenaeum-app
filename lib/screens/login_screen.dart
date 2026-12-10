@@ -16,6 +16,7 @@ import '../services/backup_service.dart';
 import '../services/log_service.dart';
 import '../services/oidc_service.dart';
 import '../services/server_backend.dart';
+import '../stacks/signin/bookorbit_only.dart';
 import '../services/settings_sync_service.dart';
 import '../services/user_account_service.dart';
 import 'bookorbit_set_password_screen.dart';
@@ -57,7 +58,7 @@ class _LoginScreenState extends State<LoginScreen>
   bool _obscureApiKey = true;
   bool _isConnecting = false;
   String _protocol = 'https://';
-  ServerBackend _backend = ServerBackend.audiobookshelf;
+  ServerBackend _backend = signInBackend(ServerBackend.audiobookshelf);
 
   // Server validation state
   bool _serverValid = false;
@@ -114,14 +115,14 @@ class _LoginScreenState extends State<LoginScreen>
         final serverUrl = serverUrlFromWebOrigin(Uri.base);
         if (serverUrl != null) {
           _setInitialHeaders(account?.customHeaders ?? auth.customHeaders);
-          setState(() => _backend = account?.backend ?? auth.backend);
+          setState(() => _backend = signInBackend(account?.backend ?? auth.backend));
           _prefillLogin(serverUrl, account?.username ?? auth.username ?? '');
           return;
         }
       }
       if (account != null) {
         _setInitialHeaders(account.customHeaders);
-        setState(() => _backend = account.backend);
+        setState(() => _backend = signInBackend(account.backend));
         _prefillLogin(account.serverUrl, account.username);
         return;
       }
@@ -133,7 +134,7 @@ class _LoginScreenState extends State<LoginScreen>
       }
       final serverUrl = auth.serverUrl;
       if (!auth.isAuthenticated && serverUrl != null && serverUrl.isNotEmpty) {
-        setState(() => _backend = auth.backend);
+        setState(() => _backend = signInBackend(auth.backend));
         _prefillLogin(serverUrl, auth.username ?? '');
       }
     });
@@ -684,8 +685,8 @@ class _LoginScreenState extends State<LoginScreen>
                                     _buildSignedOutSyncNote(cs),
                                     const SizedBox(height: 12),
                                   ],
-                                  _buildBackendPicker(cs),
-                                  if (_backend.isBookOrbit) ...[
+                                  if (!bookOrbitOnly) _buildBackendPicker(cs),
+                                  if (_backend.isBookOrbit && !bookOrbitOnly) ...[
                                     const SizedBox(height: 10),
                                     _buildBookOrbitNotice(cs),
                                   ],
@@ -1159,7 +1160,7 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   Widget _buildSavedAccounts(ColorScheme cs, TextTheme tt) {
-    final accounts = UserAccountService().accounts;
+    final accounts = UserAccountService().accounts.where((a) => signInAllowed(a.backend)).toList();
     if (accounts.isEmpty) return const SizedBox.shrink();
     final l = AppLocalizations.of(context)!;
 
@@ -1281,6 +1282,11 @@ class _LoginScreenState extends State<LoginScreen>
       }
 
       final accounts = data['accounts'] as List<dynamic>?;
+      final eligible = importedSignIns(accounts);
+      if ((accounts?.isNotEmpty ?? false) && eligible.isEmpty) {
+        if (mounted) showOverlayToast(context, bookOrbitOnlyMessage, icon: Icons.error_outline_rounded);
+        return;
+      }
       final accountCount = accounts?.length ?? 0;
       final hasAccounts = accountCount > 0;
       // A setup/login file carries an account but no settings payload, so it
@@ -1318,7 +1324,10 @@ class _LoginScreenState extends State<LoginScreen>
 
       // Auto-login with the first restored account
       if (hasAccounts && mounted) {
-        final restoredAccounts = UserAccountService().accounts;
+        final restoredAccounts = UserAccountService()
+            .accounts
+            .where((a) => eligible.any((e) => e.serverUrl == a.serverUrl && e.username == a.username))
+            .toList();
         if (restoredAccounts.isNotEmpty) {
           final auth = context.read<AuthProvider>();
           await auth.switchToAccount(restoredAccounts.first);
@@ -1367,7 +1376,7 @@ class _LoginScreenState extends State<LoginScreen>
             if (isLoginLink(text)) {
               Navigator.pop(dialogContext, Uri.parse(text));
             } else {
-              setDialogState(() => errorText = l.setupLinkInvalid);
+              setDialogState(() => errorText = loginLinkRefusal(text) ?? l.setupLinkInvalid);
             }
           }
 
@@ -1427,7 +1436,7 @@ class _LoginScreenState extends State<LoginScreen>
   Future<void> _quickSwitch(SavedAccount account) async {
     if (account.token.isEmpty) {
       _setInitialHeaders(account.customHeaders);
-      setState(() => _backend = account.backend);
+      setState(() => _backend = signInBackend(account.backend));
       _prefillLogin(account.serverUrl, account.username);
       _passwordController.clear();
       _usernameFocus.unfocus();

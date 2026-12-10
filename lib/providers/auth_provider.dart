@@ -23,6 +23,7 @@ import '../main.dart' show applyAppearanceFromPrefs, rootNavigatorKey;
 import '../widgets/overlay_toast.dart';
 import '../utils/app_platform.dart';
 import '../utils/server_url.dart';
+import '../stacks/signin/bookorbit_only.dart';
 
 class AuthProvider extends ChangeNotifier {
   String? _accessToken;
@@ -1542,7 +1543,7 @@ class AuthProvider extends ChangeNotifier {
   /// Stops playback, swaps credentials, and notifies listeners so the
   /// app reloads with the new user's data.
   Future<bool> switchToAccount(SavedAccount account) async {
-    if (account.token.isEmpty) return false;
+    if (account.token.isEmpty || !signInAllowed(account.backend)) return false;
     final gen = ++_accountGen;
     await adoptCompanionTokens();
 
