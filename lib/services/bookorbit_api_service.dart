@@ -5054,7 +5054,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     final statusAccount = _stacksStatusAccount();
     await _backOnContinue(bookId);
     var manifest = await _manifest(bookId);
-    if (manifest == null) return _putNarrationPosition(bookId, absoluteSeconds);
+    if (manifest == null) return _putNarrationPosition(bookId, absoluteSeconds, statusAccount: statusAccount);
     final when = (capturedAt ?? DateTime.now()).toUtc();
     final operationId = _uuid();
     for (var attempt = 0; attempt < 3; attempt++) {
@@ -5894,8 +5894,8 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
 
   /// Saved where BookOrbit's own read along keeps its place: the narration
   /// position on the EPUB, with the sentence it reached.
-  Future<int> _putNarrationPosition(String bookId, double seconds) async {
-    final statusAccount = _stacksStatusAccount();
+  Future<int> _putNarrationPosition(String bookId, double seconds, {String? statusAccount}) async {
+    statusAccount ??= _stacksStatusAccount();
     final ({MediaOverlay overlay, int fileId})? n;
     try {
       n = await _narration(bookId);

@@ -6,9 +6,19 @@ extension StacksStatusApi on BookOrbitApiService {
   /// when it has none. Uses the app's short-lived copy of the book's details
   /// unless [fresh] asks the server.
   Future<String> stacksReadStatus(String itemId, {bool fresh = false}) => _stacks(() async {
-        final status = ((await _detail(itemId, fresh: fresh))['readStatus'] as Map?)?['status'];
+        final status = ((fresh ? await _stacksFreshDetail(itemId) : await _detail(itemId))['readStatus'] as Map?)?['status'];
         return status is String && status.isNotEmpty ? status : 'unread';
       });
+
+  /// The book's details from the server. They replace the app's copy only
+  /// if the account didn't change meanwhile, since that copy is not kept per
+  /// account.
+  Future<Map<String, dynamic>> _stacksFreshDetail(String itemId) async {
+    final account = ReadStatusMemory.accountKey();
+    final d = await _boGet('/books/$itemId') as Map<String, dynamic>;
+    if (ReadStatusMemory.accountKey() == account) _keepDetail(_key(itemId), d);
+    return d;
+  }
 
   /// The account a position save is for, taken before it starts.
   String _stacksStatusAccount() => ReadStatusMemory.accountKey();

@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 
 import '../../services/api_service.dart';
-import 'cover_status_badge.dart';
 import 'reading_status.dart';
 
 /// BookOrbit moves a book to Reading by itself once a little of it has been
@@ -39,11 +38,7 @@ class StartedStatusCheck {
     try {
       final status = await api.stacksReadStatus(bookId, fresh: true);
       if (ReadStatusMemory.saves(bookId, account: account) != savesBefore || status == known) return;
-      // A status picked on this phone wins on covers over a fetched one, so
-      // the server's newer status has to replace it the same way.
-      final phoneSaved = PhoneSavedStatus.of(bookId, account: account);
-      final replacesPhonePick = phoneSaved != null && phoneSaved != status;
-      ReadStatusMemory.remember(bookId, status, account: account, fetched: !replacesPhonePick, fresh: true);
+      ReadStatusMemory.remember(bookId, status, account: account, fetched: true, fresh: true);
     } catch (e) {
       debugPrint('[Stacks] started status $bookId: $e');
     }

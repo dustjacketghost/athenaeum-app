@@ -57,16 +57,19 @@ class ReadStatusMemory {
   /// in while it ran even if it ended on the same value.
   static int saves(String itemId, {String? account}) => _saves['${account ?? accountKey()}|$itemId'] ?? 0;
 
-  /// Counts only the statuses saved on this phone.
+  /// Counts the statuses saved on this phone and fresh ones, which library
+  /// covers show over the status their list came with.
   static int phoneSaves(String itemId, {String? account}) => _phoneSaves['${account ?? accountKey()}|$itemId'] ?? 0;
 
   /// Remembers [status] for a book. A [fetched] one was only seen, unless it
   /// is also [fresh]: just asked of the server, so newer than a load that
-  /// started before it.
+  /// started before it and than the library list's copy.
   static void remember(String itemId, String status, {String? account, bool fetched = false, bool fresh = false}) {
     final key = '${account ?? accountKey()}|$itemId';
-    if (!fetched || fresh) _saves[key] = (_saves[key] ?? 0) + 1;
-    if (!fetched) _phoneSaves[key] = (_phoneSaves[key] ?? 0) + 1;
+    if (!fetched || fresh) {
+      _saves[key] = (_saves[key] ?? 0) + 1;
+      _phoneSaves[key] = (_phoneSaves[key] ?? 0) + 1;
+    }
     if (known.value[key] == status) return;
     known.value = {...known.value, key: status};
   }

@@ -61,6 +61,7 @@ void main() {
     ReadStatusMemory.accountSource = () => 'a';
     ReadStatusMemory.clear();
     PhoneSavedStatus.clear();
+    BookOrbitApiService.clearCaches();
     StartedStatusCheck.clear();
     now = DateTime(2026, 12, 10, 4);
     StartedStatusCheck.clock = () => now;
@@ -118,12 +119,12 @@ void main() {
     expect(PhoneSavedStatus.of('7'), 'reading');
   });
 
-  test('a status fetched for an unpicked book stays a fetched one', () async {
+  test('a fresh status shows on the covers of a book never picked on the phone', () async {
     ReadStatusMemory.remember('7', 'unread', fetched: true);
     server.status = 'reading';
     await StartedStatusCheck.afterListening(server.api, '7');
     expect(ReadStatusMemory.of('7'), 'reading');
-    expect(PhoneSavedStatus.of('7'), isNull);
+    expect(PhoneSavedStatus.of('7'), 'reading');
   });
 
   test('a status picked while asking wins', () async {
@@ -205,7 +206,6 @@ void main() {
         before);
     expect(ReadStatusMemory.of('7'), 'reading');
     expect(((stale['bookOrbit'] as Map)['readStatus'] as Map)['status'], 'reading');
-    expect(PhoneSavedStatus.of('7'), isNull);
   });
 
   test('a save that ends after an account switch checks nothing', () async {
@@ -215,5 +215,20 @@ void main() {
     expect(server.statusReads, 0);
     expect(ReadStatusMemory.of('7', account: 'a'), isNull);
     expect(ReadStatusMemory.of('7', account: 'b'), isNull);
+  });
+
+  test('a fresh look that ends after an account switch leaves the shared copy alone', () async {
+    server.status = 'unread';
+    expect(await server.api.stacksReadStatus('7'), 'unread');
+    server.status = 'reading';
+    server.holdStatusRead = Completer<void>();
+    final look = server.api.stacksReadStatus('7', fresh: true);
+    await pumpEventQueue();
+    ReadStatusMemory.accountSource = () => 'b';
+    server.holdStatusRead!.complete();
+    expect(await look, 'reading');
+    server.holdStatusRead = null;
+    server.status = 'on_hold';
+    expect(await server.api.stacksReadStatus('7'), 'unread');
   });
 }
