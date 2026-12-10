@@ -50,16 +50,37 @@ class ReadStatusMemory {
       known.value['${account ?? accountKey()}|$itemId'];
 
   static final Map<String, int> _saves = {};
+  static final Map<String, int> _phoneSaves = {};
+  static final Map<String, int> _picks = {};
 
-  /// Counts the statuses saved for a book (not ones only fetched), so a
-  /// reload can tell that one was saved while it ran even if it ended on the
-  /// same value.
+  /// Counts the statuses saved for a book (not ones only fetched), and fresh
+  /// ones taken in with [fresh], so a reload can tell that a newer one came
+  /// in while it ran even if it ended on the same value.
   static int saves(String itemId, {String? account}) => _saves['${account ?? accountKey()}|$itemId'] ?? 0;
 
-  static void remember(String itemId, String status, {String? account, bool fetched = false}) {
+  /// Counts the statuses saved on this phone and fresh ones, which library
+  /// covers show over the status their list came with.
+  static int phoneSaves(String itemId, {String? account}) => _phoneSaves['${account ?? accountKey()}|$itemId'] ?? 0;
+
+  /// Counts only the statuses picked on this phone, not fetched ones, fresh
+  /// or not, so a write can tell that a newer pick came in while it ran.
+  static int picks(String itemId, {String? account}) => _picks['${account ?? accountKey()}|$itemId'] ?? 0;
+
+  /// Remembers [status] for a book. A [fetched] one was only seen, unless it
+  /// is also [fresh]: just asked of the server, so newer than a load that
+  /// started before it and than the library list's copy.
+  static void remember(String itemId, String status, {String? account, bool fetched = false, bool fresh = false}) {
     final key = '${account ?? accountKey()}|$itemId';
-    if (!fetched) _saves[key] = (_saves[key] ?? 0) + 1;
-    if (known.value[key] == status) return;
+    if (!fetched || fresh) {
+      _saves[key] = (_saves[key] ?? 0) + 1;
+      _phoneSaves[key] = (_phoneSaves[key] ?? 0) + 1;
+    }
+    if (!fetched) _picks[key] = (_picks[key] ?? 0) + 1;
+    if (known.value[key] == status) {
+      // The value is the same, but covers now show it over their list's.
+      if (fresh) known.value = {...known.value};
+      return;
+    }
     known.value = {...known.value, key: status};
   }
 
@@ -77,6 +98,8 @@ class ReadStatusMemory {
     // Counted even with nothing known, so a look that started before this
     // does not bring back what it saw then.
     _saves[key] = (_saves[key] ?? 0) + 1;
+    _phoneSaves[key] = (_phoneSaves[key] ?? 0) + 1;
+    _picks[key] = (_picks[key] ?? 0) + 1;
     if (!known.value.containsKey(key)) return;
     known.value = {...known.value}..remove(key);
   }
@@ -85,6 +108,8 @@ class ReadStatusMemory {
   static void clear() {
     known.value = const {};
     _saves.clear();
+    _phoneSaves.clear();
+    _picks.clear();
   }
 }
 

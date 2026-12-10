@@ -40,9 +40,19 @@ class PhoneSavedStatus {
   }
 
   static void _sync() {
-    for (final MapEntry(:key, :value) in ReadStatusMemory.known.value.entries) {
+    final known = ReadStatusMemory.known.value;
+    // A book forgotten since its save has its override dropped too, so the
+    // next list shows through.
+    for (final key in _saved.keys.where((key) => !known.containsKey(key)).toList()) {
       final cut = key.indexOf('|');
-      final count = ReadStatusMemory.saves(key.substring(cut + 1), account: key.substring(0, cut));
+      final count = ReadStatusMemory.phoneSaves(key.substring(cut + 1), account: key.substring(0, cut));
+      if (count == (_seen[key] ?? 0)) continue;
+      _seen[key] = count;
+      _saved.remove(key);
+    }
+    for (final MapEntry(:key, :value) in known.entries) {
+      final cut = key.indexOf('|');
+      final count = ReadStatusMemory.phoneSaves(key.substring(cut + 1), account: key.substring(0, cut));
       if (count == (_seen[key] ?? 0)) continue;
       _seen[key] = count;
       _saved[key] = value;

@@ -116,6 +116,10 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   static final Map<String, Map<String, dynamic>> _details = {};
   static final Map<String, DateTime> _detailAt = {};
   static final Map<String, int> _revisions = {};
+  // Athenaeum: counts status writes per book, so a look that started before one is dropped.
+  static final Map<String, int> _statusWrites = {};
+  static final Map<String, int> _statusWritesStarted = {};
+  static final Map<String, int> _statusWritesDone = {};
   static final Map<String, _BoListenSession> _sessions = {};
   static final Map<String, String> _coverVersions = {};
   static final Map<String, String> _bookLibrary = {};
@@ -162,6 +166,8 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     _details.clear();
     _detailAt.clear();
     _revisions.clear();
+    // The status write counters stay: a write still on its way must not
+    // find them back at zero.
     _sessions.clear();
     _coverVersions.clear();
     _bookLibrary.clear();
@@ -5139,10 +5145,11 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     _recent.removeWhere((k, _) => k.startsWith('personalized:'));
   }
 
-  Future<int> _putPosition(String bookId, double absoluteSeconds, {DateTime? capturedAt}) async {
+  Future<int> _putPosition(String bookId, double absoluteSeconds, {DateTime? capturedAt, bool checkStatus = true}) async {
+    final statusAccount = _stacksStatusAccount();
     await _backOnContinue(bookId);
     var manifest = await _manifest(bookId);
-    if (manifest == null) return _putNarrationPosition(bookId, absoluteSeconds);
+    if (manifest == null) return _putNarrationPosition(bookId, absoluteSeconds, statusAccount: statusAccount, checkStatus: checkStatus);
     final when = (capturedAt ?? DateTime.now()).toUtc();
     final operationId = _uuid();
     for (var attempt = 0; attempt < 3; attempt++) {
@@ -5166,6 +5173,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         }) as Map<String, dynamic>;
         final rev = (saved['revision'] as num?)?.toInt();
         if (rev != null) _revisions[_key(bookId)] = rev;
+        if (checkStatus) _stacksPositionSaved(bookId, statusAccount);
         return 200;
       } on _BoHttpError catch (e) {
         if (e.status == 409) {
@@ -5187,14 +5195,32 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     return 409;
   }
 
-  Future<void> _setStatus(String bookId, Map<String, dynamic> body) async {
+  /// [picksAt] is the pick count from when the change began, for a caller
+  /// that waits on other requests first.
+  Future<void> _setStatus(String bookId, Map<String, dynamic> body, {int? picksAt}) async {
+    final account = ReadStatusMemory.accountKey();
+    final picks = picksAt ?? ReadStatusMemory.picks(bookId, account: account);
+    final writeKey = '$account|${_key(bookId)}';
+    final status = body['status'];
+    final write = status is String
+        ? _statusWritesStarted.update(writeKey, (n) => n + 1, ifAbsent: () => 1)
+        : _statusWritesStarted[writeKey];
     await _boPatch('/books/$bookId/status', body);
+    // A status picked while this was on its way, or a write started after
+    // this one that went through first, is newer.
+    if (status is String && write != null && (_statusWritesDone[writeKey] ?? 0) < write) {
+      _statusWritesDone[writeKey] = write;
+      if (ReadStatusMemory.picks(bookId, account: account) == picks) {
+        ReadStatusMemory.remember(bookId, status, account: account, fetched: true, fresh: true);
+      }
+    }
     // The refresh right after reads progress: a cached list from before the
     // change showed a just-finished book as still being read.
     _forgetProgress(bookId);
   }
 
   void _forgetProgress(String bookId) {
+    _statusWrites.update(_key(bookId), (n) => n + 1, ifAbsent: () => 1);
     _details.remove(_key(bookId));
     _detailAt.remove(_key(bookId));
     _recent.removeWhere((key, _) => key == 'progress' || key.startsWith('personalized:'));
@@ -5210,12 +5236,14 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   Future<void> _patchProgress(String bookId, Map<String, dynamic> body) async {
     if (bookId.length > 36) return;
     final isFinished = body['isFinished'];
+    final picks = ReadStatusMemory.picks(bookId);
     if (isFinished == true) {
       // List items carry no duration here, so the caller's end-of-book
-      // position can be 0. The end comes from the track list instead.
+      // position can be 0. The end comes from the track list instead. No
+      // status check here: it could catch Reading before Finished is written.
       final manifest = await _manifest(bookId);
       if (manifest != null) {
-        final status = await _putPosition(bookId, BookOrbitMapper.totalSeconds(manifest));
+        final status = await _putPosition(bookId, BookOrbitMapper.totalSeconds(manifest), checkStatus: false);
         if (status >= 500) throw _BoHttpError(status, 'Position not saved');
       }
     } else if (body['currentTime'] is num && isFinished == null) {
@@ -5229,7 +5257,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
       await _setStatus(bookId, {
         'status': 'read',
         if (_dateParam(body['finishedAt']) != null) 'finishedAt': _dateParam(body['finishedAt']),
-      });
+      }, picksAt: picks);
     } else if (isFinished == false) {
       // Audiobookshelf clears the position when a book is un-finished.
       await _clearPosition(bookId);
@@ -5310,9 +5338,14 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         if (e.status != 404) rethrow;
       }
     }
+    final account = ReadStatusMemory.accountKey();
+    final saves = ReadStatusMemory.saves(bookId, account: account);
     final status = ((await _detail(bookId, fresh: true))['readStatus'] as Map?)?['status'];
     if (status != null && status != 'unread' && status != 'want_to_read') {
       await _setStatus(bookId, {'status': 'unread'});
+    } else if (ReadStatusMemory.saves(bookId, account: account) == saves) {
+      // Nothing to write, but what the app showed may be out of date.
+      ReadStatusMemory.remember(bookId, status as String? ?? 'unread', account: account, fetched: true, fresh: true);
     }
     _forgetProgress(bookId);
   }
@@ -5981,7 +6014,8 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
 
   /// Saved where BookOrbit's own read along keeps its place: the narration
   /// position on the EPUB, with the sentence it reached.
-  Future<int> _putNarrationPosition(String bookId, double seconds) async {
+  Future<int> _putNarrationPosition(String bookId, double seconds, {String? statusAccount, bool checkStatus = true}) async {
+    statusAccount ??= _stacksStatusAccount();
     final ({MediaOverlay overlay, int fileId})? n;
     try {
       n = await _narration(bookId);
@@ -5999,6 +6033,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         'mediaOverlaySectionIndex': clip?.section,
         'source': 'narration',
       });
+      if (checkStatus) _stacksPositionSaved(bookId, statusAccount);
       return 200;
     } on _BoHttpError catch (e) {
       debugPrint('[BookOrbit] Narration position for $bookId not saved: ${e.status} ${e.message}');
