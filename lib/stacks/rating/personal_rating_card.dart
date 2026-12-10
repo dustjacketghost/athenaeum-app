@@ -17,6 +17,9 @@ class PersonalRatingController extends ChangeNotifier {
   /// What the server last confirmed.
   double? _acked;
 
+  /// The latest choice, saved or on its way.
+  double? get wanted => _wanted;
+
   /// The latest selection, which the server should end up holding.
   double? _wanted;
   double? shown;
@@ -124,11 +127,15 @@ class PersonalRatingController extends ChangeNotifier {
   }
 }
 
-/// "My rating": the label, stars (or points) in quarter steps, minus and plus
-/// buttons, and Clear. Tap or drag along the row to rate.
+/// "My rating": the label and Clear, then how to rate. Out of 10, a field
+/// takes a typed number like the website; out of 5, a row of stars in
+/// quarter steps (tap or drag) with minus and plus buttons.
 class PersonalRatingEditor extends StatefulWidget {
   final PersonalRatingController controller;
-  const PersonalRatingEditor({super.key, required this.controller});
+
+  /// Opens the keyboard straight away on the 10-point scale.
+  final bool autofocus;
+  const PersonalRatingEditor({super.key, required this.controller, this.autofocus = false});
 
   @override
   State<PersonalRatingEditor> createState() => _PersonalRatingEditorState();
@@ -210,6 +217,8 @@ class _PersonalRatingEditorState extends State<PersonalRatingEditor> {
         const SizedBox(height: 6),
         if (!_c.loaded)
           const SizedBox(height: 32)
+        else if (scale.ten)
+          TypedRatingField(controller: _c, autofocus: widget.autofocus)
         else
           Row(
             children: [
@@ -240,10 +249,11 @@ Future<void> showPersonalRatingSheet(BuildContext context, PersonalRatingControl
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
+    isScrollControlled: true,
     builder: (context) => SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 12, 16),
-        child: PersonalRatingEditor(controller: controller),
+        padding: EdgeInsets.fromLTRB(20, 0, 12, 16 + MediaQuery.viewInsetsOf(context).bottom),
+        child: PersonalRatingEditor(controller: controller, autofocus: true),
       ),
     ),
   );
@@ -255,9 +265,10 @@ Future<void> askForRatingAfterFinish(BuildContext context, PersonalRatingControl
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
+    isScrollControlled: true,
     builder: (context) => SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
+        padding: EdgeInsets.fromLTRB(20, 0, 12, 8 + MediaQuery.viewInsetsOf(context).bottom),
         child: _FinishedRatingPrompt(controller: controller, title: title),
       ),
     ),
@@ -276,7 +287,7 @@ class _FinishedRatingPrompt extends StatelessWidget {
       Text(title.isEmpty ? 'Finished! How was it?' : 'Finished! How was $title?',
           style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
-      PersonalRatingEditor(controller: controller),
+      PersonalRatingEditor(controller: controller, autofocus: true),
       Align(
         alignment: Alignment.centerRight,
         child: ListenableBuilder(
@@ -286,6 +297,149 @@ class _FinishedRatingPrompt extends StatelessWidget {
             child: Text(controller.shown == null ? 'Not now' : 'Done'),
           ),
         ),
+      ),
+    ]);
+  }
+}
+
+/// The website's typed 10-point rating: 1 to 10 in steps of 0.5. Saves on
+/// Done or when the field loses focus; an empty field removes the rating.
+class TypedRatingField extends StatefulWidget {
+  final PersonalRatingController controller;
+  final bool autofocus;
+  const TypedRatingField({super.key, required this.controller, this.autofocus = false});
+
+  @override
+  State<TypedRatingField> createState() => _TypedRatingFieldState();
+}
+
+class _TypedRatingFieldState extends State<TypedRatingField> {
+  static const _hint = 'Type 1 to 10 in steps of 0.5. Leave it empty to remove the rating.';
+  static const _invalid = 'Use a number from 1 to 10 in steps of 0.5, like 8.5';
+
+  late final TextEditingController _text = TextEditingController(text: _shownText());
+  final FocusNode _focus = FocusNode();
+  bool _invalidText = false;
+  double? _lastShown;
+
+  PersonalRatingController get _c => widget.controller;
+
+  String _shownText() {
+    final shown = _c.shown;
+    return shown == null ? '' : formatPoints(RatingScale.tenPoint.shown(shown));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _lastShown = _c.shown;
+    _text.selection = TextSelection(baseOffset: 0, extentOffset: _text.text.length);
+    _focus.addListener(_focusChanged);
+    _c.addListener(_ratingChanged);
+  }
+
+  @override
+  void dispose() {
+    // Closing the sheet without pressing Done still keeps a typed rating.
+    final typed = _typedRating();
+    if (typed != null && typed.stars != _c.wanted) {
+      final controller = _c;
+      Future.microtask(() => controller.commit(typed.stars));
+    }
+    _c.removeListener(_ratingChanged);
+    _focus.removeListener(_focusChanged);
+    _focus.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  /// Clear, or a failed save putting the old rating back, shows in the field.
+  void _ratingChanged() {
+    if (_c.shown == _lastShown) return;
+    _lastShown = _c.shown;
+    if (parseTenPointRating(_text.text) != _c.shown) {
+      _text.text = _shownText();
+      if (mounted) setState(() => _invalidText = false);
+    }
+  }
+
+  void _focusChanged() {
+    if (!_focus.hasFocus) _save();
+  }
+
+  /// The field's rating: null stars when empty, null when not a valid number.
+  ({double? stars})? _typedRating() {
+    final text = _text.text.trim();
+    if (text.isEmpty) return (stars: null);
+    final stars = parseTenPointRating(text);
+    return stars == null ? null : (stars: stars);
+  }
+
+  /// A valid number shows in the "My rating" line while typing, unsaved.
+  void _typed(String _) {
+    if (_invalidText) setState(() => _invalidText = false);
+    final typed = _typedRating();
+    if (typed?.stars case final double stars when stars != _c.shown) {
+      _lastShown = stars;
+      _c.preview(stars);
+    }
+  }
+
+  void _submitted(String _) => _save();
+
+  void _save() {
+    final typed = _typedRating();
+    if (typed == null) {
+      setState(() => _invalidText = true);
+      return;
+    }
+    if (_invalidText) setState(() => _invalidText = false);
+    if (typed.stars != _c.wanted || typed.stars != _c.shown) {
+      _lastShown = typed.stars;
+      _c.commit(typed.stars);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
+        SizedBox(
+          width: 76,
+          child: TextField(
+            key: const ValueKey('typed-rating'),
+            controller: _text,
+            focusNode: _focus,
+            autofocus: widget.autofocus,
+            textAlign: TextAlign.center,
+            maxLength: 4,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            textInputAction: TextInputAction.done,
+            style: tt.titleMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+            decoration: InputDecoration(
+              hintText: '1-10',
+              hintStyle: tt.titleMedium?.copyWith(color: cs.onSurfaceVariant.withValues(alpha: 0.5)),
+              counterText: '',
+              isDense: true,
+              errorText: _invalidText ? '' : null,
+              errorStyle: const TextStyle(height: 0, fontSize: 0),
+              border: const OutlineInputBorder(),
+              semanticCounterText: '',
+            ),
+            onChanged: _typed,
+            onSubmitted: _submitted,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text('/10', style: tt.titleMedium?.copyWith(color: cs.onSurfaceVariant)),
+      ]),
+      const SizedBox(height: 6),
+      Text(
+        _invalidText ? _invalid : _hint,
+        key: const ValueKey('typed-rating-hint'),
+        style: tt.bodySmall?.copyWith(color: _invalidText ? cs.error : cs.onSurfaceVariant),
       ),
     ]);
   }

@@ -39,6 +39,11 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   colors across the app use the website's set (`lucide_icons_flutter`).
   Settings > Library > "Show reading status badge" turns it off
   (`lib/stacks/status/cover_status_badge.dart`).
+- **Typed ratings out of 10** (2026-12-10). On the 10-point scale the rating
+  sheet has a number field instead of stars, like the website: 1 to 10 in
+  steps of 0.5 (`parseTenPointRating` in `lib/stacks/rating/personal_rating.dart`
+  uses the website's rule). Done, leaving the field or closing the sheet
+  saves; an empty field removes the rating. The 5-star scale keeps its stars.
 - **Updates come from this repo.** The in-app updater and the "what's new"
   link read this repo's GitHub releases.
 - **Build and release.** `.github/workflows/stacks.yml` builds every pull
