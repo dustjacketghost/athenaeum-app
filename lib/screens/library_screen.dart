@@ -231,6 +231,9 @@ enum LibraryFilter {
   tag,
   // BookOrbit only: one reading status, carried as the filter value.
   readStatus,
+  // BookOrbit only: books with or without your personal rating.
+  rated,
+  notRated,
 }
 
 extension LibraryFilterProgressValue on LibraryFilter {
@@ -344,6 +347,8 @@ String? buildLibraryFilterQuery(
     LibraryFilter.tag when tag != null => _encodedLibraryFilter('tags', tag),
     LibraryFilter.readStatus when filterValue != null =>
       _encodedLibraryFilter('readStatus', filterValue),
+    LibraryFilter.rated => _encodedLibraryFilter('myRating', 'rated'),
+    LibraryFilter.notRated => _encodedLibraryFilter('myRating', 'unrated'),
     LibraryFilter.missingMetadata when missingMetadata != null =>
       _encodedLibraryFilter('missing', missingMetadata.filterValue),
     _ => null,
@@ -387,7 +392,9 @@ LibrarySort librarySortForServer(LibrarySort sort) {
 /// flags, or RSS feeds to filter on. Audiobookshelf has no reading statuses.
 bool libraryFilterSupportedOnServer(LibraryFilter filter) {
   if (!ServerBackend.active.isBookOrbit) {
-    return filter != LibraryFilter.readStatus;
+    return filter != LibraryFilter.readStatus &&
+        filter != LibraryFilter.rated &&
+        filter != LibraryFilter.notRated;
   }
   return switch (filter) {
     LibraryFilter.hasSupplementaryEbook ||
@@ -2747,6 +2754,8 @@ class LibraryScreenState extends State<LibraryScreen>
     LibraryFilter.genre => _genreFilter ?? l.genre,
     LibraryFilter.tag => _tagFilter ?? l.tag,
     LibraryFilter.readStatus => _filterValueLabel ?? l.readStatusTitle,
+    LibraryFilter.rated => 'Rated',
+    LibraryFilter.notRated => 'Not rated',
     LibraryFilter.none => '',
   };
 
