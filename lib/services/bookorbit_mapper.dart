@@ -375,6 +375,7 @@ class BookOrbitMapper {
         if (_hasReadAlong(files)) 'readAlong': true,
         'readStatus': src['readStatus'],
         'readingProgress': src['readingProgress'],
+        'rating': src['ratingExact'] ?? src['rating'],
         if (detail != null) ...{
           'personalNote': detail['personalNote'],
           'communityRatings': detail['communityRatings'] ?? const [],

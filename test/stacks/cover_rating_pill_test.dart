@@ -1,0 +1,127 @@
+import 'package:absorb/l10n/app_localizations.dart';
+import 'package:absorb/providers/library_provider.dart';
+import 'package:absorb/services/api_service.dart';
+import 'package:absorb/services/bookorbit_mapper.dart';
+import 'package:absorb/stacks/rating/cover_rating_pill.dart';
+import 'package:absorb/stacks/rating/personal_rating.dart';
+import 'package:absorb/widgets/library_grid_tiles.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Widget host(Widget child) => MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: Center(child: child)),
+    );
+
+Map<String, dynamic> book(String id, double? rating) => {
+      'id': id,
+      'bookOrbit': {'rating': rating},
+      'media': {
+        'metadata': {'title': 'Dune', 'authorName': 'Frank Herbert'},
+      },
+    };
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    RatingMemory.reset();
+  });
+
+  test('a cover shows the listed rating, and none for unrated or Audiobookshelf books', () {
+    expect(coverRating(book('1', 4.25)), 4.25);
+    expect(coverRating(book('1', null)), isNull);
+    expect(coverRating({'id': '1'}), isNull);
+  });
+
+  test('a rating saved on the phone wins, including a cleared one', () {
+    RatingMemory.remember('1', 3);
+    expect(coverRating(book('1', 4.25)), 3);
+    RatingMemory.remember('1', null);
+    expect(coverRating(book('1', 4.25)), isNull);
+    expect(coverRating(book('2', 4.25)), 4.25);
+  });
+
+  test('star colors follow the website by whole stars', () {
+    expect(coverRatingColor(0.5), const Color(0xFFDC2626));
+    expect(coverRatingColor(2), const Color(0xFFEA580C));
+    expect(coverRatingColor(3.25), const Color(0xFFCA8A04));
+    expect(coverRatingColor(3.75), const Color(0xFF65A30D));
+    expect(coverRatingColor(5), const Color(0xFF059669));
+  });
+
+  test('the pill rises above the Finished and Saved banner', () {
+    expect(coverRatingBottom(isFinished: false, isDownloaded: false), 6);
+    final one = coverRatingBottom(isFinished: true, isDownloaded: false);
+    final two = coverRatingBottom(isFinished: true, isDownloaded: true);
+    expect(one, greaterThan(6));
+    expect(two, greaterThan(one));
+  });
+
+  test('library items keep the card rating, exact first', () {
+    final item = BookOrbitMapper.item(card: {'id': 7, 'title': 'Dune', 'rating': 4, 'ratingExact': 4.25, 'files': []});
+    expect((item['bookOrbit'] as Map)['rating'], 4.25);
+  });
+
+  test('the scale loads from the server', () async {
+    final api = BookOrbitApiService(
+      baseUrl: 'http://orbit.test',
+      token: '',
+      httpClient: MockClient((req) async => http.Response('{"settings":{"ratingScale":"ten"}}', 200)),
+    );
+    await RatingMemory.loadScale(() => api);
+    expect(RatingMemory.scale.value.ten, isTrue);
+  });
+
+  test('the scale keeps trying while the server is away', () async {
+    var calls = 0;
+    final api = BookOrbitApiService(
+      baseUrl: 'http://orbit.test',
+      token: '',
+      httpClient: MockClient((req) async {
+        calls++;
+        return calls == 1 ? http.Response('{}', 500) : http.Response('{"settings":{"ratingScale":"ten"}}', 200);
+      }),
+    );
+    await RatingMemory.loadScale(() => api, firstPause: Duration.zero);
+    expect(calls, 2);
+    expect(RatingMemory.scale.value.ten, isTrue);
+  });
+
+  testWidgets('the pill shows the rating on the reader scale and follows changes', (tester) async {
+    RatingMemory.rememberScale(RatingScale.tenPoint);
+    await tester.pumpWidget(host(CoverRatingPill(item: book('1', 4.25))));
+    expect(find.text('8.5'), findsOneWidget);
+
+    RatingMemory.remember('1', 2.5);
+    await tester.pump();
+    expect(find.text('5'), findsOneWidget);
+
+    RatingMemory.rememberScale(RatingScale.five);
+    await tester.pump();
+    expect(find.text('2.5'), findsOneWidget);
+
+    RatingMemory.remember('1', null);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('cover-rating-pill')), findsNothing);
+  });
+
+  testWidgets('library grid covers show the pill at the bottom left', (tester) async {
+    RatingMemory.rememberScale(RatingScale.tenPoint);
+    await tester.pumpWidget(ChangeNotifierProvider<LibraryProvider>(
+      create: (_) => LibraryProvider(),
+      child: host(SizedBox(width: 160, height: 240, child: GridBookTile(item: book('1', 4)))),
+    ));
+    await tester.pump();
+    final pill = find.byKey(const ValueKey('cover-rating-pill'));
+    expect(pill, findsOneWidget);
+    expect(find.text('8'), findsOneWidget);
+    final tile = tester.getRect(find.byType(GridBookTile));
+    final rect = tester.getRect(pill);
+    expect(rect.left - tile.left, lessThan(20));
+  });
+}

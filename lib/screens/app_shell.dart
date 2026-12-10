@@ -63,6 +63,7 @@ import '../widgets/action_pill.dart';
 import '../widgets/book_detail_sheet.dart' show showBookDetailSheet;
 import '../widgets/ebook_router.dart';
 import '../widgets/nav_hold_options.dart';
+import '../stacks/rating/cover_rating_pill.dart';
 import '../stacks/releases/new_releases_hold.dart';
 import '../widgets/sleep_timer_sheet.dart';
 import '../l10n/app_localizations.dart';
@@ -615,6 +616,7 @@ class _AppShellState extends State<AppShell>
     );
     unawaited(_loadDesktopSidebarPreference());
     unawaited(StacksNewReleasesHold.watch(() => mounted ? context.read<AuthProvider>().apiService : null));
+    unawaited(RatingMemory.loadScale(() => mounted ? context.read<AuthProvider>().apiService : null));
     if (!AppPlatform.lacksPhonePlugins) PlayerScreenWake.start();
     if (AppPlatform.lacksPhonePlugins) {
       _currentIndex = 0;

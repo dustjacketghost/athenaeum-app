@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'cover_rating_pill.dart';
 import 'personal_rating.dart';
 
 /// Loads and saves one book's personal rating so the "My rating" line and
@@ -48,6 +49,7 @@ class PersonalRatingController extends ChangeNotifier {
       final results = await Future.wait<Object?>([client.scale(), client.rating(bookId)]);
       if (_disposed) return;
       scale = RatingScale.of(results[0] as String);
+      RatingMemory.rememberScale(scale);
       _acked = results[1] as double?;
       _wanted = _acked;
       shown = _acked;
@@ -92,6 +94,7 @@ class PersonalRatingController extends ChangeNotifier {
       try {
         await client.save(bookId, target);
         _acked = target;
+        RatingMemory.remember('$bookId', target);
       } catch (e) {
         debugPrint('[Stacks] save rating: $e');
         if (_wanted == target) {
