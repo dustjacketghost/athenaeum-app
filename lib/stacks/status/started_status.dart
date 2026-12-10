@@ -23,7 +23,11 @@ class StartedStatusCheck {
   /// [account] is the one the position was saved for, taken before the
   /// save, since the active account can change while it runs.
   static Future<void> afterListening(BookOrbitApiService api, String bookId, {String? account}) async {
-    account ??= ReadStatusMemory.accountKey();
+    final active = ReadStatusMemory.accountKey();
+    account ??= active;
+    // The app's copy of a book's details is not kept per account, so a look
+    // after a switch could hand this account's status to the next one.
+    if (account != active) return;
     final known = ReadStatusMemory.of(bookId, account: account);
     if (known != null && !_notStarted.contains(known)) return;
     final key = '$account|$bookId';

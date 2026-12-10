@@ -207,4 +207,13 @@ void main() {
     expect(((stale['bookOrbit'] as Map)['readStatus'] as Map)['status'], 'reading');
     expect(PhoneSavedStatus.of('7'), isNull);
   });
+
+  test('a save that ends after an account switch checks nothing', () async {
+    server.status = 'reading';
+    ReadStatusMemory.accountSource = () => 'b';
+    await StartedStatusCheck.afterListening(server.api, '7', account: 'a');
+    expect(server.statusReads, 0);
+    expect(ReadStatusMemory.of('7', account: 'a'), isNull);
+    expect(ReadStatusMemory.of('7', account: 'b'), isNull);
+  });
 }
