@@ -325,6 +325,42 @@ void main() {
     expect(ReadStatusMemory.of('7'), 'unread');
   });
 
+  test('a reset look that a finish overtook does not cover up the finish', () async {
+    var status = 'unread';
+    Completer<void>? hold;
+    final api = BookOrbitApiService(
+      baseUrl: 'http://orbit.test',
+      token: '',
+      httpClient: MockClient((req) async {
+        final path = req.url.path;
+        if (req.method == 'PATCH' && path.endsWith('/books/7/status')) {
+          status = (jsonDecode(req.body) as Map)['status'] as String;
+        }
+        Object body = const <String, dynamic>{};
+        if (req.method == 'GET' && path.endsWith('/books/7/progress')) body = const [];
+        if (req.method == 'GET' && path.endsWith('/books/7')) {
+          body = {
+            'id': 7,
+            'readStatus': {'status': status},
+          };
+          final wait = hold;
+          hold = null;
+          if (wait != null) await wait.future;
+        }
+        return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
+      }),
+    );
+    final release = Completer<void>();
+    hold = release;
+    final reset = api.resetProgress('7', 3600);
+    await pumpEventQueue();
+    expect(await api.updateProgressFinishedDate('7', DateTime(2026, 12, 9).millisecondsSinceEpoch), isTrue);
+    expect(ReadStatusMemory.of('7'), 'read');
+    release.complete();
+    expect(await reset, isTrue);
+    expect(ReadStatusMemory.of('7'), 'read');
+  });
+
   test('a fresh look that a status write overtook is reported as stale', () async {
     server.status = 'reading';
     server.holdStatusRead = Completer<void>();

@@ -5247,11 +5247,11 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
       }
     }
     final account = ReadStatusMemory.accountKey();
-    final picks = ReadStatusMemory.picks(bookId, account: account);
+    final saves = ReadStatusMemory.saves(bookId, account: account);
     final status = ((await _detail(bookId, fresh: true))['readStatus'] as Map?)?['status'];
     if (status != null && status != 'unread' && status != 'want_to_read') {
       await _setStatus(bookId, {'status': 'unread'});
-    } else if (ReadStatusMemory.picks(bookId, account: account) == picks) {
+    } else if (ReadStatusMemory.saves(bookId, account: account) == saves) {
       // Nothing to write, but what the app showed may be out of date.
       ReadStatusMemory.remember(bookId, status as String? ?? 'unread', account: account, fetched: true, fresh: true);
     }
