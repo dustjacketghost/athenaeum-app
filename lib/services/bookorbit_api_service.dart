@@ -5051,6 +5051,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   }
 
   Future<int> _putPosition(String bookId, double absoluteSeconds, {DateTime? capturedAt}) async {
+    final statusAccount = _stacksStatusAccount();
     await _backOnContinue(bookId);
     var manifest = await _manifest(bookId);
     if (manifest == null) return _putNarrationPosition(bookId, absoluteSeconds);
@@ -5077,7 +5078,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         }) as Map<String, dynamic>;
         final rev = (saved['revision'] as num?)?.toInt();
         if (rev != null) _revisions[_key(bookId)] = rev;
-        _stacksPositionSaved(bookId);
+        _stacksPositionSaved(bookId, statusAccount);
         return 200;
       } on _BoHttpError catch (e) {
         if (e.status == 409) {
@@ -5894,6 +5895,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   /// Saved where BookOrbit's own read along keeps its place: the narration
   /// position on the EPUB, with the sentence it reached.
   Future<int> _putNarrationPosition(String bookId, double seconds) async {
+    final statusAccount = _stacksStatusAccount();
     final ({MediaOverlay overlay, int fileId})? n;
     try {
       n = await _narration(bookId);
@@ -5911,7 +5913,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         'mediaOverlaySectionIndex': clip?.section,
         'source': 'narration',
       });
-      _stacksPositionSaved(bookId);
+      _stacksPositionSaved(bookId, statusAccount);
       return 200;
     } on _BoHttpError catch (e) {
       debugPrint('[BookOrbit] Narration position for $bookId not saved: ${e.status} ${e.message}');

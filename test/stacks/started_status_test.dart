@@ -175,4 +175,36 @@ void main() {
     await pumpEventQueue();
     expect(server.statusReads, 0);
   });
+
+  test('a check that ends after an account switch stays with its own account', () async {
+    ReadStatusMemory.remember('7', 'unread', account: 'a', fetched: true);
+    server.status = 'reading';
+    server.holdStatusRead = Completer<void>();
+    final check = StartedStatusCheck.afterListening(server.api, '7', account: 'a');
+    await pumpEventQueue();
+    ReadStatusMemory.accountSource = () => 'b';
+    server.holdStatusRead!.complete();
+    await check;
+    expect(ReadStatusMemory.of('7', account: 'a'), 'reading');
+    expect(ReadStatusMemory.of('7', account: 'b'), isNull);
+  });
+
+  test('a book details load that started earlier does not bring back the old status', () async {
+    ReadStatusMemory.remember('7', 'unread', fetched: true);
+    final before = ReadStatusMemory.saves('7');
+    server.status = 'reading';
+    await StartedStatusCheck.afterListening(server.api, '7');
+    final stale = keepNewerReadStatus(
+        '7',
+        {
+          'bookOrbit': {
+            'readStatus': {'status': 'unread'},
+          },
+        },
+        'a',
+        before);
+    expect(ReadStatusMemory.of('7'), 'reading');
+    expect(((stale['bookOrbit'] as Map)['readStatus'] as Map)['status'], 'reading');
+    expect(PhoneSavedStatus.of('7'), isNull);
+  });
 }

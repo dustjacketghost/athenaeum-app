@@ -10,7 +10,11 @@ extension StacksStatusApi on BookOrbitApiService {
         return status is String && status.isNotEmpty ? status : 'unread';
       });
 
-  /// BookOrbit took a listening position for [bookId], which can move the
-  /// book to Reading on the server.
-  void _stacksPositionSaved(String bookId) => unawaited(StartedStatusCheck.afterListening(this, bookId));
+  /// The account a position save is for, taken before it starts.
+  String _stacksStatusAccount() => ReadStatusMemory.accountKey();
+
+  /// BookOrbit took a listening position for [bookId] on [account], which can
+  /// move the book to Reading on the server.
+  void _stacksPositionSaved(String bookId, String account) =>
+      unawaited(StartedStatusCheck.afterListening(this, bookId, account: account));
 }

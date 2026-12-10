@@ -50,15 +50,23 @@ class ReadStatusMemory {
       known.value['${account ?? accountKey()}|$itemId'];
 
   static final Map<String, int> _saves = {};
+  static final Map<String, int> _phoneSaves = {};
 
-  /// Counts the statuses saved for a book (not ones only fetched), so a
-  /// reload can tell that one was saved while it ran even if it ended on the
-  /// same value.
+  /// Counts the statuses saved for a book (not ones only fetched), and fresh
+  /// ones taken in with [fresh], so a reload can tell that a newer one came
+  /// in while it ran even if it ended on the same value.
   static int saves(String itemId, {String? account}) => _saves['${account ?? accountKey()}|$itemId'] ?? 0;
 
-  static void remember(String itemId, String status, {String? account, bool fetched = false}) {
+  /// Counts only the statuses saved on this phone.
+  static int phoneSaves(String itemId, {String? account}) => _phoneSaves['${account ?? accountKey()}|$itemId'] ?? 0;
+
+  /// Remembers [status] for a book. A [fetched] one was only seen, unless it
+  /// is also [fresh]: just asked of the server, so newer than a load that
+  /// started before it.
+  static void remember(String itemId, String status, {String? account, bool fetched = false, bool fresh = false}) {
     final key = '${account ?? accountKey()}|$itemId';
-    if (!fetched) _saves[key] = (_saves[key] ?? 0) + 1;
+    if (!fetched || fresh) _saves[key] = (_saves[key] ?? 0) + 1;
+    if (!fetched) _phoneSaves[key] = (_phoneSaves[key] ?? 0) + 1;
     if (known.value[key] == status) return;
     known.value = {...known.value, key: status};
   }
@@ -77,6 +85,7 @@ class ReadStatusMemory {
     // Counted even with nothing known, so a look that started before this
     // does not bring back what it saw then.
     _saves[key] = (_saves[key] ?? 0) + 1;
+    _phoneSaves[key] = (_phoneSaves[key] ?? 0) + 1;
     if (!known.value.containsKey(key)) return;
     known.value = {...known.value}..remove(key);
   }
@@ -85,6 +94,7 @@ class ReadStatusMemory {
   static void clear() {
     known.value = const {};
     _saves.clear();
+    _phoneSaves.clear();
   }
 }
 

@@ -20,8 +20,10 @@ class StartedStatusCheck {
   @visibleForTesting
   static DateTime Function() clock = DateTime.now;
 
-  static Future<void> afterListening(BookOrbitApiService api, String bookId) async {
-    final account = ReadStatusMemory.accountKey();
+  /// [account] is the one the position was saved for, taken before the
+  /// save, since the active account can change while it runs.
+  static Future<void> afterListening(BookOrbitApiService api, String bookId, {String? account}) async {
+    account ??= ReadStatusMemory.accountKey();
     final known = ReadStatusMemory.of(bookId, account: account);
     if (known != null && !_notStarted.contains(known)) return;
     final key = '$account|$bookId';
@@ -36,8 +38,8 @@ class StartedStatusCheck {
       // A status picked on this phone wins on covers over a fetched one, so
       // the server's newer status has to replace it the same way.
       final phoneSaved = PhoneSavedStatus.of(bookId, account: account);
-      ReadStatusMemory.remember(bookId, status,
-          account: account, fetched: phoneSaved == null || phoneSaved == status);
+      final replacesPhonePick = phoneSaved != null && phoneSaved != status;
+      ReadStatusMemory.remember(bookId, status, account: account, fetched: !replacesPhonePick, fresh: true);
     } catch (e) {
       debugPrint('[Stacks] started status $bookId: $e');
     }
