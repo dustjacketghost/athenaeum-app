@@ -116,6 +116,8 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   static final Map<String, Map<String, dynamic>> _details = {};
   static final Map<String, DateTime> _detailAt = {};
   static final Map<String, int> _revisions = {};
+  // Athenaeum: counts status writes per book, so a look that started before one is dropped.
+  static final Map<String, int> _statusWrites = {};
   static final Map<String, _BoListenSession> _sessions = {};
   static final Map<String, String> _coverVersions = {};
   static final Map<String, String> _bookLibrary = {};
@@ -162,6 +164,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     _details.clear();
     _detailAt.clear();
     _revisions.clear();
+    _statusWrites.clear();
     _sessions.clear();
     _coverVersions.clear();
     _bookLibrary.clear();
@@ -5108,6 +5111,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   }
 
   void _forgetProgress(String bookId) {
+    _statusWrites.update(_key(bookId), (n) => n + 1, ifAbsent: () => 1);
     _details.remove(_key(bookId));
     _detailAt.remove(_key(bookId));
     _recent.removeWhere((key, _) => key == 'progress' || key.startsWith('personalized:'));

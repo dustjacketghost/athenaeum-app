@@ -39,6 +39,8 @@ class StartedStatusCheck {
       final status = await api.stacksReadStatus(bookId, fresh: true);
       if (ReadStatusMemory.saves(bookId, account: account) != savesBefore) return;
       ReadStatusMemory.remember(bookId, status, account: account, fetched: true, fresh: true);
+    } on StaleStatusLook {
+      return;
     } catch (e) {
       debugPrint('[Stacks] started status $bookId: $e');
     }
@@ -49,4 +51,10 @@ class StartedStatusCheck {
     _lastAsked.clear();
     clock = DateTime.now;
   }
+}
+
+/// A status look that started before the app wrote the book's status, so its
+/// answer may be from before that write.
+class StaleStatusLook implements Exception {
+  const StaleStatusLook();
 }

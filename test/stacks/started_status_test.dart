@@ -153,6 +153,22 @@ void main() {
     expect(await server.api.stacksReadStatus('7'), 'on_hold');
   });
 
+  test('a look that started before the app wrote a status is dropped', () async {
+    ReadStatusMemory.remember('7', 'unread', fetched: true);
+    server.status = 'reading';
+    server.holdStatusRead = Completer<void>();
+    final check = StartedStatusCheck.afterListening(server.api, '7');
+    await pumpEventQueue();
+    expect(await server.api.updateProgressFinishedDate('7', DateTime(2026, 12, 9).millisecondsSinceEpoch), isTrue);
+    server.status = 'read';
+    server.holdStatusRead!.complete();
+    await check;
+    expect(ReadStatusMemory.of('7'), 'unread');
+
+    server.holdStatusRead = null;
+    expect(await server.api.stacksReadStatus('7'), 'read');
+  });
+
   test('a failed look leaves the status alone', () async {
     final api = BookOrbitApiService(
       baseUrl: 'http://orbit.test',
