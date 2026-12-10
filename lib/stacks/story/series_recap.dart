@@ -290,7 +290,8 @@ class RecapPersonTie {
       );
 }
 
-/// Someone named in a recap, merged across the earlier books.
+/// Someone named in a recap, merged across the earlier books. [bookNumber]
+/// is the book the note comes from.
 class RecapPerson {
   final String name;
   final String kind;
@@ -298,11 +299,11 @@ class RecapPerson {
   String? note;
   final List<RecapPersonTie> ties = [];
 
-  /// The latest book the note comes from.
   String? bookNumber;
 
   /// The latest earlier book with this person, for Constellations.
   int? bookId;
+  String? latestBookNumber;
 
   RecapPerson(this.name, this.kind);
 }
@@ -337,16 +338,17 @@ List<RecapPerson> mergeCasts(List<SeriesRecapBook> books) {
       final person = found ?? RecapPerson(member.name, member.kind);
       if (found == null) people.add(person);
       fromThisBook.add(person);
-      person.note = member.note ?? person.note;
-      person.bookNumber = book.number;
+      if (member.note != null) {
+        person.note = member.note;
+        person.bookNumber = book.number;
+      }
       person.bookId = book.bookId;
+      person.latestBookNumber = book.number;
       final known = {person.name, ...person.aliases}.map(_foldName).toSet();
       for (final name in names) {
         if (known.add(_foldName(name))) person.aliases.add(name);
       }
-      final seen = person.ties.map((t) => _tieKey(t.tie)).toSet();
       for (final tie in member.ties) {
-        if (!seen.add(_tieKey(tie))) continue;
         person.ties.add(RecapPersonTie(tie, spansBooks ? book.number : null));
       }
       for (final name in names) {
@@ -354,7 +356,28 @@ List<RecapPerson> mergeCasts(List<SeriesRecapBook> books) {
       }
     }
   }
+  for (final person in people) {
+    final distinct = _distinctTies(person.ties, byName);
+    person.ties
+      ..clear()
+      ..addAll(distinct);
+  }
   return people;
+}
+
+/// One tie per relationship once the other side's names are merged too
+/// ("Wren" in book 1, "Wren Hale" in book 2), keeping the first, which
+/// carries the earliest book.
+List<RecapPersonTie> _distinctTies(List<RecapPersonTie> ties, Map<String, RecapPerson> byName) {
+  final seen = <String>{};
+  final out = <RecapPersonTie>[];
+  for (final t in ties) {
+    final other = byName[_foldName(t.tie.otherName)]?.name ?? t.tie.otherName;
+    final tie = StoryCastTie(type: t.tie.type, outgoing: t.tie.outgoing, symmetric: t.tie.symmetric, label: t.tie.label, otherName: other);
+    if (!seen.add(_tieKey(tie))) continue;
+    out.add(RecapPersonTie(tie, t.bookNumber));
+  }
+  return out;
 }
 
 class RecapSegment {

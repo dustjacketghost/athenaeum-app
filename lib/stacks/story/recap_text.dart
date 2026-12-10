@@ -114,7 +114,7 @@ Future<void> showRecapPersonSheet(BuildContext context, RecapPerson person, {voi
                     Navigator.of(sheetContext).pop();
                     onOpenConstellations(bookId);
                   },
-                  child: Text(person.bookNumber == null ? 'Open in Constellations' : 'Open book ${person.bookNumber} in Constellations'),
+                  child: Text(person.latestBookNumber == null ? 'Open in Constellations' : 'Open book ${person.latestBookNumber} in Constellations'),
                 ),
               ),
             ],

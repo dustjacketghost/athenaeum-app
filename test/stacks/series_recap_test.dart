@@ -191,6 +191,26 @@ void main() {
       expect(people.single.ties.map((t) => '${t.text} ${t.bookNumber}'), ['Parent of Wren 1', 'Enemy of Mara 2']);
     });
 
+    test('keeps a note with its own book and counts a tie once across merged names', () {
+      final people = mergeCasts([
+        castBook(1, '1', [
+          const StoryCastMember(name: 'Oren', kind: 'character', note: 'A captain', ties: [tie]),
+          const StoryCastMember(name: 'Wren', kind: 'character'),
+        ]),
+        castBook(2, '2', [
+          const StoryCastMember(name: 'Oren', kind: 'character', ties: [
+            StoryCastTie(type: 'parent_of', outgoing: true, symmetric: false, label: 'parent of', otherName: 'Wren Hale'),
+          ]),
+          const StoryCastMember(name: 'Wren Hale', kind: 'character', aliases: ['Wren']),
+        ]),
+      ]);
+      final oren = people.firstWhere((p) => p.name == 'Oren');
+      expect(oren.note, 'A captain');
+      expect(oren.bookNumber, '1');
+      expect(oren.latestBookNumber, '2');
+      expect(oren.ties.map((t) => '${t.tie.otherName} ${t.bookNumber}'), ['Wren 1']);
+    });
+
     test('finds whole names, longest first, and leaves shared or short ones plain', () {
       final people = mergeCasts([
         castBook(1, '1', const [
