@@ -1,4 +1,5 @@
 import '../../services/api_service.dart';
+import 'cover_rating_pill.dart';
 
 /// Personal ratings as the fork stores them: stars out of 5 in eighth-star
 /// steps. The five-star scale shows quarter stars; the ten-point scale shows
@@ -69,8 +70,11 @@ class BookOrbitRatingClient implements RatingClient {
 
   @override
   Future<double?> rating(int bookId) => api.stacksPersonalRating(bookId);
+  /// The server's scale, or the one already known when it can't be reached,
+  /// so a failed check never switches every cover to the 5-star scale.
   @override
-  Future<String> scale() => api.stacksRatingScale();
+  Future<String> scale() async =>
+      await api.stacksRatingScaleOrNull() ?? (RatingMemory.scale.value.ten ? 'ten' : 'five');
   @override
   Future<void> save(int bookId, double? stars) => api.stacksSetPersonalRating(bookId, stars);
 }
