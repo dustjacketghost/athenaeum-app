@@ -45,6 +45,7 @@ import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
 import 'card_buttons.dart';
 import '../services/api_service.dart';
+import '../stacks/editions/book_editions.dart';
 import '../stacks/rating/personal_rating.dart';
 import '../stacks/rating/personal_rating_card.dart';
 import '../stacks/rating/my_rating_display.dart';
@@ -953,6 +954,13 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       ],
       // ─── AUDIBLE RATING (space always reserved) ─────────
       const SizedBox(height: 8),
+      if (bookOrbitOnline && auth.apiService is BookOrbitApiService && int.tryParse(widget.itemId) != null)
+        EditionsRow(
+          key: ValueKey('editions-${widget.itemId}'),
+          bookId: int.parse(widget.itemId),
+          loadBook: (auth.apiService as BookOrbitApiService).stacksBook,
+          onOpen: (id) => showBookDetailSheet(context, '$id'),
+        ),
       if (myRating != null) ...[
         MyRatingLine(controller: myRating),
         const SizedBox(height: 4),

@@ -1845,6 +1845,8 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
           'sort': _translateSort(sort, desc),
           'pagination': {'page': p, 'size': size},
           if (collapse) 'collapseSeries': true,
+          // Linked editions show as one card, like the website.
+          'collapseLinked': true,
           if (t.q != null) 'q': t.q,
         };
 
@@ -1905,6 +1907,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         'sort': bySort,
         'order': desc ? 'desc' : 'asc',
         if (libId != null) 'libraryId': libId,
+        'collapseLinked': 'true',
       }) as Map<String, dynamic>;
       final items = (res['items'] as List<dynamic>? ?? const []).whereType<Map<String, dynamic>>().toList();
       cards.addAll(items);
@@ -1964,6 +1967,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
       rules: [_rule('readStatus', 'includesAny', ['reading', 'rereading', 'on_hold'])],
       sort: [{'field': 'lastReadAt', 'dir': 'desc'}],
       size: 200,
+      collapseLinked: false,
     );
     final ids = {for (final c in here) '${c['id']}'};
     for (final c in here) {
@@ -1979,11 +1983,13 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     List<Map<String, dynamic>> rules = const [],
     required List<Map<String, dynamic>> sort,
     int size = 20,
+    bool collapseLinked = true,
   }) async {
     final res = await _boPost('/libraries/$libId/books', {
       if (rules.isNotEmpty) 'filter': {'type': 'group', 'join': 'AND', 'rules': rules},
       'sort': sort,
       'pagination': {'page': 0, 'size': size.clamp(1, 200)},
+      if (collapseLinked) 'collapseLinked': true,
     }) as Map<String, dynamic>;
     return (res['items'] as List<dynamic>? ?? const []).whereType<Map<String, dynamic>>().toList();
   }
@@ -2344,6 +2350,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
           'sort': 'title',
           'order': 'asc',
           if (libId != null) 'libraryId': libId,
+          'collapseLinked': 'true',
         }) as Map<String, dynamic>;
         final cards = (res['items'] as List<dynamic>? ?? const []).whereType<Map<String, dynamic>>().toList();
         items.addAll(cards.map((c) => _cardItem(c, libraryId: libId)));
@@ -2378,6 +2385,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     if (query.isEmpty) return empty;
     final booksFuture = _boPost('/libraries/$libId/books', {
       'q': query.length > 200 ? query.substring(0, 200) : query,
+      'collapseLinked': true,
       'sort': [{'field': 'relevance', 'dir': 'desc'}],
       'pagination': {'page': 0, 'size': limit.clamp(1, 200)},
     });

@@ -376,6 +376,7 @@ class BookOrbitMapper {
         'readStatus': src['readStatus'],
         'readingProgress': src['readingProgress'],
         'rating': src['ratingExact'] ?? src['rating'],
+        if ((card?['linked'] as Map?)?['memberCount'] case final num count when count > 1) 'editionCount': count.toInt(),
         if (detail != null) ...{
           'personalNote': detail['personalNote'],
           'communityRatings': detail['communityRatings'] ?? const [],

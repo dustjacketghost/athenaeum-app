@@ -8,6 +8,7 @@ import 'package:cached_network_image_platform_interface/cached_network_image_pla
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import 'cover_badges.dart';
+import '../stacks/editions/book_editions.dart';
 import '../stacks/rating/cover_rating_pill.dart';
 import '../stacks/status/cover_status_badge.dart';
 import '../services/narrated_books.dart';
@@ -274,6 +275,13 @@ class _GridBookTileState extends State<GridBookTile> {
                       left: 6,
                       bottom: coverRatingBottom(isFinished: isFinished, isDownloaded: isDownloaded),
                       child: CoverRatingPill(item: widget.item),
+                    ),
+                  // How many linked editions this card stands for
+                  if (!widget.selectionMode)
+                    Positioned(
+                      right: 6,
+                      bottom: coverRatingBottom(isFinished: isFinished, isDownloaded: isDownloaded),
+                      child: CoverEditionsPill(item: widget.item),
                     ),
 
                   // ── Batch selection ──

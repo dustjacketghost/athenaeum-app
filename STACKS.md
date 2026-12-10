@@ -44,6 +44,13 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   in the website's color for that rating and the rating on your scale (out of
   10 or 5). It sits above the Finished / Saved banner and updates as soon as
   you rate a book (`lib/stacks/rating/cover_rating_pill.dart`).
+- **Linked editions as one book** (2026-12-10). Library, search, series,
+  author and Home lists send the server's `collapseLinked`, so editions
+  linked on the website (an ebook and its audiobook, or two narrators) show
+  as one card, led by the one read last, with the website's layers pill and
+  count. A book page shows an Editions row like the website's: a pill per
+  edition with its formats, name and your progress; tap one to open it
+  (`lib/stacks/editions/book_editions.dart`).
 - **Updates come from this repo.** The in-app updater and the "what's new"
   link read this repo's GitHub releases.
 - **Build and release.** `.github/workflows/stacks.yml` builds every pull
