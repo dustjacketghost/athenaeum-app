@@ -82,6 +82,7 @@ import '../widgets/app_icon_picker.dart';
 import 'bookorbit_library_visibility_screen.dart';
 import '../widgets/cover_glow.dart';
 import '../widgets/absorbing_card_preview.dart';
+import '../stacks/signin/bookorbit_only.dart';
 import '../stacks/story/previously.dart' show PreviouslySettingGroup;
 
 class _SettingsSectionDestination {
@@ -5830,7 +5831,7 @@ class SettingsScreenState extends State<SettingsScreen> {
     final lib = context.read<LibraryProvider>();
     final accounts = UserAccountService().accounts;
     final otherAccounts = accounts.where((a) =>
-      !(a.serverUrl == auth.serverUrl && a.username == auth.username)
+      !(a.serverUrl == auth.serverUrl && a.username == auth.username) && signInAllowed(a.backend)
     ).toList();
     SavedAccount? activeAccount;
     for (final a in accounts) {

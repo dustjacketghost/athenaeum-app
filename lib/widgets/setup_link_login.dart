@@ -8,6 +8,7 @@ import '../services/api_service.dart';
 import '../services/setup_link_service.dart';
 import '../utils/server_url.dart';
 import 'overlay_toast.dart';
+import '../stacks/signin/bookorbit_only.dart';
 
 /// Whether [text] is a link [handleSetupLinkLogin] can take: an Absorb setup
 /// link or a BookOrbit password link.
@@ -46,10 +47,10 @@ Future<bool> handleSetupLinkLogin(
             customHeaders: customHeaders,
           )
         : SetupLinkService.parseLink(link);
-  } on SetupLinkException {
+  } on SetupLinkException catch (e) {
     showOverlayToast(
       context,
-      l.setupLinkInvalid,
+      setupLinkErrorMessage(e, l.setupLinkInvalid),
       icon: Icons.error_outline_rounded,
     );
     return false;

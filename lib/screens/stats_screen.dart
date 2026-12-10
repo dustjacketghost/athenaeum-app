@@ -29,6 +29,8 @@ import '../main.dart' show flatNotifier;
 import '../widgets/cover_glow.dart';
 import 'app_shell.dart';
 import '../l10n/app_localizations.dart';
+import '../services/api_service.dart' show BookOrbitApiService;
+import '../stacks/year_review/year_review_screen.dart';
 
 class StatsScreen extends StatefulWidget {
   /// Opened as a page of its own, with no tab to come back through, so the
@@ -1511,7 +1513,17 @@ class _StatsScreenState extends State<StatsScreen>
       body.add(_yirTopList(cs, tt, 'Top genres', d['topGenres'], 'genre'));
     }
 
-    return [header, const SizedBox(height: 10), ...body, const SizedBox(height: 28)];
+    final yearReviewApi = context.read<AuthProvider>().apiService;
+    return [
+      header,
+      const SizedBox(height: 10),
+      if (yearReviewApi is BookOrbitApiService) ...[
+        YearReviewEntry(api: yearReviewApi, year: _yirYear),
+        const SizedBox(height: 10),
+      ],
+      ...body,
+      const SizedBox(height: 28),
+    ];
   }
 
   Widget _yirRow(ColorScheme cs, TextTheme tt, IconData icon, String label, String value) {

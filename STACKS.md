@@ -39,6 +39,44 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   colors across the app use the website's set (`lucide_icons_flutter`).
   Settings > Library > "Show reading status badge" turns it off
   (`lib/stacks/status/cover_status_badge.dart`).
+- **BookOrbit-only sign-in** (2026-12-10). The phone and TV sign-in screens
+  no longer offer Audiobookshelf or show Absorb's "BookOrbit support is new"
+  notice, and Audiobookshelf setup links are refused
+  (`lib/stacks/signin/bookorbit_only.dart`). The Audiobookshelf code itself
+  stays so Absorb updates keep merging cleanly.
+- **Rating marker on library covers** (2026-12-10). Rated books show the
+  website's small dark pill at the bottom left of their library cover: a star
+  in the website's color for that rating and the rating on your scale (out of
+  10 or 5). It sits above the Finished / Saved banner and updates as soon as
+  you rate a book (`lib/stacks/rating/cover_rating_pill.dart`).
+- **Typed ratings out of 10** (2026-12-10). On the 10-point scale the rating
+  sheet has a number field instead of stars, like the website: 1 to 10 in
+  steps of 0.5 (`parseTenPointRating` in `lib/stacks/rating/personal_rating.dart`
+  uses the website's rule). Done, leaving the field or closing the sheet
+  saves; an empty field removes the rating. The 5-star scale keeps its stars.
+- **Rated / Not rated library filter** (2026-12-10). The library's filter
+  list has Rated and Not rated, which ask the server for books with or
+  without your personal rating (the server's `rating` rule, `isNotEmpty` /
+  `isEmpty`). BookOrbit only.
+- **Linked editions as one book** (2026-12-10). Library, search, series,
+  author and Home lists send the server's `collapseLinked`, so editions
+  linked on the website (an ebook and its audiobook, or two narrators) show
+  as one card, led by the one read last, with the website's layers pill and
+  count. A book page shows an Editions row like the website's: a pill per
+  edition with its formats, name and your progress; tap one to open it
+  (`lib/stacks/editions/book_editions.dart`).
+- **Phone alerts while the app is closed** (2026-12-10). The background check
+  (Settings > Notification settings) is on by default, every 30 minutes, so the
+  server's alerts (a requested book arrived, a story guide finished) reach the
+  phone. It also reads New Releases and sends one alert on the day a followed
+  book comes out, per format date, up to two days late if the phone held the
+  check back. Tapping it opens New Releases (`lib/stacks/releases/release_day_alerts.dart`).
+- **Year in Review** (2026-12-10). The Stats tab's Year in Review section has a
+  button for the full review, the same as the website's Year in Review page:
+  books, hours, reading and listening split, last year compared, goal, reading
+  personality, months, habits, top books, authors and genres, a highlight and
+  every finished book with its rating (`lib/stacks/year_review/`). It reads the
+  fork server's `GET /year-review/:year` (needs website PR #196).
 - **"Previously..." before later books** (2026-12-10). Starting book 2 or later of
   a series from the beginning pauses it and reads the series recap aloud (the
   story so far, else the nearest earlier book's recap), then carries on. Skip
