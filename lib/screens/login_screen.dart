@@ -1160,7 +1160,7 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   Widget _buildSavedAccounts(ColorScheme cs, TextTheme tt) {
-    final accounts = UserAccountService().accounts;
+    final accounts = UserAccountService().accounts.where((a) => signInAllowed(a.backend)).toList();
     if (accounts.isEmpty) return const SizedBox.shrink();
     final l = AppLocalizations.of(context)!;
 
@@ -1319,7 +1319,7 @@ class _LoginScreenState extends State<LoginScreen>
 
       // Auto-login with the first restored account
       if (hasAccounts && mounted) {
-        final restoredAccounts = UserAccountService().accounts;
+        final restoredAccounts = UserAccountService().accounts.where((a) => signInAllowed(a.backend)).toList();
         if (restoredAccounts.isNotEmpty) {
           final auth = context.read<AuthProvider>();
           await auth.switchToAccount(restoredAccounts.first);
@@ -1368,7 +1368,7 @@ class _LoginScreenState extends State<LoginScreen>
             if (isLoginLink(text)) {
               Navigator.pop(dialogContext, Uri.parse(text));
             } else {
-              setDialogState(() => errorText = l.setupLinkInvalid);
+              setDialogState(() => errorText = loginLinkRefusal(text) ?? l.setupLinkInvalid);
             }
           }
 
