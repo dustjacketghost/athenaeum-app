@@ -39,6 +39,10 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   colors across the app use the website's set (`lucide_icons_flutter`).
   Settings > Library > "Show reading status badge" turns it off
   (`lib/stacks/status/cover_status_badge.dart`).
+- **Rated / Not rated library filter** (2026-12-10). The library's filter
+  list has Rated and Not rated, which ask the server for books with or
+  without your personal rating (the server's `rating` rule, `isNotEmpty` /
+  `isEmpty`). BookOrbit only.
 - **Updates come from this repo.** The in-app updater and the "what's new"
   link read this repo's GitHub releases.
 - **Build and release.** `.github/workflows/stacks.yml` builds every pull

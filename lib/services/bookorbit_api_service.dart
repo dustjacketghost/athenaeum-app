@@ -1697,6 +1697,8 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         }
       case 'readStatus':
         rules.add(_rule('readStatus', 'includesAny', [value]));
+      case 'myRating':
+        rules.add(_rule('rating', value == 'unrated' ? 'isEmpty' : 'isNotEmpty'));
       case 'series':
         if (int.tryParse(value) != null) {
           return (rules: rules, q: null, unsupported: false, seriesId: value);
