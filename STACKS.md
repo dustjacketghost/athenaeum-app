@@ -12,6 +12,8 @@ don't report problems with this app to them.
 
 Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
 
+2026-12-10: now includes Absorb 1.15.1 Beta 6 (pre-release `v1.15.1-314`) plus two later Absorb commits (`9d4029ee`).
+
 - **Own app identity.** A `stacks` Android build flavor with the app id
   `com.hadsdawson.stacks` (kept after the GitHub account rename so installed copies keep updating), the name "Athenaeum", and its own launcher and
   splash icons (`android/app/src/stacks/res`, made by

@@ -766,6 +766,13 @@
   "cardScrubbersBothSubtitle": "Full book and chapter bars can seek",
   "cardScrubbersChapterSubtitle": "Only the chapter bar can seek",
   "cardScrubbersLockedSubtitle": "Progress is shown without seeking",
+  "bookBarChapterMarks": "Chapter marks",
+  "bookBarChapterMarksSubtitle": "Show where each chapter ends on the book progress bar",
+  "chapterButtonsOnBar": "Chapter buttons on the chapter bar",
+  "chapterButtonsOnBarSubtitle": "Put previous and next chapter at the ends of the chapter bar",
+  "chapterButtonsOnBarHint": "Make room for the skip buttons",
+  "chapterButtonsOnBarHintSubtitle": "The chapter buttons can sit at the ends of the chapter bar instead",
+  "chapterButtonsOnBarHintAction": "Move them",
   "speedAdjustedTime": "Speed-adjusted time",
   "speedAdjustedTimeOnSubtitle": "On - all times reflect your playback speed",
   "speedAdjustedTimeOffSubtitle": "Off - showing raw audio duration",
@@ -1184,6 +1191,12 @@
   "breqLeave": "Leave request",
   "breqDelete": "Delete request",
   "breqOpenBook": "Open book",
+  "breqInLibraryAction": "Already in the library",
+  "breqInLibraryTitle": "Already in the library",
+  "breqInLibraryBody": "Pick the book that fills this request. The request is closed and any download for it is stopped.",
+  "breqInLibraryNothing": "No books found",
+  "breqInLibraryConfirm": "Close request",
+  "breqInLibraryToast": "Request closed",
   "breqCancelConfirm": "Cancel this request? A download in progress stops too.",
   "breqDeleteConfirm": "Delete this request? This can't be undone.",
   "breqRejectTitle": "Reject request",
@@ -2183,6 +2196,22 @@
   "removeFromContinueReading": "Remove from Continue Reading",
   "removedFromContinueReading": "Removed from Continue Reading",
   "sessionAdd": "Add session",
+  "sessionListenedFor": "Listened {duration}",
+  "@sessionListenedFor": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionReadFor": "Read {duration}",
+  "@sessionReadFor": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
   "sessionStartLabel": "Started at",
   "sessionAdded": "Session added",
   "sessionAddFailed": "Could not add the session",
@@ -2593,6 +2622,13 @@
   "cardBackgroundBlurred": "Blurred",
   "cardBackgroundGradient": "Gradient",
   "cardBackgroundSolid": "Solid",
+  "cardBackgroundTonal": "Tonal",
+  "watchVersionMismatchTitle": "Watch and phone don't match",
+  "watchVersionOlderBody": "Absorb on your watch is older than on this phone. Turn on Auto update in the watch app's settings, or install the new watch app.",
+  "watchVersionNewerBody": "Absorb on your watch is newer than on this phone. Update Absorb on this phone so the two match.",
+  "cardBackgroundHydroDip": "Hydro dip",
+  "cardBackgroundSoak": "Soak",
+  "cardBackgroundSoakIn": "Soak in",
   "cardSwipeStyle": "Card swipe style",
   "cardSwipeStyleClassic": "Classic",
   "cardSwipeStyleCarousel": "Carousel",
@@ -5743,6 +5779,9 @@
   "readerAutoScroll": "Auto scroll",
   "readerAutoScrollSubtitle": "The next page paints over this one from the top down - drag the middle of the screen to change speed, tap to stop",
   "readerAutoScrollStarted": "Auto scroll started",
+  "readerAutoScrollLook": "Auto scroll look",
+  "readerAutoScrollLookHint": "Rolling blind paints the next page over this one from the top down. Disappearing Ink writes the page in at your reading speed and fades it out behind.",
+  "readerAutoScrollLookBlind": "Rolling blind",
   "readerAutoScrollPaused": "Paused - press and hold to stop",
   "readerAutoScrollResumed": "Auto scroll resumed",
   "readerAutoScrollStopped": "Auto scroll off",
@@ -5801,6 +5840,8 @@
   "readerTranslateHint": "Selected text is sent to the translator you pick.",
   "readerMoreFonts": "Download more fonts",
   "readerFontRemove": "Remove download",
+  "readerServerFonts": "From your server",
+  "readerFontTooLarge": "Too large to use in the reader",
   "readerFontDownloadFailed": "Couldn't download {font}",
   "@readerFontDownloadFailed": {
     "placeholders": {
@@ -6263,6 +6304,10 @@
   "readAlongFollowHint": "Word timing is worked out between the transcript's timestamps, so it can drift slightly inside a sentence.",
   "readAlongFollowWord": "Word",
   "readAlongFollowSentence": "Sentence",
+  "readAlongStyle": "Highlight style",
+  "readAlongStyleHint": "Classic colors the words as they are read. Disappearing Ink writes them onto the page as they are read and fades them out behind",
+  "readAlongStyleClassic": "Classic",
+  "readAlongStyleInk": "Disappearing Ink",
   "readAlongColor": "Read along color",
   "readAlongLost": "Can't find the narration on the page",
   "@readAlongLost": {
@@ -6410,7 +6455,7 @@
   "boUserLibraries": "Libraries",
   "boUserLibrariesHint": "The libraries this person can see.",
   "boUserPasswordLink": "Send password link",
-  "boUserPasswordLinkSubtitle": "A link to set a new password, valid for 15 minutes",
+  "boUserPasswordLinkSubtitle": "A link to set a new password",
   "boUserExternal": "Signs in through single sign-on, so the password is managed there.",
   "boUserUnlock": "Unlock account",
   "boUserUnlocked": "Account unlocked",
@@ -6422,6 +6467,8 @@
   "boUserLinkTitle": "Password link",
   "boUserLinkBody": "Share this link with {name}. It lets them set a password and works for 15 minutes.",
   "@boUserLinkBody": {"placeholders": {"name": {"type": "String"}}},
+  "boUserLinkBodyUntil": "Share this link with {name}. It lets them set a password and works until {time}.",
+  "@boUserLinkBodyUntil": {"placeholders": {"name": {"type": "String"}, "time": {"type": "String"}}},
   "boPasswordRules": "At least 8 characters, with an uppercase letter, a lowercase letter and a number.",
   "boSetPasswordTitle": "Set your password",
   "boSetPasswordSubmit": "Set password and sign in",
@@ -6439,6 +6486,8 @@
   "boPasswordChanged": "Password changed. Other signed-in devices were signed out.",
   "boPasswordShareDescription": "Send this link or have {username} scan the QR code to choose a password and sign in to Absorb. It works for 15 minutes.",
   "@boPasswordShareDescription": {"placeholders": {"username": {"type": "String"}}},
+  "boPasswordShareDescriptionUntil": "Send this link or have {username} scan the QR code to choose a password and sign in to Absorb. It works until {time}.",
+  "@boPasswordShareDescriptionUntil": {"placeholders": {"username": {"type": "String"}, "time": {"type": "String"}}},
   "boPasswordShareWarning": "Anyone with this link can choose the password for {username} until it is used or expires.",
   "@boPasswordShareWarning": {"placeholders": {"username": {"type": "String"}}},
   "setupLinkCopyWebLink": "Copy web link",
@@ -7111,6 +7160,7 @@
   "readAlongWhyTooManyTracks": "This audiobook has more files than a read along can be made from.",
   "readAlongWhyEpubNotAllowed": "This library doesn't take EPUB files, so a read along can't be added.",
   "readAlongWhyNotMounted": "BookOrbit's read along worker can't reach this library's folder.",
+  "readAlongWhyReadOnly": "This library is read only, so BookOrbit can't add a read along to it.",
   "readAlongWhyRunning": "A read along is already being made for this book.",
   "readAlongWhyUnknown": "A read along can't be made for this book right now.",
   "readAlongSheetTitle": "Create a read along",

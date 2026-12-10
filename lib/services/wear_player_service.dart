@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'audio_player_service.dart';
+import 'watch_update_service.dart';
 import 'bookmark_service.dart';
 import 'download_service.dart';
 import 'home_widget_service.dart';
@@ -199,6 +200,11 @@ class WearPlayerService {
     int themeColor = 0,
     int coverVersion = 0,
     String? appIcon,
+    bool deleteFinished = false,
+    bool sleepFadeOut = true,
+    int sleepFadeSec = 30,
+    bool sleepChime = false,
+    double sleepChimeVolume = 1.0,
   }) async {
     if (!_supported) return;
     try {
@@ -238,6 +244,12 @@ class WearPlayerService {
         'coverVersion': coverVersion,
         // The icon picked on this phone, so the watch app shows the same one.
         'appIcon': appIcon,
+        'deleteFinished': deleteFinished,
+        // The sleep timer's wind down, for a book playing on the watch.
+        'sleepFadeOut': sleepFadeOut,
+        'sleepFadeSec': sleepFadeSec,
+        'sleepChime': sleepChime,
+        'sleepChimeVolume': sleepChimeVolume,
       });
     } catch (e) {
       debugPrint('[WearPlayer] publish failed: $e');
@@ -285,6 +297,9 @@ class WearCommands {
       case 'speed':
         final speed = _double(args['speed']);
         if (player.hasBook && speed != null && speed > 0) await player.setSpeed(speed);
+        break;
+      case 'check_update':
+        await WatchUpdateService.sync(asked: true);
         break;
       case 'seek':
         final ms = _int(args['positionMs']);
