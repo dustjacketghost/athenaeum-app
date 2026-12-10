@@ -63,6 +63,12 @@ void main() {
     });
   });
 
+  test('counts calendar days, not hours, across a clock change', () {
+    final alerts = ReleaseDayAlerts.due([release(1, date: '2026-03-09')], {}, DateTime(2026, 3, 8, 23, 30));
+    expect(alerts, isEmpty);
+    expect(ReleaseDayAlerts.due([release(1, date: '2026-03-09')], {}, DateTime(2026, 3, 9, 0, 30)), hasLength(1));
+  });
+
   test('remembered keeps only books still listed', () {
     final items = [release(1), release(2)];
     final shown = ReleaseDayAlerts.due(items, {}, today);

@@ -42,7 +42,7 @@ class ReleaseDayAlerts {
 
   /// The alerts due today, leaving out the ones already [alerted].
   static List<ReleaseDayAlert> due(List<NewRelease> items, Set<String> alerted, DateTime now) {
-    final today = DateTime(now.year, now.month, now.day);
+    final today = DateTime.utc(now.year, now.month, now.day);
     final out = <ReleaseDayAlert>[];
     for (final r in items) {
       if (r.hidden) continue;
@@ -53,7 +53,8 @@ class ReleaseDayAlerts {
       for (final e in byDate.entries) {
         final key = '${r.id}:${e.key}';
         if (alerted.contains(key)) continue;
-        final late = today.difference(parseReleaseDate(e.key)).inDays;
+        final day = parseReleaseDate(e.key);
+        final late = today.difference(DateTime.utc(day.year, day.month, day.day)).inDays;
         if (late < 0 || late > catchUpDays) continue;
         out.add(ReleaseDayAlert(key, r, e.value));
       }
