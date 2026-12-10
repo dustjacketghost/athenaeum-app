@@ -5,6 +5,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'narrated_books.dart';
 import 'scoped_prefs.dart';
+import '../stacks/releases/background_check_default.dart';
 import '../widgets/card_button_config.dart';
 
 typedef QueueModeSnapshot = ({
@@ -469,7 +470,7 @@ class PlayerSettings {
   // Background new-episode notification checks, in minutes (0 = off).
   // WorkManager's floor for periodic jobs is 15 minutes.
   static Future<int> getEpisodeNotifIntervalMinutes() =>
-      _get('episodeNotifIntervalMinutes', 0);
+      _get('episodeNotifIntervalMinutes', defaultBackgroundCheckMinutes);
   static Future<void> setEpisodeNotifIntervalMinutes(int value) =>
       _set('episodeNotifIntervalMinutes', value, notify: true);
 
