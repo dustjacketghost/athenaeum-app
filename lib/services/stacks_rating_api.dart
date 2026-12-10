@@ -21,6 +21,17 @@ extension StacksRatingApi on BookOrbitApiService {
     }
   }
 
+  /// Like [stacksRatingScale], but null when the server can't be reached.
+  Future<String?> stacksRatingScaleOrNull() async {
+    try {
+      final me = await _boGet('/auth/me') as Map<String, dynamic>;
+      return (me['settings'] as Map?)?['ratingScale'] == 'ten' ? 'ten' : 'five';
+    } catch (e) {
+      debugPrint('[Stacks] rating scale: $e');
+      return null;
+    }
+  }
+
   /// Saves [stars] (0.125 to 5 in 0.125 steps), or clears the rating with null.
   Future<void> stacksSetPersonalRating(int bookId, double? stars) =>
       _stacks(() async => await _boPatch('/books/$bookId/personal-rating', {'rating': stars}));

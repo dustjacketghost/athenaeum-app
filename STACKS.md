@@ -44,6 +44,11 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   notice, and Audiobookshelf setup links are refused
   (`lib/stacks/signin/bookorbit_only.dart`). The Audiobookshelf code itself
   stays so Absorb updates keep merging cleanly.
+- **Rating marker on library covers** (2026-12-10). Rated books show the
+  website's small dark pill at the bottom left of their library cover: a star
+  in the website's color for that rating and the rating on your scale (out of
+  10 or 5). It sits above the Finished / Saved banner and updates as soon as
+  you rate a book (`lib/stacks/rating/cover_rating_pill.dart`).
 - **Updates come from this repo.** The in-app updater and the "what's new"
   link read this repo's GitHub releases.
 - **Build and release.** `.github/workflows/stacks.yml` builds every pull
