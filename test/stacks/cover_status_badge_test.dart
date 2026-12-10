@@ -56,6 +56,15 @@ void main() {
     expect(coverReadStatus(book('1', 'reading')), 'on_hold');
   });
 
+  test('forgetting a book drops its saved status, so the list shows through', () {
+    ReadStatusMemory.remember('1', 'read');
+    expect(coverReadStatus(book('1', 'reading')), 'read');
+    ReadStatusMemory.forget('1');
+    expect(coverReadStatus(book('1', 'reading')), 'reading');
+    ReadStatusMemory.remember('1', 'on_hold', fetched: true);
+    expect(coverReadStatus(book('1', 'reading')), 'reading');
+  });
+
   test('books without BookOrbit data never show a status', () {
     ReadStatusMemory.remember('9', 'read');
     expect(coverReadStatus({'id': '9'}), isNull);

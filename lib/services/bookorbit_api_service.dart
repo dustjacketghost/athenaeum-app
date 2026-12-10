@@ -5106,9 +5106,11 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     return 409;
   }
 
-  Future<void> _setStatus(String bookId, Map<String, dynamic> body) async {
+  /// [picksAt] is the pick count from when the change began, for a caller
+  /// that waits on other requests first.
+  Future<void> _setStatus(String bookId, Map<String, dynamic> body, {int? picksAt}) async {
     final account = ReadStatusMemory.accountKey();
-    final picks = ReadStatusMemory.picks(bookId, account: account);
+    final picks = picksAt ?? ReadStatusMemory.picks(bookId, account: account);
     final writeKey = '$account|${_key(bookId)}';
     final status = body['status'];
     final write = status is String
@@ -5145,6 +5147,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   Future<void> _patchProgress(String bookId, Map<String, dynamic> body) async {
     if (bookId.length > 36) return;
     final isFinished = body['isFinished'];
+    final picks = ReadStatusMemory.picks(bookId);
     if (isFinished == true) {
       // List items carry no duration here, so the caller's end-of-book
       // position can be 0. The end comes from the track list instead. No
@@ -5165,7 +5168,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
       await _setStatus(bookId, {
         'status': 'read',
         if (_dateParam(body['finishedAt']) != null) 'finishedAt': _dateParam(body['finishedAt']),
-      });
+      }, picksAt: picks);
     } else if (isFinished == false) {
       // Audiobookshelf clears the position when a book is un-finished.
       await _clearPosition(bookId);

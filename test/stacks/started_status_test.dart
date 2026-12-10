@@ -361,6 +361,36 @@ void main() {
     expect(ReadStatusMemory.of('7'), 'read');
   });
 
+  test('a status picked while a finish saves its end position is not replaced by Finished', () async {
+    final putHeld = Completer<void>();
+    final api = BookOrbitApiService(
+      baseUrl: 'http://orbit.test',
+      token: '',
+      httpClient: MockClient((req) async {
+        final path = req.url.path;
+        if (req.method == 'PUT' && path.endsWith('/audiobooks/7/playback-state')) await putHeld.future;
+        Object body = const <String, dynamic>{};
+        if (req.method == 'GET' && path.endsWith('/audiobooks/7/manifest')) {
+          body = {
+            'revision': 'r1',
+            'assets': [
+              {'assetId': 'a1', 'fileId': 70, 'durationMs': 3600000},
+            ],
+          };
+        }
+        if (req.method == 'GET' && path.endsWith('/audiobooks/7/playback-state')) return http.Response('', 404);
+        if (req.method == 'PUT') body = {'revision': 1};
+        return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
+      }),
+    );
+    final finish = api.updateLibraryItemsFinished(['7'], isFinished: true);
+    await pumpEventQueue();
+    ReadStatusMemory.remember('7', 'skimmed');
+    putHeld.complete();
+    expect(await finish, isTrue);
+    expect(ReadStatusMemory.of('7'), 'skimmed');
+  });
+
   test('a fresh look that a status write overtook is reported as stale', () async {
     server.status = 'reading';
     server.holdStatusRead = Completer<void>();
