@@ -96,7 +96,10 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
   }
 
   void _step(int by) {
-    setState(() => _year += by);
+    setState(() {
+      _year += by;
+      _review = null;
+    });
     _load();
   }
 
