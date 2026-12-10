@@ -105,13 +105,16 @@ abstract class RecapPlayer {
 class FileRecapPlayer implements RecapPlayer {
   ja.AudioPlayer? _player;
   StreamSubscription<ja.PlayerState>? _sub;
+  int _generation = 0;
 
   @override
   Future<void> play(Uint8List mp3, {required void Function() onDone}) async {
     await stop();
+    final mine = _generation;
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/athenaeum_previously.mp3');
     await file.writeAsBytes(mp3, flush: true);
+    if (mine != _generation) return;
     final player = _player = ja.AudioPlayer();
     var done = false;
     void finish() {
@@ -124,11 +127,13 @@ class FileRecapPlayer implements RecapPlayer {
       if (s.processingState == ja.ProcessingState.completed) finish();
     }, onError: (_) => finish());
     await player.setFilePath(file.path);
+    if (mine != _generation) return;
     unawaited(player.play());
   }
 
   @override
   Future<void> stop() async {
+    _generation++;
     await _sub?.cancel();
     _sub = null;
     final player = _player;
@@ -154,12 +159,15 @@ class PreviouslyTracker {
   final Future<bool> Function() enabled;
   final Future<bool> Function(String itemId) seen;
   final Future<void> Function(String itemId) markSeen;
-  final Future<void> Function(String itemId) offer;
+  /// True once the server answered and the offer, if any, was shown; false
+  /// when it could not be shown yet, so a later start tries again.
+  final Future<bool> Function(String itemId) offer;
 
   PreviouslyTracker({required this.enabled, required this.seen, required this.markSeen, required this.offer});
 
   String? _item;
   bool _wasPlaying = false;
+  final Set<String> _checking = {};
 
   /// Returns the check started when playing began, for tests to wait on.
   Future<void>? onPlayer(String? itemId, bool playing, double position) {
@@ -175,12 +183,14 @@ class PreviouslyTracker {
   }
 
   Future<void> _started(String itemId) async {
-    if (!await enabled() || await seen(itemId)) return;
-    await markSeen(itemId);
+    if (!_checking.add(itemId)) return;
     try {
-      await offer(itemId);
+      if (!await enabled() || await seen(itemId)) return;
+      if (await offer(itemId)) await markSeen(itemId);
     } catch (e) {
       debugPrint('[Previously] $itemId: $e');
+    } finally {
+      _checking.remove(itemId);
     }
   }
 }
@@ -209,16 +219,19 @@ class Previously {
     _tracker.onPlayer(id, p.isPlaying, p.position.inMilliseconds / 1000.0);
   }
 
-  static Future<void> _offer(String itemId) async {
+  static Future<bool> _offer(String itemId) async {
     final bookId = int.tryParse(itemId);
+    if (bookId == null) return true;
     final ctx = rootNavigatorKey.currentContext;
-    if (bookId == null || ctx == null || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    if (ctx == null || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return false;
     final api = ctx.read<AuthProvider>().apiService;
-    if (api is! BookOrbitApiService) return;
-    await offerPreviously(
+    if (api is! BookOrbitApiService) return true;
+    return offerPreviously(
       bookId: bookId,
       client: BookOrbitPreviouslyClient(api),
       context: () => rootNavigatorKey.currentContext,
+      navigator: () => rootNavigatorKey.currentState,
+      stillCurrent: () => AudioPlayerService().currentItemId == itemId,
       audioPlaying: () => AudioPlayerService().isPlaying,
       setAudio: (play) => play ? AudioPlayerService().play() : AudioPlayerService().pause(),
     );
@@ -227,18 +240,23 @@ class Previously {
 
 /// Plays "Previously..." for [bookId] when its series has a recap, pausing the
 /// book meanwhile. Without a recap but with a guide to write one from, a toast
-/// asks first, since writing uses the AI connection.
-Future<void> offerPreviously({
+/// asks first, since writing uses the AI connection. Returns false when nothing
+/// could be shown yet (no screen, or another book took over the player).
+Future<bool> offerPreviously({
   required int bookId,
   required PreviouslyClient client,
   required BuildContext? Function() context,
+  NavigatorState? Function()? navigator,
+  bool Function()? stillCurrent,
   required bool Function() audioPlaying,
   required Future<void> Function(bool play) setAudio,
   RecapPlayer? player,
   Speaker? speaker,
 }) async {
   final info = await client.info(bookId);
+  if (stillCurrent != null && !stillCurrent()) return false;
   Future<void> open({int? writeFirst}) async {
+    if (stillCurrent != null && !stillCurrent()) return;
     final ctx = context();
     if (ctx == null || !ctx.mounted) return;
     final wasPlaying = audioPlaying();
@@ -260,14 +278,26 @@ Future<void> offerPreviously({
     if (wasPlaying) await setAudio(true);
   }
 
-  if (info.hasRecap) return open();
+  if (info.hasRecap) {
+    final ctx = context();
+    if (ctx == null || !ctx.mounted) return false;
+    await open();
+    return true;
+  }
   final writable = info.writable;
-  if (writable == null) return;
-  final ctx = context();
-  if (ctx == null || !ctx.mounted) return;
+  if (writable == null) return true;
   final title = writable.title == null || writable.title!.isEmpty ? 'the last book' : writable.title!;
-  showOverlayToast(ctx, 'Tap to hear a recap of $title first', icon: Icons.history_edu_rounded,
-      onTap: () => unawaited(open(writeFirst: writable.bookId)));
+  const icon = Icons.history_edu_rounded;
+  void onTap() => unawaited(open(writeFirst: writable.bookId));
+  final nav = navigator?.call();
+  if (nav != null) {
+    showNavigatorOverlayToast(nav, 'Tap to hear a recap of $title first', icon: icon, onTap: onTap);
+    return true;
+  }
+  final ctx = context();
+  if (ctx == null || !ctx.mounted) return false;
+  showOverlayToast(ctx, 'Tap to hear a recap of $title first', icon: icon, onTap: onTap);
+  return true;
 }
 
 enum _Stage { writing, preparing, playing, failed }

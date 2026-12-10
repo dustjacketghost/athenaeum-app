@@ -90,18 +90,35 @@ void main() {
     late Set<String> seen;
     late List<String> offered;
     late bool on;
+    late bool shown;
 
     PreviouslyTracker tracker() => PreviouslyTracker(
           enabled: () async => on,
           seen: (id) async => seen.contains(id),
           markSeen: (id) async => seen.add(id),
-          offer: (id) async => offered.add(id),
+          offer: (id) async {
+            offered.add(id);
+            return shown;
+          },
         );
 
     setUp(() {
       seen = {};
       offered = [];
       on = true;
+      shown = true;
+    });
+
+    test('tries again when the offer could not be shown', () async {
+      final t = tracker();
+      shown = false;
+      await t.onPlayer('7', true, 2);
+      expect(seen, isEmpty);
+      t.onPlayer('7', false, 3);
+      shown = true;
+      await t.onPlayer('7', true, 3);
+      expect(offered, ['7', '7']);
+      expect(seen, {'7'});
     });
 
     test('offers once when a book starts near the beginning', () async {
