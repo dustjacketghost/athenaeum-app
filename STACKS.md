@@ -39,6 +39,14 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   colors across the app use the website's set (`lucide_icons_flutter`).
   Settings > Library > "Show reading status badge" turns it off
   (`lib/stacks/status/cover_status_badge.dart`).
+- **"Previously..." before later books** (2026-12-10). Starting book 2 or later of
+  a series from the beginning pauses it and reads the series recap aloud (the
+  story so far, else the nearest earlier book's recap), then carries on. Skip
+  goes straight to the book. The server's text-to-speech voice reads it and the
+  server keeps the recording, so a paid voice is paid once; without one the
+  phone's voice reads it. With no recap yet but a story guide to write one from,
+  a toast asks first. Settings > Playback > Series recaps turns it off
+  (`lib/stacks/story/previously.dart`, server `GET /books/:id/previously`).
 - **Updates come from this repo.** The in-app updater and the "what's new"
   link read this repo's GitHub releases.
 - **Build and release.** `.github/workflows/stacks.yml` builds every pull

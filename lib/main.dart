@@ -64,6 +64,7 @@ import 'widgets/beta_logging_notice.dart';
 import 'widgets/setup_link_login.dart';
 import 'widgets/bookorbit_password_session.dart';
 import 'services/app_icon_service.dart';
+import 'stacks/story/previously.dart';
 
 /// Global notifier so any widget (e.g. settings) can change the theme instantly.
 final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.dark);
@@ -264,6 +265,7 @@ void main(List<String> args) async {
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
   ReadListenSync.instance.start();
   WhereWasI.instance.start();
+  Previously.instance.start();
   WindowsMediaControls.instance.start();
   BookOrbitApiService.placeReadingSpot = NarrationService.readingSpotSeconds;
   wireBoPasswordSession();

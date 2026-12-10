@@ -120,4 +120,16 @@ extension StacksReadingHelpApi on BookOrbitApiService {
       if (_httpClient == null) client.close();
     }
   }
+
+  /// Athenaeum: the recap "Previously..." reads before a later book of a series.
+  Future<Map<String, dynamic>> stacksPreviously(int bookId) =>
+      _stacks(() async => await _boGet('/books/$bookId/previously') as Map<String, dynamic>);
+
+  /// The recap read aloud by the server's voice, as MP3. The server makes it
+  /// on the first ask, which can take a minute for a long recap.
+  Future<Uint8List> stacksPreviouslyAudio(int bookId) => _stacks(() async {
+        final r = await _authGet(_boUri('/books/$bookId/previously/audio'), timeout: const Duration(minutes: 3));
+        if (r.statusCode != 200 || r.bodyBytes.isEmpty) throw _BoHttpError(r.statusCode, r.body);
+        return r.bodyBytes;
+      });
 }
