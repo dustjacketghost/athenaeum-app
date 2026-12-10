@@ -275,7 +275,7 @@ Future<bool> offerPreviously({
         speaker: speaker ?? PhoneSpeaker(),
       ),
     );
-    if (wasPlaying) await setAudio(true);
+    if (wasPlaying && (stillCurrent == null || stillCurrent())) await setAudio(true);
   }
 
   if (info.hasRecap) {
