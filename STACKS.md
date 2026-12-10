@@ -39,6 +39,12 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   colors across the app use the website's set (`lucide_icons_flutter`).
   Settings > Library > "Show reading status badge" turns it off
   (`lib/stacks/status/cover_status_badge.dart`).
+- **Phone alerts while the app is closed** (2026-12-10). The background check
+  (Settings > Notification settings) is on by default, every 30 minutes, so the
+  server's alerts (a requested book arrived, a story guide finished) reach the
+  phone. It also reads New Releases and sends one alert on the day a followed
+  book comes out, per format date, up to two days late if the phone held the
+  check back. Tapping it opens New Releases (`lib/stacks/releases/release_day_alerts.dart`).
 - **Updates come from this repo.** The in-app updater and the "what's new"
   link read this repo's GitHub releases.
 - **Build and release.** `.github/workflows/stacks.yml` builds every pull

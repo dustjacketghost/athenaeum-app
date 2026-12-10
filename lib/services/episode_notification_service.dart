@@ -14,6 +14,8 @@ import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
 import '../screens/server_notifications_screen.dart';
 import '../screens/upcoming_releases_screen.dart';
+import '../stacks/releases/new_releases_screen.dart';
+import '../stacks/releases/release_day_alerts.dart';
 import '../widgets/episode_list_sheet.dart';
 import 'api_service.dart';
 import 'server_backend.dart';
@@ -212,6 +214,22 @@ class EpisodeNotificationService {
       }
       return;
     }
+    if (payload == ReleaseDayAlerts.payload) {
+      for (var i = 0; i < 60; i++) {
+        final ctx = rootNavigatorKey.currentContext;
+        if (ctx != null && ctx.mounted) {
+          try {
+            final api = ctx.read<AuthProvider>().apiService;
+            if (api is BookOrbitApiService) {
+              unawaited(NewReleasesScreen.open(ctx, api));
+              return;
+            }
+          } catch (_) {}
+        }
+        await Future.delayed(const Duration(milliseconds: 500));
+      }
+      return;
+    }
     if (payload == 'upcoming') {
       // Release-day notification: open the upcoming releases page.
       for (var i = 0; i < 60; i++) {
@@ -286,6 +304,7 @@ Future<void> _checkAndNotify({bool inApp = false}) async {
 
   final plugin = FlutterLocalNotificationsPlugin();
   if (api.isBookOrbit) await _checkServerNotifications(api, plugin);
+  if (api is BookOrbitApiService) await ReleaseDayAlerts.check(api.stacksNewReleases);
   if (subscribed.isEmpty) return;
 
   const channel = AndroidNotificationChannel(
