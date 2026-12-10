@@ -2016,7 +2016,10 @@ class CardActionDelegate {
     final narrated = _narratedEbook;
     return buttonOrder.where((id) {
       if (narrated && id == 'findinebook') return false;
-      if (id == 'listenhelp' && (episodeId != null || onListeningHelpTap == null || !_onBookOrbit)) return false;
+      if (id == 'listenhelp' &&
+          (episodeId != null || onListeningHelpTap == null || !_onBookOrbit || !context.read<AuthProvider>().bookOrbitMayUseReadingHelp)) {
+        return false;
+      }
       if (id == readStatusButtonId && (isPodcastEpisode || episodeId != null || !_onBookOrbit)) return false;
       // A TV can't make a transcript, so read along shows only for a book
       // whose EPUB carries its own narration timings.

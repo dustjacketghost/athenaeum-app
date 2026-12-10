@@ -14,8 +14,10 @@ import 'listening_spot.dart' show openEpub;
 
 /// Dawson's Stacks: whether the reader can offer reading help for this book:
 /// an EPUB on a BookOrbit server.
-bool readingHelpOffered(BuildContext context, Map<String, dynamic> ebookFile) =>
-    readingHelpOfferedFor(context.read<AuthProvider>().apiService, ebookFile);
+bool readingHelpOffered(BuildContext context, Map<String, dynamic> ebookFile) {
+  final auth = context.read<AuthProvider>();
+  return auth.bookOrbitMayUseReadingHelp && readingHelpOfferedFor(auth.apiService, ebookFile);
+}
 
 bool readingHelpOfferedFor(ApiService? api, Map<String, dynamic> ebookFile) =>
     api is BookOrbitApiService &&

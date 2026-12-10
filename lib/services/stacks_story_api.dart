@@ -87,6 +87,7 @@ extension StacksReadingHelpApi on BookOrbitApiService {
           'errorCode': e.serverCode ??
               switch (response.statusCode) {
                 401 => 'READING_HELP_SIGNED_OUT',
+                403 when (e.serverMessage ?? '').contains('reading_help_access') => 'READING_HELP_NOT_ALLOWED',
                 403 => 'READING_HELP_NO_ACCESS',
                 404 => 'READING_HELP_MISSING',
                 _ => 'READING_HELP_PROVIDER',

@@ -126,9 +126,17 @@ String readingHelpErrorText(String? code, [String? reason]) => switch (code) {
       'READING_HELP_MISSING' => "Your server doesn't have listening help yet. Update your Athenaeum server and try again.",
       'READING_HELP_SIGNED_OUT' => 'Your sign-in to the server ran out. Sign out of the app and back in, then try again.',
       'READING_HELP_NO_ACCESS' => "Your account on the server can't open this book's ebook.",
+      'READING_HELP_NOT_ALLOWED' => "Reading help isn't turned on for your account. Ask the server's admin to turn it on.",
+      'AI_ALLOWANCE_USED_UP' => _allowanceText(reason),
       'READING_HELP_UNREACHABLE' => "Couldn't reach your server. Check your connection and try again.",
       _ => _withReason(reason),
     };
+
+/// The server's own words name the day the allowance comes back.
+String _allowanceText(String? reason) {
+  final text = (reason ?? '').replaceFirst(RegExp(r'\s*\(HTTP \d+\)$'), '').trim();
+  return text.isNotEmpty ? text : 'Your AI allowance for this month is used up. It resets on the 1st of next month.';
+}
 
 String _withReason(String? reason) {
   var text = reason?.trim() ?? '';
