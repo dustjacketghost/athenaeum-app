@@ -56,4 +56,15 @@ void main() {
     expect(setupLinkErrorMessage(const SetupLinkException('Setup link could not be decoded'), 'generic'), 'generic');
     expect(setupLinkErrorMessage(Exception('x'), 'generic'), 'generic');
   });
+
+  test('a setup file only signs in to its BookOrbit accounts', () {
+    final picked = importedSignIns([
+      {'serverUrl': 'https://abs.test', 'username': 'a', 'backend': 'audiobookshelf'},
+      {'serverUrl': 'https://orbit.test', 'username': 'b', 'backend': 'bookorbit'},
+      'junk',
+    ]);
+    expect(picked, [(serverUrl: 'https://orbit.test', username: 'b')]);
+    expect(importedSignIns([{'serverUrl': 'https://abs.test', 'username': 'a'}]), isEmpty);
+    expect(importedSignIns(null), isEmpty);
+  });
 }

@@ -1282,6 +1282,11 @@ class _LoginScreenState extends State<LoginScreen>
       }
 
       final accounts = data['accounts'] as List<dynamic>?;
+      final eligible = importedSignIns(accounts);
+      if ((accounts?.isNotEmpty ?? false) && eligible.isEmpty) {
+        if (mounted) showOverlayToast(context, bookOrbitOnlyMessage, icon: Icons.error_outline_rounded);
+        return;
+      }
       final accountCount = accounts?.length ?? 0;
       final hasAccounts = accountCount > 0;
       // A setup/login file carries an account but no settings payload, so it
@@ -1319,7 +1324,10 @@ class _LoginScreenState extends State<LoginScreen>
 
       // Auto-login with the first restored account
       if (hasAccounts && mounted) {
-        final restoredAccounts = UserAccountService().accounts.where((a) => signInAllowed(a.backend)).toList();
+        final restoredAccounts = UserAccountService()
+            .accounts
+            .where((a) => eligible.any((e) => e.serverUrl == a.serverUrl && e.username == a.username))
+            .toList();
         if (restoredAccounts.isNotEmpty) {
           final auth = context.read<AuthProvider>();
           await auth.switchToAccount(restoredAccounts.first);

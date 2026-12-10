@@ -32,3 +32,14 @@ String? loginLinkRefusal(String text) {
     return e.message == bookOrbitOnlyMessage ? bookOrbitOnlyMessage : null;
   }
 }
+
+/// The accounts in a setup or backup file this app may sign in to, by server
+/// and user name, in the file's order.
+List<({String serverUrl, String username})> importedSignIns(List<dynamic>? accounts) => [
+      for (final a in accounts ?? const [])
+        if (a is Map &&
+            a['serverUrl'] is String &&
+            a['username'] is String &&
+            signInAllowed(ServerBackend.fromKey(a['backend'] as String?)))
+          (serverUrl: a['serverUrl'] as String, username: a['username'] as String),
+    ];
