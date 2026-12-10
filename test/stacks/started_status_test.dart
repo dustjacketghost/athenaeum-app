@@ -211,6 +211,45 @@ void main() {
     expect(ReadStatusMemory.of('7'), 'read');
   });
 
+  test('a finish that answers after a later reset does not bring back Read', () async {
+    final first = Completer<void>();
+    var patches = 0;
+    final api = BookOrbitApiService(
+      baseUrl: 'http://orbit.test',
+      token: '',
+      httpClient: MockClient((req) async {
+        if (req.method == 'PATCH' && ++patches == 1) await first.future;
+        final path = req.url.path;
+        Object body = const <String, dynamic>{};
+        if (req.method == 'GET' && path.endsWith('/books/7/progress')) body = const [];
+        if (req.method == 'GET' && path.endsWith('/books/7')) {
+          body = {
+            'id': 7,
+            'readStatus': {'status': 'read'},
+          };
+        }
+        return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
+      }),
+    );
+    final finish = api.updateProgressFinishedDate('7', DateTime(2026, 12, 9).millisecondsSinceEpoch);
+    await pumpEventQueue();
+    expect(await api.resetProgress('7', 3600), isTrue);
+    expect(ReadStatusMemory.of('7'), 'unread');
+    first.complete();
+    expect(await finish, isTrue);
+    expect(ReadStatusMemory.of('7'), 'unread');
+  });
+
+  test('a fresh look that a status write overtook is reported as stale', () async {
+    server.status = 'reading';
+    server.holdStatusRead = Completer<void>();
+    final look = server.api.stacksReadStatus('7', fresh: true);
+    await pumpEventQueue();
+    expect(await server.api.updateProgressFinishedDate('7', DateTime(2026, 12, 9).millisecondsSinceEpoch), isTrue);
+    server.holdStatusRead!.complete();
+    await expectLater(look, throwsA(isA<StaleStatusLook>()));
+  });
+
   test('a failed look leaves the status alone', () async {
     final api = BookOrbitApiService(
       baseUrl: 'http://orbit.test',

@@ -118,6 +118,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   static final Map<String, int> _revisions = {};
   // Athenaeum: counts status writes per book, so a look that started before one is dropped.
   static final Map<String, int> _statusWrites = {};
+  static final Map<String, int> _statusWritesStarted = {};
   static final Map<String, _BoListenSession> _sessions = {};
   static final Map<String, String> _coverVersions = {};
   static final Map<String, String> _bookLibrary = {};
@@ -165,6 +166,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     _detailAt.clear();
     _revisions.clear();
     _statusWrites.clear();
+    _statusWritesStarted.clear();
     _sessions.clear();
     _coverVersions.clear();
     _bookLibrary.clear();
@@ -5106,10 +5108,17 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   Future<void> _setStatus(String bookId, Map<String, dynamic> body) async {
     final account = ReadStatusMemory.accountKey();
     final picks = ReadStatusMemory.picks(bookId, account: account);
-    await _boPatch('/books/$bookId/status', body);
+    final writeKey = '$account|${_key(bookId)}';
     final status = body['status'];
-    // A status picked while this was on its way is newer.
-    if (status is String && ReadStatusMemory.picks(bookId, account: account) == picks) {
+    final write = status is String
+        ? _statusWritesStarted.update(writeKey, (n) => n + 1, ifAbsent: () => 1)
+        : _statusWritesStarted[writeKey];
+    await _boPatch('/books/$bookId/status', body);
+    // A status picked, or another write started, while this was on its way
+    // is newer.
+    if (status is String &&
+        ReadStatusMemory.picks(bookId, account: account) == picks &&
+        _statusWritesStarted[writeKey] == write) {
       ReadStatusMemory.remember(bookId, status, account: account, fetched: true, fresh: true);
     }
     // The refresh right after reads progress: a cached list from before the
