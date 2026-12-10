@@ -119,6 +119,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   // Athenaeum: counts status writes per book, so a look that started before one is dropped.
   static final Map<String, int> _statusWrites = {};
   static final Map<String, int> _statusWritesStarted = {};
+  static final Map<String, int> _statusWritesDone = {};
   static final Map<String, _BoListenSession> _sessions = {};
   static final Map<String, String> _coverVersions = {};
   static final Map<String, String> _bookLibrary = {};
@@ -167,6 +168,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     _revisions.clear();
     _statusWrites.clear();
     _statusWritesStarted.clear();
+    _statusWritesDone.clear();
     _sessions.clear();
     _coverVersions.clear();
     _bookLibrary.clear();
@@ -5114,12 +5116,13 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         ? _statusWritesStarted.update(writeKey, (n) => n + 1, ifAbsent: () => 1)
         : _statusWritesStarted[writeKey];
     await _boPatch('/books/$bookId/status', body);
-    // A status picked, or another write started, while this was on its way
-    // is newer.
-    if (status is String &&
-        ReadStatusMemory.picks(bookId, account: account) == picks &&
-        _statusWritesStarted[writeKey] == write) {
-      ReadStatusMemory.remember(bookId, status, account: account, fetched: true, fresh: true);
+    // A status picked while this was on its way, or a write started after
+    // this one that went through first, is newer.
+    if (status is String && write != null && (_statusWritesDone[writeKey] ?? 0) < write) {
+      _statusWritesDone[writeKey] = write;
+      if (ReadStatusMemory.picks(bookId, account: account) == picks) {
+        ReadStatusMemory.remember(bookId, status, account: account, fetched: true, fresh: true);
+      }
     }
     // The refresh right after reads progress: a cached list from before the
     // change showed a just-finished book as still being read.

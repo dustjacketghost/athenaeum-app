@@ -240,6 +240,39 @@ void main() {
     expect(ReadStatusMemory.of('7'), 'unread');
   });
 
+  test('a later status write that fails leaves the earlier one standing', () async {
+    final first = Completer<void>();
+    var patches = 0;
+    final api = BookOrbitApiService(
+      baseUrl: 'http://orbit.test',
+      token: '',
+      httpClient: MockClient((req) async {
+        if (req.method == 'PATCH') {
+          final n = ++patches;
+          if (n == 1) await first.future;
+          if (n == 2) return http.Response('{"message":"down"}', 500);
+        }
+        final path = req.url.path;
+        Object body = const <String, dynamic>{};
+        if (req.method == 'GET' && path.endsWith('/books/7/progress')) body = const [];
+        if (req.method == 'GET' && path.endsWith('/books/7')) {
+          body = {
+            'id': 7,
+            'readStatus': {'status': 'read'},
+          };
+        }
+        return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
+      }),
+    );
+    ReadStatusMemory.remember('7', 'reading', fetched: true, fresh: true);
+    final finish = api.updateProgressFinishedDate('7', DateTime(2026, 12, 9).millisecondsSinceEpoch);
+    await pumpEventQueue();
+    expect(await api.resetProgress('7', 3600), isFalse);
+    first.complete();
+    expect(await finish, isTrue);
+    expect(ReadStatusMemory.of('7'), 'read');
+  });
+
   test('a fresh look that a status write overtook is reported as stale', () async {
     server.status = 'reading';
     server.holdStatusRead = Completer<void>();
