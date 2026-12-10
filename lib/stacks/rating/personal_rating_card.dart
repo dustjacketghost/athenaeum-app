@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'cover_rating_pill.dart';
 import 'personal_rating.dart';
 
 /// Loads and saves one book's personal rating so the "My rating" line and
@@ -52,6 +53,7 @@ class PersonalRatingController extends ChangeNotifier {
       final results = await Future.wait<Object?>([client.scale(), client.rating(bookId)]);
       if (_disposed) return;
       scale = RatingScale.of(results[0] as String);
+      RatingMemory.rememberScale(scale);
       _acked = results[1] as double?;
       _wanted = _acked;
       shown = _acked;
@@ -90,12 +92,14 @@ class PersonalRatingController extends ChangeNotifier {
     // Keeps going after dispose so the latest choice still reaches the server.
     while (_wanted != _acked) {
       final target = _wanted;
+      final account = RatingMemory.accountSource();
       saving = true;
       error = null;
       _notify();
       try {
         await client.save(bookId, target);
         _acked = target;
+        RatingMemory.remember('$bookId', target, account: account);
       } catch (e) {
         debugPrint('[Stacks] save rating: $e');
         if (_wanted == target) {
@@ -122,7 +126,12 @@ class PersonalRatingController extends ChangeNotifier {
     // A committed edit still waiting out its delay is sent anyway, so closing
     // the book's page right after rating doesn't lose it.
     if (loaded && !_inFlight && _wanted != _acked) {
-      client.save(bookId, _wanted).catchError((Object e) => debugPrint('[Stacks] save rating on close: $e'));
+      final target = _wanted;
+      final account = RatingMemory.accountSource();
+      client
+          .save(bookId, target)
+          .then((_) => RatingMemory.remember('$bookId', target, account: account))
+          .catchError((Object e) => debugPrint('[Stacks] save rating on close: $e'));
     }
     super.dispose();
   }

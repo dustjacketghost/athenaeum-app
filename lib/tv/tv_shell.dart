@@ -21,6 +21,7 @@ import 'tv_library_screen.dart';
 import 'tv_now_playing_bar.dart';
 import 'tv_pair_screen.dart';
 import 'tv_search_screen.dart';
+import '../stacks/signin/bookorbit_only.dart';
 
 enum _TvTab { home, library, search, settings }
 
@@ -461,7 +462,7 @@ class _TvSettings extends StatelessWidget {
     final auth = context.watch<AuthProvider>();
     final server = _host(auth.serverUrl ?? '');
     final others = auth.savedAccounts
-        .where((a) => !(a.serverUrl == auth.serverUrl && a.username == auth.username))
+        .where((a) => !(a.serverUrl == auth.serverUrl && a.username == auth.username) && signInAllowed(a.backend))
         .toList();
     return ListView(
       padding: const EdgeInsets.fromLTRB(56, 16, 56, 160),
