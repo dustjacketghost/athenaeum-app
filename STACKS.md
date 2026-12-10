@@ -58,6 +58,13 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   list has Rated and Not rated, which ask the server for books with or
   without your personal rating (the server's `rating` rule, `isNotEmpty` /
   `isEmpty`). BookOrbit only.
+- **Linked editions as one book** (2026-12-10). Library, search, series,
+  author and Home lists send the server's `collapseLinked`, so editions
+  linked on the website (an ebook and its audiobook, or two narrators) show
+  as one card, led by the one read last, with the website's layers pill and
+  count. A book page shows an Editions row like the website's: a pill per
+  edition with its formats, name and your progress; tap one to open it
+  (`lib/stacks/editions/book_editions.dart`).
 - **Updates come from this repo.** The in-app updater and the "what's new"
   link read this repo's GitHub releases.
 - **Build and release.** `.github/workflows/stacks.yml` builds every pull
