@@ -39,6 +39,11 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   colors across the app use the website's set (`lucide_icons_flutter`).
   Settings > Library > "Show reading status badge" turns it off
   (`lib/stacks/status/cover_status_badge.dart`).
+- **BookOrbit-only sign-in** (2026-12-10). The phone and TV sign-in screens
+  no longer offer Audiobookshelf or show Absorb's "BookOrbit support is new"
+  notice, and Audiobookshelf setup links are refused
+  (`lib/stacks/signin/bookorbit_only.dart`). The Audiobookshelf code itself
+  stays so Absorb updates keep merging cleanly.
 - **Updates come from this repo.** The in-app updater and the "what's new"
   link read this repo's GitHub releases.
 - **Build and release.** `.github/workflows/stacks.yml` builds every pull

@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../services/server_backend.dart';
+import '../stacks/signin/bookorbit_only.dart';
 import '../utils/server_url.dart';
 import 'tv_focusable.dart';
 import 'tv_text_field.dart';
@@ -22,7 +23,7 @@ class _TvLoginScreenState extends State<TvLoginScreen> {
   final _server = TextEditingController();
   final _username = TextEditingController();
   final _password = TextEditingController();
-  ServerBackend _backend = ServerBackend.audiobookshelf;
+  ServerBackend _backend = signInBackend(ServerBackend.audiobookshelf);
   bool _busy = false;
   String? _error;
 
@@ -107,11 +108,13 @@ class _TvLoginScreenState extends State<TvLoginScreen> {
                 const SizedBox(height: 8),
                 Text(l.tvLoginTitle, style: tt.headlineMedium?.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 28),
-                Row(children: [
-                  kind(ServerBackend.audiobookshelf, 'Audiobookshelf'),
-                  kind(ServerBackend.bookorbit, 'BookOrbit'),
-                ]),
-                const SizedBox(height: 20),
+                if (!bookOrbitOnly) ...[
+                  Row(children: [
+                    kind(ServerBackend.audiobookshelf, 'Audiobookshelf'),
+                    kind(ServerBackend.bookorbit, 'BookOrbit'),
+                  ]),
+                  const SizedBox(height: 20),
+                ],
                 TvTextField(
                   controller: _server,
                   hint: l.tvLoginServerHint,
