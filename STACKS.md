@@ -71,6 +71,12 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   phone. It also reads New Releases and sends one alert on the day a followed
   book comes out, per format date, up to two days late if the phone held the
   check back. Tapping it opens New Releases (`lib/stacks/releases/release_day_alerts.dart`).
+- **Year in Review** (2026-12-10). The Stats tab's Year in Review section has a
+  button for the full review, the same as the website's Year in Review page:
+  books, hours, reading and listening split, last year compared, goal, reading
+  personality, months, habits, top books, authors and genres, a highlight and
+  every finished book with its rating (`lib/stacks/year_review/`). It reads the
+  fork server's `GET /year-review/:year` (needs website PR #196).
 - **Updates come from this repo.** The in-app updater and the "what's new"
   link read this repo's GitHub releases.
 - **Build and release.** `.github/workflows/stacks.yml` builds every pull
