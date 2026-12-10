@@ -356,8 +356,9 @@ List<RecapPerson> mergeCasts(List<SeriesRecapBook> books) {
       }
     }
   }
+  final owners = _soleOwners(people);
   for (final person in people) {
-    final distinct = _distinctTies(person.ties, byName);
+    final distinct = _distinctTies(person.ties, owners);
     person.ties
       ..clear()
       ..addAll(distinct);
@@ -365,14 +366,27 @@ List<RecapPerson> mergeCasts(List<SeriesRecapBook> books) {
   return people;
 }
 
+/// Each folded name with the one person it belongs to; a name two people
+/// share maps to null.
+Map<String, RecapPerson?> _soleOwners(List<RecapPerson> people) {
+  final owners = <String, RecapPerson?>{};
+  for (final person in people) {
+    for (final name in [person.name, ...person.aliases]) {
+      final key = _foldName(name);
+      owners[key] = !owners.containsKey(key) || identical(owners[key], person) ? person : null;
+    }
+  }
+  return owners;
+}
+
 /// One tie per relationship once the other side's names are merged too
 /// ("Wren" in book 1, "Wren Hale" in book 2), keeping the first, which
 /// carries the earliest book.
-List<RecapPersonTie> _distinctTies(List<RecapPersonTie> ties, Map<String, RecapPerson> byName) {
+List<RecapPersonTie> _distinctTies(List<RecapPersonTie> ties, Map<String, RecapPerson?> owners) {
   final seen = <String>{};
   final out = <RecapPersonTie>[];
   for (final t in ties) {
-    final other = byName[_foldName(t.tie.otherName)]?.name ?? t.tie.otherName;
+    final other = owners[_foldName(t.tie.otherName)]?.name ?? t.tie.otherName;
     final tie = StoryCastTie(type: t.tie.type, outgoing: t.tie.outgoing, symmetric: t.tie.symmetric, label: t.tie.label, otherName: other);
     if (!seen.add(_tieKey(tie))) continue;
     out.add(RecapPersonTie(tie, t.bookNumber));

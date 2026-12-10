@@ -211,6 +211,21 @@ void main() {
       expect(oren.ties.map((t) => '${t.tie.otherName} ${t.bookNumber}'), ['Wren 1']);
     });
 
+    test('keeps ties to two people who share a name apart', () {
+      final people = mergeCasts([
+        castBook(1, '1', const [
+          StoryCastMember(name: 'Oren', kind: 'character', ties: [
+            StoryCastTie(type: 'parent_of', outgoing: true, symmetric: false, label: 'parent of', otherName: 'Wren Hale'),
+            StoryCastTie(type: 'parent_of', outgoing: true, symmetric: false, label: 'parent of', otherName: 'Wren'),
+          ]),
+          StoryCastMember(name: 'Wren Hale', kind: 'character', aliases: ['Wren']),
+          StoryCastMember(name: 'Wren', kind: 'character'),
+        ]),
+      ]);
+      final oren = people.firstWhere((p) => p.name == 'Oren');
+      expect(oren.ties.map((t) => t.tie.otherName), ['Wren Hale', 'Wren']);
+    });
+
     test('finds whole names, longest first, and leaves shared or short ones plain', () {
       final people = mergeCasts([
         castBook(1, '1', const [
