@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'personal_rating.dart';
 
@@ -342,9 +343,12 @@ class _TypedRatingFieldState extends State<TypedRatingField> {
   void dispose() {
     // Closing the sheet without pressing Done still keeps a typed rating.
     final typed = _typedRating();
-    if (typed != null && typed.stars != _c.wanted) {
-      final controller = _c;
+    final controller = _c;
+    if (typed != null && typed.stars != controller.wanted) {
       Future.microtask(() => controller.commit(typed.stars));
+    } else if (typed == null && controller.shown != controller.wanted) {
+      // An invalid draft is dropped, along with the preview of an earlier valid one.
+      Future.microtask(() => controller.preview(controller.wanted));
     }
     _c.removeListener(_ratingChanged);
     _focus.removeListener(_focusChanged);
@@ -357,7 +361,8 @@ class _TypedRatingFieldState extends State<TypedRatingField> {
   void _ratingChanged() {
     if (_c.shown == _lastShown) return;
     _lastShown = _c.shown;
-    if (parseTenPointRating(_text.text) != _c.shown) {
+    final typed = _typedRating();
+    if (typed == null || typed.stars != _c.shown) {
       _text.text = _shownText();
       if (mounted) setState(() => _invalidText = false);
     }
@@ -415,6 +420,7 @@ class _TypedRatingFieldState extends State<TypedRatingField> {
             autofocus: widget.autofocus,
             textAlign: TextAlign.center,
             maxLength: 4,
+            maxLengthEnforcement: MaxLengthEnforcement.none,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             textInputAction: TextInputAction.done,
             style: tt.titleMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),

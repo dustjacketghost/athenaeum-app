@@ -169,6 +169,48 @@ void main() {
       expect(find.widgetWithText(TextField, '6'), findsNothing);
     });
 
+    testWidgets('Clear empties a field holding an invalid number', (tester) async {
+      final fake = await pump(tester, FakeRating('ten', 4));
+      await tester.enterText(find.byKey(const ValueKey('typed-rating')), '7.75');
+      await tester.pump();
+      await tester.tap(find.text('Clear'));
+      await tester.pumpAndSettle();
+      expect(fake.saves, [null]);
+      expect(find.widgetWithText(TextField, '7.75'), findsNothing);
+    });
+
+    testWidgets('closing on an invalid number keeps the saved rating', (tester) async {
+      final controller = PersonalRatingController(client: FakeRating('ten', 4), bookId: 7)..load();
+      addTearDown(controller.dispose);
+      Widget app(bool editor) => MaterialApp(
+            home: Scaffold(
+              body: Column(children: [
+                MyRatingLine(controller: controller),
+                if (editor) PersonalRatingEditor(controller: controller),
+              ]),
+            ),
+          );
+      await tester.pumpWidget(app(true));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('typed-rating')), '9');
+      await tester.pump();
+      await tester.enterText(find.byKey(const ValueKey('typed-rating')), '9.2');
+      await tester.pump();
+      await tester.pumpWidget(app(false));
+      await tester.pumpAndSettle();
+      expect(controller.shown, 4);
+      expect(controller.wanted, isNot(4.5));
+    });
+
+    testWidgets('a long number is checked whole, not cut to fit', (tester) async {
+      final fake = await pump(tester, FakeRating('ten', 4));
+      await tester.enterText(find.byKey(const ValueKey('typed-rating')), '10.01');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('Use a number from 1 to 10 in steps of 0.5, like 8.5'), findsOneWidget);
+      expect(fake.saves, isEmpty);
+    });
+
     testWidgets('a failed save puts the old number back in the field', (tester) async {
       (await pump(tester, FakeRating('ten', 4))).fail = true;
       await tester.enterText(find.byKey(const ValueKey('typed-rating')), '9');
