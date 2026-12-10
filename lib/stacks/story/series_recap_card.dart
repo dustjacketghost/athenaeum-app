@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../services/api_service.dart';
 import '../listening/read_aloud.dart';
+import 'recap_text.dart';
 import 'series_recap.dart';
 import 'story_client.dart';
 
@@ -19,7 +20,17 @@ class SeriesRecapCard extends StatefulWidget {
   /// Opens an earlier book's page, where its story guide can be built.
   final void Function(int bookId)? onOpenBook;
 
-  const SeriesRecapCard({super.key, required this.client, required this.bookId, this.cover, this.onOpenBook});
+  /// Opens an earlier book's Constellations from a name's sheet.
+  final void Function(int bookId)? onOpenConstellations;
+
+  const SeriesRecapCard({
+    super.key,
+    required this.client,
+    required this.bookId,
+    this.cover,
+    this.onOpenBook,
+    this.onOpenConstellations,
+  });
 
   @override
   State<SeriesRecapCard> createState() => _SeriesRecapCardState();
@@ -32,6 +43,13 @@ class _SeriesRecapCardState extends State<SeriesRecapCard> {
   int? _writing;
   final Map<int, String> _writeErrors = {};
   int _generation = 0;
+  bool _opened = false;
+
+  /// The series whose story so far is being written, and what is happening now.
+  int? _storySeries;
+  String? _storyStep;
+  final Map<int, String> _storyErrors = {};
+  final Set<int> _storyFolded = {};
 
   @override
   void initState() {
@@ -48,6 +66,9 @@ class _SeriesRecapCardState extends State<SeriesRecapCard> {
         _failed = false;
         _expanded.clear();
         _writeErrors.clear();
+        _storyErrors.clear();
+        _storyFolded.clear();
+        _opened = false;
       });
       _load();
     }
@@ -60,9 +81,14 @@ class _SeriesRecapCardState extends State<SeriesRecapCard> {
       if (!mounted || mine != _generation) return;
       setState(() {
         _data = data;
-        _expanded
-          ..clear()
-          ..addAll(data.series.map((s) => s.earlier.last.bookId));
+        // The book just before starts open unless the story so far already
+        // tells it. Reloads after writing keep what the reader opened.
+        if (!_opened) {
+          _opened = true;
+          _expanded
+            ..clear()
+            ..addAll(data.series.where((s) => s.storySoFar == null).map((s) => s.earlier.last.bookId));
+        }
       });
     } on StacksApiException catch (e) {
       debugPrint('[Stacks] series recap failed for ${widget.bookId}: $e');
@@ -90,6 +116,7 @@ class _SeriesRecapCardState extends State<SeriesRecapCard> {
           }
         }
       });
+      _load();
     } catch (e) {
       final message = e is StacksApiException && (e.message?.isNotEmpty ?? false) ? e.message! : 'Could not write the recap.';
       if (mounted) setState(() => _writeErrors[book.bookId] = message);
@@ -97,6 +124,46 @@ class _SeriesRecapCardState extends State<SeriesRecapCard> {
       if (mounted) setState(() => _writing = null);
     }
   }
+
+  /// Writes any missing book recaps one at a time, then the story so far.
+  Future<void> _writeSoFar(SeriesRecapSeries series) async {
+    if (_writing != null || _storySeries != null) return;
+    final forBook = widget.bookId;
+    setState(() {
+      _storySeries = series.seriesId;
+      _storyErrors.remove(series.seriesId);
+    });
+    try {
+      for (final book in series.earlier) {
+        if (!book.hasGuide || book.recap != null) continue;
+        setState(() => _storyStep = 'Writing the recap of book ${book.number ?? '?'}...');
+        book.recap = StoryRecap.fromJson(await widget.client.writeRecap(book.bookId));
+      }
+      if (!mounted) return;
+      setState(() => _storyStep = 'Writing the story so far...');
+      final soFar = SeriesStorySoFar.fromJson(await widget.client.writeStorySoFar(forBook, series.seriesId));
+      if (mounted) setState(() => series.storySoFar = soFar);
+    } catch (e) {
+      final message =
+          e is StacksApiException && (e.message?.isNotEmpty ?? false) ? e.message! : 'Could not write the story so far.';
+      if (mounted) setState(() => _storyErrors[series.seriesId] = message);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _storySeries = null;
+          _storyStep = null;
+        });
+        if (widget.bookId == forBook) _load();
+      }
+    }
+  }
+
+  bool _showsStorySoFar(SeriesRecapSeries series) =>
+      series.knowsStorySoFar &&
+      (series.storySoFar != null || series.earlier.where((b) => b.hasGuide).length >= storySoFarMinBooks);
+
+  void _toggleStory(int seriesId) =>
+      setState(() => _storyFolded.contains(seriesId) ? _storyFolded.remove(seriesId) : _storyFolded.add(seriesId));
 
   void _toggle(int bookId) => setState(() => _expanded.contains(bookId) ? _expanded.remove(bookId) : _expanded.add(bookId));
 
@@ -121,6 +188,22 @@ class _SeriesRecapCardState extends State<SeriesRecapCard> {
           ),
         ]),
         const SizedBox(height: 8),
+        if (_showsStorySoFar(series))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _StorySoFarTile(
+              key: ValueKey('so-far-${series.seriesId}'),
+              series: series,
+              canWrite: data.canWrite,
+              expanded: !_storyFolded.contains(series.seriesId),
+              step: _storySeries == series.seriesId ? _storyStep : null,
+              busy: _writing != null || _storySeries != null,
+              error: _storyErrors[series.seriesId],
+              onToggle: () => _toggleStory(series.seriesId),
+              onWrite: () => _writeSoFar(series),
+              onOpenConstellations: widget.onOpenConstellations,
+            ),
+          ),
         for (final book in series.earlier.reversed)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -131,9 +214,10 @@ class _SeriesRecapCardState extends State<SeriesRecapCard> {
               canWrite: data.canWrite,
               expanded: _expanded.contains(book.bookId),
               writing: _writing == book.bookId,
-              busy: _writing != null,
+              busy: _writing != null || _storySeries != null,
               error: _writeErrors[book.bookId],
               cover: widget.cover,
+              onOpenConstellations: widget.onOpenConstellations,
               onToggle: () => _toggle(book.bookId),
               onWrite: () => _write(book),
               onOpenBook: widget.onOpenBook == null ? null : () => widget.onOpenBook!(book.bookId),
@@ -157,6 +241,7 @@ class _RecapBookTile extends StatefulWidget {
   final VoidCallback onToggle;
   final VoidCallback onWrite;
   final VoidCallback? onOpenBook;
+  final void Function(int bookId)? onOpenConstellations;
 
   const _RecapBookTile({
     super.key,
@@ -171,6 +256,7 @@ class _RecapBookTile extends StatefulWidget {
     required this.onToggle,
     required this.onWrite,
     required this.onOpenBook,
+    this.onOpenConstellations,
   });
 
   @override
@@ -273,30 +359,8 @@ class _RecapBookTileState extends State<_RecapBookTile> {
   }
 
   List<Widget> _recap(StoryRecap recap, RecapParts parts, ColorScheme cs, TextTheme tt) {
-    final body = tt.bodyMedium?.copyWith(height: 1.5);
     return [
-      for (final (i, paragraph) in parts.paragraphs.indexed)
-        Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : 10), child: Text(paragraph, style: body)),
-      if (parts.standing.isNotEmpty)
-        Container(
-          width: double.infinity,
-          margin: const EdgeInsets.only(top: 14),
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-          decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(10)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('WHERE THINGS STAND',
-                style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant, letterSpacing: 0.8, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 6),
-            for (final line in parts.standing)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('•  ', style: tt.bodyMedium),
-                  Expanded(child: Text(line, style: tt.bodyMedium?.copyWith(height: 1.35))),
-                ]),
-              ),
-          ]),
-        ),
+      ...recapBody(parts, mergeCasts([widget.book]), cs, tt, widget.onOpenConstellations),
       const SizedBox(height: 10),
       Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
         ReadAloudButton(text: spokenRecap(recap.text)),
@@ -389,6 +453,195 @@ class _RecapBookTileState extends State<_RecapBookTile> {
   }
 
   Widget _writeIcon(IconData icon) => widget.writing
+      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+      : Icon(icon, size: 18);
+}
+
+/// A recap's story paragraphs and its "Where things stand" box, with
+/// tappable names.
+List<Widget> recapBody(
+  RecapParts parts,
+  List<RecapPerson> people,
+  ColorScheme cs,
+  TextTheme tt,
+  void Function(int bookId)? onOpenConstellations,
+) {
+  final body = tt.bodyMedium?.copyWith(height: 1.5);
+  return [
+    for (final (i, paragraph) in parts.paragraphs.indexed)
+      Padding(
+        padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
+        child: RecapText(paragraph, people: people, style: body, onOpenConstellations: onOpenConstellations),
+      ),
+    if (parts.standing.isNotEmpty)
+      Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(top: 14),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(10)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('WHERE THINGS STAND',
+              style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant, letterSpacing: 0.8, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          for (final line in parts.standing)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('•  ', style: tt.bodyMedium),
+                Expanded(
+                  child: RecapText(line,
+                      people: people,
+                      style: tt.bodyMedium?.copyWith(height: 1.35),
+                      onOpenConstellations: onOpenConstellations),
+                ),
+              ]),
+            ),
+        ]),
+      ),
+  ];
+}
+
+/// "The story so far": one recap of all the earlier books, above them.
+class _StorySoFarTile extends StatelessWidget {
+  final SeriesRecapSeries series;
+  final bool canWrite;
+  final bool expanded;
+
+  /// What is being written right now, or null.
+  final String? step;
+  final bool busy;
+  final String? error;
+  final VoidCallback onToggle;
+  final VoidCallback onWrite;
+  final void Function(int bookId)? onOpenConstellations;
+
+  const _StorySoFarTile({
+    super.key,
+    required this.series,
+    required this.canWrite,
+    required this.expanded,
+    required this.step,
+    required this.busy,
+    required this.error,
+    required this.onToggle,
+    required this.onWrite,
+    required this.onOpenConstellations,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final soFar = series.storySoFar;
+    final numbers = series.earlier.map((b) => b.number).whereType<String>().toList();
+    final range = numbers.length > 1 && numbers.first != numbers.last ? 'Books ${numbers.first} to ${numbers.last}' : null;
+    final withGuide = series.earlier.where((b) => b.hasGuide).length;
+    final missing = series.earlier.where((b) => b.hasGuide && b.recap == null).length;
+    final canStart = canWrite && withGuide >= storySoFarMinBooks;
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: cs.onSurface.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: cs.onSurface.withValues(alpha: 0.08)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onToggle,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+            child: Row(children: [
+              Container(
+                width: 36,
+                height: 50,
+                decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(4)),
+                child: Icon(Icons.auto_stories_rounded, size: 20, color: cs.primary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (range != null)
+                    Text(range.toUpperCase(),
+                        style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant, letterSpacing: 0.8, fontWeight: FontWeight.w600)),
+                  Text('The story so far', style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                ]),
+              ),
+              AnimatedRotation(
+                turns: expanded ? 0.5 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: Icon(Icons.expand_more_rounded, color: cs.onSurfaceVariant),
+              ),
+            ]),
+          ),
+        ),
+        if (expanded)
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: cs.onSurface.withValues(alpha: 0.08)))),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (soFar != null) ...[
+                ...recapBody(recapParts(soFar.text), mergeCasts(series.earlier), cs, tt, onOpenConstellations),
+                const SizedBox(height: 10),
+                Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  ReadAloudButton(text: spokenRecap(soFar.text)),
+                  if (soFar.writtenAt != null)
+                    Text(
+                      'Written ${DateFormat.yMMMd().format(soFar.writtenAt!.toLocal())} · '
+                      'from ${soFar.bookCount} book recap${soFar.bookCount == 1 ? '' : 's'}',
+                      style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  if (soFar.outdated)
+                    Text('A book recap was written or rewritten since.', style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                  if (canStart && soFar.outdated)
+                    OutlinedButton.icon(
+                      onPressed: busy ? null : onWrite,
+                      icon: _icon(Icons.refresh_rounded),
+                      label: Text(step ?? 'Write again'),
+                    ),
+                ]),
+              ] else ...[
+                Text('One recap of all the earlier books together, ending with where things stand now.',
+                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                if (canStart) ...[
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    onPressed: busy ? null : onWrite,
+                    icon: _icon(Icons.auto_awesome_rounded),
+                    label: Text(step ?? 'Write the story so far'),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    missing > 0
+                        ? 'Writes the $missing missing book recap${missing == 1 ? '' : 's'} first. Uses your AI connection, usually a few cents.'
+                        : 'Uses your AI connection once, usually a few cents.',
+                    style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ] else
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      canWrite
+                          ? 'Build story guides for at least two earlier books to write this.'
+                          : 'Someone who can build story guides can write this.',
+                      style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  ),
+              ],
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(error!, style: tt.bodySmall?.copyWith(color: cs.error)),
+                ),
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  Widget _icon(IconData icon) => step != null
       ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
       : Icon(icon, size: 18);
 }

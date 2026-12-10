@@ -1,6 +1,7 @@
 import 'package:absorb/services/api_service.dart';
 import 'package:absorb/stacks/story/series_recap.dart';
 import 'package:absorb/stacks/story/series_recap_card.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -167,5 +168,121 @@ void main() {
     expect(client.calls, contains('content 2'));
     expect(find.text('Prologue'), findsOneWidget);
     expect(find.text('An assassin in white.'), findsOneWidget);
+  });
+
+  group('tappable names', () {
+    SeriesRecapBook castBook(int id, String index, List<StoryCastMember> cast) =>
+        SeriesRecapBook(bookId: id, seriesIndex: index, cast: cast);
+    const tie = StoryCastTie(type: 'parent_of', outgoing: true, symmetric: false, label: 'parent of', otherName: 'Wren');
+
+    test('merges a person across books, newest note, first book per tie', () {
+      final people = mergeCasts([
+        castBook(1, '1', [const StoryCastMember(name: 'Oren Hale', kind: 'character', aliases: ['Oren'], note: 'A captain', ties: [tie])]),
+        castBook(2, '2', [
+          const StoryCastMember(name: 'Oren', kind: 'character', note: 'A traitor', ties: [
+            tie,
+            StoryCastTie(type: 'enemy_of', outgoing: true, symmetric: true, label: 'enemy of', otherName: 'Mara'),
+          ]),
+        ]),
+      ]);
+      expect(people, hasLength(1));
+      expect(people.single.note, 'A traitor');
+      expect(people.single.bookId, 2);
+      expect(people.single.ties.map((t) => '${t.text} ${t.bookNumber}'), ['Parent of Wren 1', 'Enemy of Mara 2']);
+    });
+
+    test('finds whole names, longest first, and leaves shared or short ones plain', () {
+      final people = mergeCasts([
+        castBook(1, '1', const [
+          StoryCastMember(name: 'Oren Hale', kind: 'character', aliases: ['Oren', 'Al']),
+          StoryCastMember(name: 'Mara', kind: 'character'),
+          StoryCastMember(name: 'Wren', kind: 'character', aliases: ['Oren']),
+        ]),
+      ]);
+      final segments = recapSegments("Mara's captain Oren Hale fled. Maraton, Oren and Al stayed.", people);
+      expect(segments.where((s) => s.person != null).map((s) => s.text), ['Mara', 'Oren Hale']);
+      expect(segments.map((s) => s.text).join(), "Mara's captain Oren Hale fled. Maraton, Oren and Al stayed.");
+    });
+  });
+
+  group('the story so far', () {
+    Map<String, dynamic> soFarAnswer({Map<String, dynamic>? storySoFar}) => {
+          'canWrite': true,
+          'series': [
+            {
+              'seriesId': 7,
+              'seriesName': 'The Lantern Road',
+              'seriesIndex': '3',
+              'storySoFar': storySoFar,
+              'earlier': [
+                {
+                  'bookId': 1,
+                  'title': 'The Lantern Keeper',
+                  'seriesIndex': '1',
+                  'hasGuide': true,
+                  'recap': {'text': 'Mara kept the light.', 'writtenAt': '2026-12-06T12:00:00Z', 'outdated': false},
+                  'cast': [
+                    {
+                      'name': 'Mara',
+                      'kind': 'character',
+                      'aliases': [],
+                      'note': 'Keeper of the last lighthouse.',
+                      'ties': [
+                        {'type': 'friend_of', 'outgoing': true, 'symmetric': true, 'label': 'friend of', 'otherName': 'Tomas'},
+                      ],
+                    },
+                  ],
+                },
+                {'bookId': 2, 'title': 'The Salt Bridge', 'seriesIndex': '2', 'hasGuide': true, 'recap': null, 'cast': []},
+              ],
+            },
+          ],
+        };
+
+    testWidgets('writes the missing book recap first, then the story so far', (tester) async {
+      final client = FakeStoryClient(recaps: {3: soFarAnswer()});
+      await tester.pumpWidget(host(SeriesRecapCard(client: client, bookId: 3)));
+      await tester.pumpAndSettle();
+
+      expect(find.text('BOOKS 1 TO 2'), findsOneWidget);
+      await tester.tap(find.text('Write the story so far'));
+      await tester.pumpAndSettle();
+
+      expect(client.calls, containsAllInOrder(['write 2', 'so far 3 7']));
+    });
+
+    testWidgets('an old server shows no story so far', (tester) async {
+      final answer = soFarAnswer();
+      (answer['series'] as List).cast<Map<String, dynamic>>().single.remove('storySoFar');
+      await tester.pumpWidget(host(SeriesRecapCard(client: FakeStoryClient(recaps: {3: answer}), bookId: 3)));
+      await tester.pumpAndSettle();
+      expect(find.text('The story so far'), findsNothing);
+    });
+
+    testWidgets('a name in the story so far opens who they are', (tester) async {
+      final client = FakeStoryClient(recaps: {
+        3: soFarAnswer(storySoFar: {
+          'text': 'In The Lantern Keeper, Mara kept the light.\n\nWhere things stand:\n- Mara is heading north.',
+          'writtenAt': '2026-12-10T10:00:00Z',
+          'outdated': false,
+          'bookCount': 2,
+        }),
+      });
+      await tester.pumpWidget(host(SeriesRecapCard(client: client, bookId: 3)));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('from 2 book recaps'), findsOneWidget);
+      final story = find.textContaining('In The Lantern Keeper', findRichText: true);
+      expect(story, findsOneWidget);
+      TextSpan? mara;
+      tester.widget<RichText>(story).text.visitChildren((span) {
+        if (span is TextSpan && span.text == 'Mara') mara = span;
+        return mara == null;
+      });
+      (mara!.recognizer! as TapGestureRecognizer).onTap!();
+      await tester.pumpAndSettle();
+      expect(find.text('Keeper of the last lighthouse.'), findsOneWidget);
+      expect(find.text('Friend of Tomas'), findsOneWidget);
+    });
   });
 }

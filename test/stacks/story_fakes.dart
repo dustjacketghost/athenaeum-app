@@ -11,6 +11,7 @@ class FakeStoryClient implements StoryClient {
   Map<int, Map<String, dynamic>> recaps;
   Map<int, Map<String, dynamic>> contents;
   Object? writeError;
+  final Map<int, Map<String, dynamic>> writtenRecaps = {};
   int? contentError;
 
   FakeStoryClient({
@@ -56,14 +57,30 @@ class FakeStoryClient implements StoryClient {
   @override
   Future<Map<String, dynamic>> seriesRecap(int bookId) async {
     calls.add('recap $bookId');
-    return recaps[bookId] ?? {'series': [], 'canWrite': false};
+    final answer = recaps[bookId];
+    if (answer == null) return {'series': [], 'canWrite': false};
+    // Like the server, later answers carry the recaps written since.
+    for (final series in (answer['series'] as List? ?? const []).whereType<Map>()) {
+      for (final book in (series['earlier'] as List? ?? const []).whereType<Map>()) {
+        final written = writtenRecaps[book['bookId']];
+        if (written != null) book['recap'] = written;
+      }
+    }
+    return answer;
   }
 
   @override
   Future<Map<String, dynamic>> writeRecap(int bookId) async {
     calls.add('write $bookId');
     if (writeError != null) throw writeError!;
-    return {'text': 'Fresh recap of $bookId.', 'writtenAt': '2026-12-07T05:00:00Z', 'outdated': false};
+    return writtenRecaps[bookId] = {'text': 'Fresh recap of $bookId.', 'writtenAt': '2026-12-07T05:00:00Z', 'outdated': false};
+  }
+
+  @override
+  Future<Map<String, dynamic>> writeStorySoFar(int bookId, int seriesId) async {
+    calls.add('so far $bookId $seriesId');
+    if (writeError != null) throw writeError!;
+    return {'text': 'The story so far of $seriesId.', 'writtenAt': '2026-12-10T05:00:00Z', 'outdated': false, 'bookCount': 2};
   }
 
   @override
