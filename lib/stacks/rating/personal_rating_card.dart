@@ -88,13 +88,14 @@ class PersonalRatingController extends ChangeNotifier {
     // Keeps going after dispose so the latest choice still reaches the server.
     while (_wanted != _acked) {
       final target = _wanted;
+      final account = RatingMemory.accountSource();
       saving = true;
       error = null;
       _notify();
       try {
         await client.save(bookId, target);
         _acked = target;
-        RatingMemory.remember('$bookId', target);
+        RatingMemory.remember('$bookId', target, account: account);
       } catch (e) {
         debugPrint('[Stacks] save rating: $e');
         if (_wanted == target) {

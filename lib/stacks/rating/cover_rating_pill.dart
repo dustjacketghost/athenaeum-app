@@ -3,23 +3,51 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
+import '../status/reading_status.dart';
 import 'personal_rating.dart';
+
+/// A rating saved on this phone, until the server's lists catch up.
+class _SavedRating {
+  final double? stars;
+  final DateTime at;
+  bool confirmed = false;
+  _SavedRating(this.stars, this.at);
+}
 
 /// Ratings the library covers show: the reader's scale, and ratings saved on
 /// this phone since the list was fetched, so a cover updates right after
-/// rating a book.
+/// rating a book. Saved ratings are kept per account, and give way once a
+/// list shows the same rating (so later website changes show) or after
+/// [savedFor].
 class RatingMemory {
   RatingMemory._();
 
+  static const savedFor = Duration(minutes: 15);
   static final ValueNotifier<RatingScale> scale = ValueNotifier(RatingScale.five);
-  static final ValueNotifier<Map<String, double?>> saved = ValueNotifier(const {});
+  static final ValueNotifier<int> saved = ValueNotifier(0);
+  static final Map<String, _SavedRating> _saved = {};
   static int _session = 0;
+  static String Function() accountSource = () => ReadStatusMemory.accountKey();
+  static DateTime Function() clock = DateTime.now;
 
   static void rememberScale(RatingScale value) => scale.value = value;
 
-  /// [stars] null means the rating was cleared.
-  static void remember(String bookId, double? stars) {
-    saved.value = {...saved.value, bookId: stars};
+  /// [stars] null means the rating was cleared. [account] is the account the
+  /// save was made in, taken when it started.
+  static void remember(String bookId, double? stars, {String? account}) {
+    _saved['${account ?? accountSource()}|$bookId'] = _SavedRating(stars, clock());
+    saved.value++;
+  }
+
+  /// The rating to show for [bookId], given the one its list came with.
+  static double? shown(String bookId, double? listed) {
+    final entry = _saved['${accountSource()}|$bookId'];
+    if (entry == null || entry.confirmed) return listed;
+    if (entry.stars == listed || clock().difference(entry.at) > savedFor) {
+      entry.confirmed = true;
+      return listed;
+    }
+    return entry.stars;
   }
 
   /// Loads the reader's scale, trying again a few times while the server
@@ -51,7 +79,10 @@ class RatingMemory {
   static void reset() {
     _session++;
     scale.value = RatingScale.five;
-    saved.value = const {};
+    _saved.clear();
+    saved.value = 0;
+    accountSource = () => 'test';
+    clock = DateTime.now;
   }
 }
 
@@ -59,11 +90,10 @@ class RatingMemory {
 /// null when the book is unrated.
 double? coverRating(Map<String, dynamic> item) {
   if (item['bookOrbit'] is! Map) return null;
-  final id = item['id'];
-  final memory = RatingMemory.saved.value;
-  if (id is String && memory.containsKey(id)) return memory[id];
   final value = (item['bookOrbit'] as Map)['rating'];
-  return value is num && value > 0 ? value.toDouble() : null;
+  final listed = value is num && value > 0 ? value.toDouble() : null;
+  final id = item['id'];
+  return id is String ? RatingMemory.shown(id, listed) : listed;
 }
 
 /// The website's star color for a rating, by whole stars.

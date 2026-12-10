@@ -46,6 +46,48 @@ void main() {
     expect(coverRating(book('2', 4.25)), 4.25);
   });
 
+  test('saved ratings belong to the account they were made in', () {
+    RatingMemory.accountSource = () => 'a';
+    RatingMemory.remember('1', 3);
+    expect(coverRating(book('1', 4.25)), 3);
+    RatingMemory.accountSource = () => 'b';
+    expect(coverRating(book('1', 4.25)), 4.25);
+    RatingMemory.remember('1', 2, account: 'a');
+    expect(coverRating(book('1', 4.25)), 4.25);
+  });
+
+  test('a saved rating gives way once a list shows it, so later website changes show', () {
+    RatingMemory.remember('1', 3);
+    expect(coverRating(book('1', 2)), 3);
+    expect(coverRating(book('1', 3)), 3);
+    expect(coverRating(book('1', 4)), 4);
+  });
+
+  test('a saved rating gives way after a while even if no list caught up', () {
+    var now = DateTime(2026, 12, 10, 12);
+    RatingMemory.clock = () => now;
+    RatingMemory.remember('1', 3);
+    expect(coverRating(book('1', 2)), 3);
+    now = now.add(RatingMemory.savedFor + const Duration(seconds: 1));
+    expect(coverRating(book('1', 4)), 4);
+  });
+
+  test('the rating card keeps the known scale when the server cannot say', () async {
+    RatingMemory.rememberScale(RatingScale.tenPoint);
+    final down = BookOrbitRatingClient(BookOrbitApiService(
+      baseUrl: 'http://orbit.test',
+      token: '',
+      httpClient: MockClient((req) async => http.Response('{}', 500)),
+    ));
+    expect(await down.scale(), 'ten');
+    final up = BookOrbitRatingClient(BookOrbitApiService(
+      baseUrl: 'http://orbit.test',
+      token: '',
+      httpClient: MockClient((req) async => http.Response('{"settings":{"ratingScale":"five"}}', 200)),
+    ));
+    expect(await up.scale(), 'five');
+  });
+
   test('star colors follow the website by whole stars', () {
     expect(coverRatingColor(0.5), const Color(0xFFDC2626));
     expect(coverRatingColor(2), const Color(0xFFEA580C));
