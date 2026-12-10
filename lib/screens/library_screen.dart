@@ -53,6 +53,7 @@ import '../services/server_backend.dart';
 import '../services/user_account_service.dart';
 import '../l10n/app_localizations.dart';
 import 'smart_scope_editor_screen.dart';
+import '../stacks/rating/cover_rating_pill.dart';
 import '../widgets/new_list_flow.dart';
 import '../widgets/cover_glow.dart';
 
@@ -798,6 +799,7 @@ class LibraryScreenState extends State<LibraryScreen>
     _loadBookRequests();
     SocketService().addAuthorsChangedListener(_onAuthorsChanged);
     SocketService().addItemRemovedListener(_onItemRemoved);
+    RatingMemory.saved.addListener(_onRatingSaved);
   }
 
   // A book deleted on the server or added to a library out of Book Dock
@@ -1355,6 +1357,22 @@ class LibraryScreenState extends State<LibraryScreen>
     }
   }
 
+  /// Under Rated or Not rated, a book whose rating was just saved or cleared
+  /// no longer fits the filter, so it leaves the grid without a reload.
+  void _onRatingSaved() {
+    if (!mounted) return;
+    final rated = switch (_filter) {
+      LibraryFilter.rated => true,
+      LibraryFilter.notRated => false,
+      _ => null,
+    };
+    if (rated == null) return;
+    final before = _items.length;
+    _items.removeWhere((item) => !matchesRatedFilter(item, rated: rated));
+    final gone = before - _items.length;
+    if (gone > 0) setState(() => _totalItems = max(0, _totalItems - gone));
+  }
+
   @override
   void dispose() {
     NativeTabBar.active.removeListener(_onGlassNavChanged);
@@ -1363,6 +1381,7 @@ class LibraryScreenState extends State<LibraryScreen>
     if (_glassPillSignature != null) unawaited(NativeTabBar.removePill());
     SocketService().removeAuthorsChangedListener(_onAuthorsChanged);
     SocketService().removeItemRemovedListener(_onItemRemoved);
+    RatingMemory.saved.removeListener(_onRatingSaved);
     _authorsRefreshDebounce?.cancel();
     _debounce?.cancel();
     _searchController.dispose();
@@ -1520,6 +1539,7 @@ class LibraryScreenState extends State<LibraryScreen>
           filter: filter,
           collapseSeries:
               _collapseSeries && !useClientFilter && !lib.isPodcastLibrary,
+          keepEditions: filterDownloaded,
         );
         if (result == null) {
           debugPrint('[LibPage] fetch-all page=$fetchPage failed, showing '

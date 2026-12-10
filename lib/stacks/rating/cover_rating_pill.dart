@@ -96,6 +96,10 @@ double? coverRating(Map<String, dynamic> item) {
   return id is String ? RatingMemory.shown(id, listed) : listed;
 }
 
+/// Whether [item] still belongs under the Rated filter ([rated] true) or the
+/// Not rated filter (false), counting ratings saved since the list loaded.
+bool matchesRatedFilter(Map<String, dynamic> item, {required bool rated}) => (coverRating(item) != null) == rated;
+
 /// The website's star color for a rating, by whole stars.
 Color coverRatingColor(double stars) {
   final r = stars.round();

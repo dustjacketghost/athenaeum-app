@@ -90,9 +90,11 @@ class ReleaseDayAlerts {
 
   static Future<void> _show(List<ReleaseDayAlert> alerts) async {
     final plugin = FlutterLocalNotificationsPlugin();
-    await plugin
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-        ?.createNotificationChannel(const AndroidNotificationChannel(
+    final android = plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    // Blocked notifications would be remembered as sent and never come back
+    // once they are allowed, so leave them for a later check.
+    if (await android?.areNotificationsEnabled() == false) throw StateError('notifications are turned off');
+    await android?.createNotificationChannel(const AndroidNotificationChannel(
           channelId,
           channelName,
           description: channelDescription,

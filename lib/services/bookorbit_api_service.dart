@@ -1802,6 +1802,9 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     final desc = q['desc'] == '1';
     final sort = q['sort'];
     final collapse = q['collapseseries'] == '1';
+    // The Downloaded filter checks each edition's own download, so it needs
+    // every edition rather than one card per linked group.
+    final keepEditions = q['keepeditions'] == '1';
     final filter = q['filter'];
     final t = await _translateFilter(filter);
 
@@ -1848,7 +1851,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
           'pagination': {'page': p, 'size': size},
           if (collapse) 'collapseSeries': true,
           // Linked editions show as one card, like the website.
-          'collapseLinked': true,
+          if (!keepEditions) 'collapseLinked': true,
           if (t.q != null) 'q': t.q,
         };
 
@@ -1943,6 +1946,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     try {
       final detail = _details[k] ?? await _detail('${card['id']}');
       return BookOrbitMapper.item(
+        card: card,
         detail: detail,
         manifest: _manifests[k],
         libraryId: libraryId ?? _bookLibrary[k],

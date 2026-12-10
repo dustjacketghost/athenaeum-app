@@ -304,7 +304,9 @@ Future<void> _checkAndNotify({bool inApp = false}) async {
 
   final plugin = FlutterLocalNotificationsPlugin();
   if (api.isBookOrbit) await _checkServerNotifications(api, plugin);
-  if (api is BookOrbitApiService) await ReleaseDayAlerts.check(api.stacksNewReleases);
+  if (api is BookOrbitApiService) {
+    await ReleaseDayAlerts.check(() => api.stacksNewReleases(includeHidden: true));
+  }
   if (subscribed.isEmpty) return;
 
   const channel = AndroidNotificationChannel(
