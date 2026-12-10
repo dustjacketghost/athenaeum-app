@@ -1560,6 +1560,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cardScrubbersLockedSubtitle => 'Progress is shown without seeking';
 
   @override
+  String get bookBarChapterMarks => 'Chapter marks';
+
+  @override
+  String get bookBarChapterMarksSubtitle =>
+      'Show where each chapter ends on the book progress bar';
+
+  @override
+  String get chapterButtonsOnBar => 'Chapter buttons on the chapter bar';
+
+  @override
+  String get chapterButtonsOnBarSubtitle =>
+      'Put previous and next chapter at the ends of the chapter bar';
+
+  @override
+  String get chapterButtonsOnBarHint => 'Make room for the skip buttons';
+
+  @override
+  String get chapterButtonsOnBarHintSubtitle =>
+      'The chapter buttons can sit at the ends of the chapter bar instead';
+
+  @override
+  String get chapterButtonsOnBarHintAction => 'Move them';
+
+  @override
   String get speedAdjustedTime => '变速后时间';
 
   @override
@@ -2444,6 +2468,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get breqOpenBook => 'Open book';
+
+  @override
+  String get breqInLibraryAction => 'Already in the library';
+
+  @override
+  String get breqInLibraryTitle => 'Already in the library';
+
+  @override
+  String get breqInLibraryBody =>
+      'Pick the book that fills this request. The request is closed and any download for it is stopped.';
+
+  @override
+  String get breqInLibraryNothing => 'No books found';
+
+  @override
+  String get breqInLibraryConfirm => 'Close request';
+
+  @override
+  String get breqInLibraryToast => 'Request closed';
 
   @override
   String get breqCancelConfirm =>
@@ -4209,6 +4252,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sessionAdd => 'Add session';
 
   @override
+  String sessionListenedFor(String duration) {
+    return 'Listened $duration';
+  }
+
+  @override
+  String sessionReadFor(String duration) {
+    return 'Read $duration';
+  }
+
+  @override
   String get sessionStartLabel => 'Started at';
 
   @override
@@ -5057,6 +5110,29 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cardBackgroundSolid => 'Solid';
+
+  @override
+  String get cardBackgroundTonal => 'Tonal';
+
+  @override
+  String get watchVersionMismatchTitle => 'Watch and phone don\'t match';
+
+  @override
+  String get watchVersionOlderBody =>
+      'Absorb on your watch is older than on this phone. Turn on Auto update in the watch app\'s settings, or install the new watch app.';
+
+  @override
+  String get watchVersionNewerBody =>
+      'Absorb on your watch is newer than on this phone. Update Absorb on this phone so the two match.';
+
+  @override
+  String get cardBackgroundHydroDip => 'Hydro dip';
+
+  @override
+  String get cardBackgroundSoak => 'Soak';
+
+  @override
+  String get cardBackgroundSoakIn => 'Soak in';
 
   @override
   String get cardSwipeStyle => 'Card swipe style';
@@ -10308,6 +10384,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get readerAutoScrollStarted => 'Auto scroll started';
 
   @override
+  String get readerAutoScrollLook => 'Auto scroll look';
+
+  @override
+  String get readerAutoScrollLookHint =>
+      'Rolling blind paints the next page over this one from the top down. Disappearing Ink writes the page in at your reading speed and fades it out behind.';
+
+  @override
+  String get readerAutoScrollLookBlind => 'Rolling blind';
+
+  @override
   String get readerAutoScrollPaused => 'Paused - press and hold to stop';
 
   @override
@@ -10439,6 +10525,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get readerFontRemove => 'Remove download';
+
+  @override
+  String get readerServerFonts => 'From your server';
+
+  @override
+  String get readerFontTooLarge => 'Too large to use in the reader';
 
   @override
   String readerFontDownloadFailed(String font) {
@@ -11448,6 +11540,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get readAlongFollowSentence => 'Sentence';
 
   @override
+  String get readAlongStyle => 'Highlight style';
+
+  @override
+  String get readAlongStyleHint =>
+      'Classic colors the words as they are read. Disappearing Ink writes them onto the page as they are read and fades them out behind';
+
+  @override
+  String get readAlongStyleClassic => 'Classic';
+
+  @override
+  String get readAlongStyleInk => 'Disappearing Ink';
+
+  @override
   String get readAlongColor => 'Read along color';
 
   @override
@@ -11860,8 +11965,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get boUserPasswordLink => 'Send password link';
 
   @override
-  String get boUserPasswordLinkSubtitle =>
-      'A link to set a new password, valid for 15 minutes';
+  String get boUserPasswordLinkSubtitle => 'A link to set a new password';
 
   @override
   String get boUserExternal =>
@@ -11894,6 +11998,11 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String boUserLinkBody(String name) {
     return 'Share this link with $name. It lets them set a password and works for 15 minutes.';
+  }
+
+  @override
+  String boUserLinkBodyUntil(String name, String time) {
+    return 'Share this link with $name. It lets them set a password and works until $time.';
   }
 
   @override
@@ -11947,6 +12056,11 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String boPasswordShareDescription(String username) {
     return 'Send this link or have $username scan the QR code to choose a password and sign in to Absorb. It works for 15 minutes.';
+  }
+
+  @override
+  String boPasswordShareDescriptionUntil(String username, String time) {
+    return 'Send this link or have $username scan the QR code to choose a password and sign in to Absorb. It works until $time.';
   }
 
   @override
@@ -12992,6 +13106,10 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get readAlongWhyNotMounted =>
       'BookOrbit\'s read along worker can\'t reach this library\'s folder.';
+
+  @override
+  String get readAlongWhyReadOnly =>
+      'This library is read only, so BookOrbit can\'t add a read along to it.';
 
   @override
   String get readAlongWhyRunning =>

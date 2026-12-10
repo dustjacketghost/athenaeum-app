@@ -34,6 +34,7 @@ import 'admin_screen.dart';
 import 'admin_api_keys_screen.dart';
 import 'admin_rmab_screen.dart';
 import 'book_requests_screen.dart';
+import 'car_mode_screen.dart';
 import '../widgets/rmab_config_sheet.dart'
     show showRmabConfigSheet, kRmabBaseUrlKey, kRmabApiTokenKey, kRmabLegacyUrlKey;
 import '../widgets/rmab_search_results_sheet.dart';
@@ -86,6 +87,7 @@ import '../widgets/whats_new_prompt.dart';
 import '../services/review_service.dart';
 import '../services/settings_sync_service.dart';
 import '../services/update_checker_service.dart';
+import '../services/watch_update_service.dart';
 import '../widgets/update_dialog.dart';
 import '../widgets/overlay_toast.dart';
 import '../widgets/tints.dart';
@@ -123,6 +125,18 @@ class AppShell extends StatefulWidget {
     final inst = _AppShellState._instance;
     if (inst == null) return false;
     inst._openSearch();
+    return true;
+  }
+
+  /// Open the stats page over whatever is showing. Used by the stats widget.
+  /// Returns false when the shell isn't mounted yet so callers can retry
+  /// during cold start.
+  static bool openStatsGlobal() {
+    final inst = _AppShellState._instance;
+    if (inst == null) return false;
+    final nav = rootNavigatorKey.currentState;
+    if (nav != null && nav.canPop()) nav.popUntil((r) => r.isFirst);
+    inst._openStats();
     return true;
   }
 
@@ -856,16 +870,29 @@ class _AppShellState extends State<AppShell>
     }
   }
 
-  static const _isGithubBuild = bool.fromEnvironment('GITHUB_BUILD');
-
   void _checkForUpdate() async {
-    if (AppPlatform.lacksPhonePlugins || !_isGithubBuild) return;
+    if (!UpdateCheckerService.updatesFromGitHub) return;
     final includePreReleases = await PlayerSettings.getIncludePreReleases();
+    final watch = WatchUpdateService.sync();
     final info = await UpdateCheckerService.check(
       includePreReleases: includePreReleases,
     );
-    if (info == null || !mounted) return;
-    await UpdateDialog.show(context, info);
+    if (!mounted) return;
+    if (info != null) {
+      await UpdateDialog.show(context, info);
+      return;
+    }
+    final mismatch = await watch;
+    if (mismatch == null || !mounted) return;
+    final l = AppLocalizations.of(context)!;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.watchVersionMismatchTitle),
+        content: Text(mismatch.watchIsOlder ? l.watchVersionOlderBody : l.watchVersionNewerBody),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.ok))],
+      ),
+    );
   }
 
   void _onServerUpdateChanged() {
@@ -1006,8 +1033,10 @@ class _AppShellState extends State<AppShell>
     // see it: audio started from the reader (Find in audiobook with "Keep
     // reading", volume-key play) must not pop the full player underneath it.
     if (context.read<LibraryProvider>().readerQuiet) return;
+    // Car mode is a route above this shell too, and is its own player.
+    if (CarModeScreen.open > 0) return;
     final enabled = await PlayerSettings.getFullScreenPlayer();
-    if (!enabled) return;
+    if (!enabled || CarModeScreen.open > 0) return;
     await _openExpandedPlayer();
   }
 

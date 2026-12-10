@@ -3912,6 +3912,55 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   }
 
   @override
+  Future<List<ReaderFontFile>?> readerFontFiles() async {
+    final List<dynamic> shared;
+    try {
+      shared = (await _boGet('/server-fonts') as List<dynamic>?) ?? const [];
+    } catch (e) {
+      debugPrint('[BookOrbit] server fonts could not be listed: $e');
+      return null;
+    }
+    // Families the account hid in BookOrbit's own font list stay hidden here.
+    var hidden = const <String>{};
+    try {
+      final prefs = await _boGet('/user-preferences/server-fonts');
+      final settings = prefs is Map ? prefs['settings'] : null;
+      final names = settings is Map ? settings['hiddenFamilies'] : null;
+      if (names is List) hidden = names.whereType<String>().toSet();
+    } catch (e) {
+      debugPrint('[BookOrbit] hidden server fonts could not be read, showing all: $e');
+    }
+    var own = const <dynamic>[];
+    try {
+      own = (await _boGet('/fonts') as List<dynamic>?) ?? const [];
+    } catch (e) {
+      debugPrint('[BookOrbit] the account\'s own fonts could not be listed: $e');
+    }
+    return [
+      for (final f in shared)
+        if (ReaderFontFile.fromJson(f, scope: 'server') case final file? when !hidden.contains(file.family)) file,
+      for (final f in own)
+        if (ReaderFontFile.fromJson(f, scope: 'user') case final file?) file,
+    ];
+  }
+
+  @override
+  Future<Uint8List?> readerFontFile(ReaderFontFile file) async {
+    final path = file.scope == 'user' ? '/fonts/${file.id}/file' : '/server-fonts/${file.id}/file';
+    try {
+      final r = await super._authGet(_boUri(path), timeout: const Duration(seconds: 90));
+      if (r.statusCode != 200 || r.bodyBytes.isEmpty) {
+        debugPrint('[BookOrbit] font file ${file.scope}/${file.id}: HTTP ${r.statusCode}, ${r.bodyBytes.length} bytes');
+        return null;
+      }
+      return r.bodyBytes;
+    } catch (e) {
+      debugPrint('[BookOrbit] font file ${file.scope}/${file.id}: $e');
+      return null;
+    }
+  }
+
+  @override
   Future<({List<BookRequest> items, int total})?> bookRequests({
     bool all = false,
     int page = 1,
@@ -4178,6 +4227,46 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     } catch (e) {
       debugPrint('[BookOrbit] grab for request $id: $e');
       return (request: null, error: null);
+    }
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> bookRequestLibraryMatches(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) return const [];
+    try {
+      final res = await _boPost('/books/query', {
+        'q': q,
+        'sort': [{'field': 'title', 'dir': 'asc'}],
+        'pagination': {'page': 0, 'size': 20},
+      }) as Map<String, dynamic>;
+      return (res['items'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map((card) => _cardItem(card))
+          .toList();
+    } catch (e) {
+      debugPrint('[BookOrbit] library search for a request: $e');
+      return const [];
+    }
+  }
+
+  @override
+  Future<({bool ok, BookRequest? request, String? error})> closeBookRequestWithBook(int id, String bookId) async {
+    final matched = int.tryParse(bookId);
+    if (matched == null) return (ok: false, request: null, error: null);
+    try {
+      final res = await _boPost('/admin/book-requests/$id/fulfill', {'matchedBookId': matched});
+      return (
+        ok: true,
+        request: res is Map && res['id'] is num ? BookRequest(Map<String, dynamic>.from(res)) : null,
+        error: null,
+      );
+    } on _BoHttpError catch (e) {
+      debugPrint('[BookOrbit] close request $id with book $bookId: ${e.status} ${e.message}');
+      return (ok: false, request: null, error: e.serverMessage);
+    } catch (e) {
+      debugPrint('[BookOrbit] close request $id with book $bookId: $e');
+      return (ok: false, request: null, error: null);
     }
   }
 

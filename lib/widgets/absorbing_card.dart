@@ -24,6 +24,7 @@ import '../stacks/listening/listening_spot.dart';
 import '../services/lyrics_service.dart';
 import 'lyrics_overlay.dart';
 import 'card_edge_progress_bar.dart';
+import 'cover_pattern.dart';
 import 'card_progress_bar.dart';
 import 'card_playback_controls.dart';
 import 'card_buttons.dart';
@@ -187,6 +188,11 @@ class AbsorbingCardState extends State<AbsorbingCard> with AutomaticKeepAliveCli
   ui.Image? _blurredCover; // Precached blurred background
   String? _blurredCoverIdentity;
   String? _pendingBlurIdentity;
+  ui.Image? _pattern;
+  // What the pattern on show, and the one being drawn, were made for: the
+  // cover, the theme's brightness and the color settings.
+  String? _patternKey;
+  String? _pendingPatternKey;
   // Mean brightness of the blurred cover's top strip, which is what the
   // progress row is drawn on. Null until the blur is ready, or when the card
   // isn't using the blurred background at all.
@@ -196,6 +202,7 @@ class AbsorbingCardState extends State<AbsorbingCard> with AutomaticKeepAliveCli
   bool _iconsOnly = false;
   bool _moreInline = false;
   bool _rectangleCovers = false;
+  bool _chapterButtonsOnBar = false;
   bool _coverPlayButton = false;
   // TVs get the plain cover color: the blurred cover is too much for their
   // graphics to move smoothly.
@@ -490,6 +497,9 @@ class AbsorbingCardState extends State<AbsorbingCard> with AutomaticKeepAliveCli
       if (AppPlatform.isTv) return;
       if (mounted && v != _cardBackground) setState(() => _cardBackground = v);
     });
+    PlayerSettings.getChapterButtonsOnBar().then((v) {
+      if (mounted && v != _chapterButtonsOnBar) setState(() => _chapterButtonsOnBar = v);
+    });
     _loadSavedSpeed();
   }
 
@@ -652,6 +662,10 @@ class AbsorbingCardState extends State<AbsorbingCard> with AutomaticKeepAliveCli
       _blurredCover = null;
       _blurredCoverIdentity = null;
       _pendingBlurIdentity = null;
+      _pattern?.dispose();
+      _pattern = null;
+      _patternKey = null;
+      _pendingPatternKey = null;
       _coverTopLuminance = null;
       _fetchedChapters = null;
       _fetchedEbookFile = null;
@@ -687,6 +701,7 @@ class AbsorbingCardState extends State<AbsorbingCard> with AutomaticKeepAliveCli
     widget.player.removeListener(_onSpeedMaybeChanged);
     _chapterTrackSub?.cancel();
     _blurredCover?.dispose();
+    _pattern?.dispose();
     _edgeBarExpanded.dispose();
     super.dispose();
   }
@@ -857,6 +872,62 @@ class AbsorbingCardState extends State<AbsorbingCard> with AutomaticKeepAliveCli
     }
   }
 
+  String _patternKeyFor(String coverIdentity, bool dark, int soakStep) {
+    final manual = colorSourceNotifier.value == 'manual' && useColorEverywhereNotifier.value;
+    return '$_cardBackground|$coverIdentity|$dark|${trueCoverColorsNotifier.value}|'
+        '${manual ? manualSeedNotifier.value.toARGB32() : ''}|$soakStep';
+  }
+
+  /// Draws the hydro dip or soak background for the cover on
+  /// show, once per cover, theme brightness and color setting, and for the
+  /// spreading soak once more each time the book gets a step further. Until
+  /// it is ready the card shows the one before, or the gradient when there is
+  /// none or the cover can't be read or has no colors.
+  void _ensurePattern(String? coverIdentity, bool dark, double bookProgress) {
+    final provider = _coverProvider;
+    if (coverIdentity == null || provider == null || _coverProviderIdentity != coverIdentity) return;
+    final soakStep = _cardBackground == coverSoakInKind ? coverSoakStep(bookProgress) : 0;
+    final key = _patternKeyFor(coverIdentity, dark, soakStep);
+    if (_patternKey == key || _pendingPatternKey == key) return;
+    _pendingPatternKey = key;
+    _drawPattern(key, _cardBackground, coverIdentity, provider, dark, soakStep / coverSoakSteps);
+  }
+
+  Future<void> _drawPattern(
+    String key,
+    String kind,
+    String coverIdentity,
+    ImageProvider provider,
+    bool dark,
+    double progress,
+  ) async {
+    ui.Image? image;
+    try {
+      final manual = colorSourceNotifier.value == 'manual' && useColorEverywhereNotifier.value;
+      final colors = manual
+          ? [manualSeedNotifier.value]
+          : await CoverPalettes.dominant(coverIdentity, provider);
+      final seed = coverPatternSeed('$_itemId|${_episodeId ?? ''}');
+      image = await buildCoverPattern(kind, colors, seed, dark: dark, progress: progress);
+    } catch (e) {
+      debugPrint('[Card] $kind background failed for $coverIdentity: $e');
+    }
+    // The card moved on to another cover or setting while this was drawn.
+    if (_pendingPatternKey != key || !mounted) {
+      image?.dispose();
+      return;
+    }
+    _pendingPatternKey = null;
+    final previous = _pattern;
+    // A cover that failed or has no colors keeps its key as well, or every
+    // rebuild would try it again.
+    setState(() {
+      _pattern = image;
+      _patternKey = key;
+    });
+    previous?.dispose();
+  }
+
 
   /// The store key the live transcript runs under for this card.
   String get _lyricsKey =>
@@ -881,6 +952,18 @@ class AbsorbingCardState extends State<AbsorbingCard> with AutomaticKeepAliveCli
   /// slot on the Absorbing page, or lifted up and growing into the full
   /// player. It is one widget either way, which is what lets it grow and
   /// shrink with nothing swapped in between.
+  /// The cover's own tone for the card's buttons, when the Expressive look
+  /// is on over the Tonal background. Null leaves the buttons as they are.
+  Color? _buttonTone(BuildContext context) {
+    if (!expressiveNotifier.value || _cardBackground != 'tonal' || PlayerSettings.einkMode) return null;
+    if (widget.presentation == AbsorbingCardPresentation.desktop) return null;
+    final cs = _coverScheme ?? Theme.of(context).colorScheme;
+    return tonalButtonFill(
+      _backgroundCoverColor ?? cs.primary,
+      dark: Theme.of(context).brightness == Brightness.dark,
+    );
+  }
+
   Widget _buildBody(BuildContext context) {
     // E-ink mode: the cover-derived palette renders as washed-out grey, so
     // the card sticks to the monochrome app theme.
@@ -935,6 +1018,8 @@ class AbsorbingCardState extends State<AbsorbingCard> with AutomaticKeepAliveCli
     if (_cardBackground != 'blurred') {
       _ensureCoverScheme(coverUrl, coverIdentity, lib);
     }
+    final patterned = coverPatternKinds.contains(_cardBackground);
+    if (patterned) _ensurePattern(coverIdentity, isDark, bookProgress);
 
     final tt = Theme.of(context).textTheme;
     final mediaHeaders = lib.mediaHeaders;
@@ -967,7 +1052,28 @@ class AbsorbingCardState extends State<AbsorbingCard> with AutomaticKeepAliveCli
             ColoredBox(color: Theme.of(context).colorScheme.surface)
           else if (!desktopPresentation && _cardBackground == 'solid')
             ColoredBox(color: solidCoverBackground(_backgroundCoverColor ?? cs.primary, dark: isDark))
-          else if (!desktopPresentation && _cardBackground == 'gradient')
+          else if (!desktopPresentation && _cardBackground == 'tonal')
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: tonalCoverBackground(_backgroundCoverColor ?? cs.primary, dark: isDark),
+                ),
+              ),
+            )
+          else if (!desktopPresentation && patterned && _pattern != null)
+            RepaintBoundary(
+              child: RawImage(
+                image: _pattern,
+                fit: BoxFit.cover,
+                filterQuality: FilterQuality.medium,
+                width: double.infinity,
+                height: double.infinity,
+              ),
+            )
+          // Also what a pattern shows until it is drawn.
+          else if (!desktopPresentation && (_cardBackground == 'gradient' || patterned))
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -1044,7 +1150,7 @@ class AbsorbingCardState extends State<AbsorbingCard> with AutomaticKeepAliveCli
                             Colors.white.withValues(alpha: 0.7),
                             Colors.white.withValues(alpha: 0.9),
                           ])
-                    : _cardBackground == 'solid'
+                    : _cardBackground == 'solid' || _cardBackground == 'tonal'
                     // The solid shade is already as dark as it should be.
                     ? const [Colors.transparent, Colors.transparent, Colors.transparent]
                     : (isDark
@@ -1243,7 +1349,8 @@ class AbsorbingCardState extends State<AbsorbingCard> with AutomaticKeepAliveCli
                           height: coverH,
                           decoration: OutsideShadowDecoration(
                             borderRadius: BorderRadius.circular(softCardCorners ? 26 : 16),
-                            shadow: BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.15), blurRadius: 20, spreadRadius: -2, offset: const Offset(0, 6)),
+                            // The Tonal background is flat color, and the cover sits flat on it.
+                            shadow: BoxShadow(color: Colors.black.withValues(alpha: _cardBackground == 'tonal' ? 0 : (isDark ? 0.5 : 0.15)), blurRadius: 20, spreadRadius: -2, offset: const Offset(0, 6)),
                           ),
                           child: RepaintBoundary(
                             child: ClipRRect(
@@ -1369,9 +1476,23 @@ class AbsorbingCardState extends State<AbsorbingCard> with AutomaticKeepAliveCli
                   ),
               );
 
+          final chapterStepsOnBar = _chapterButtonsOnBar &&
+              !desktopPresentation &&
+              !AppPlatform.isTv &&
+              (_chapters.isNotEmpty || (_isActive && widget.player.chapters.isNotEmpty));
+          final canStepChapter = _isCastingThis || _isActive;
+          Widget chapterStep(bool next) => CardChapterStepButton(
+                next: next,
+                onTap: !canStepChapter
+                    ? null
+                    : _isCastingThis
+                        ? (next ? cast.skipToNextChapter : cast.skipToPreviousChapter)
+                        : (next ? widget.player.skipToNextChapter : widget.player.skipToPreviousChapter),
+              );
+
           final scrubberBar = Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20 * (1 - edgeG)),
-                  child: CardDualProgressBar(grow: alignG, edgeAlign: edgeG, grownInset: grownInset, player: widget.player, accent: accent, isActive: _isActive, staticProgress: (_isPodcastEpisode && _chapters.isEmpty) ? 0.0 : progress, staticDuration: (_isPodcastEpisode && _chapters.isEmpty) ? widget.player.totalDuration : _effectiveDuration, chapters: _chapters, showBookBar: false, showChapterBar: true, chapterName: (_isPodcastEpisode && _chapters.isEmpty) ? (widget.player.currentEpisodeTitle ?? widget.player.currentTitle ?? _title) : (_episodeId != null && !_isActive ? (_recentEpisode?['title'] as String? ?? _title) : (_chapters.isEmpty ? _title : _chapterName(chapterIdx))), chapterIndex: chapterIdx, totalChapters: totalChapters, itemId: _itemId, compact: compact, libraryId: _resolveLibraryId()),
+                  child: CardDualProgressBar(chapterLeading: chapterStepsOnBar ? chapterStep(false) : null, chapterTrailing: chapterStepsOnBar ? chapterStep(true) : null, grow: alignG, edgeAlign: edgeG, grownInset: grownInset, player: widget.player, accent: accent, isActive: _isActive, staticProgress: (_isPodcastEpisode && _chapters.isEmpty) ? 0.0 : progress, staticDuration: (_isPodcastEpisode && _chapters.isEmpty) ? widget.player.totalDuration : _effectiveDuration, chapters: _chapters, showBookBar: false, showChapterBar: true, chapterName: (_isPodcastEpisode && _chapters.isEmpty) ? (widget.player.currentEpisodeTitle ?? widget.player.currentTitle ?? _title) : (_episodeId != null && !_isActive ? (_recentEpisode?['title'] as String? ?? _title) : (_chapters.isEmpty ? _title : _chapterName(chapterIdx))), chapterIndex: chapterIdx, totalChapters: totalChapters, itemId: _itemId, compact: compact, libraryId: _resolveLibraryId()),
                 );
 
           final controlsRow = Padding(
@@ -1387,6 +1508,7 @@ class AbsorbingCardState extends State<AbsorbingCard> with AutomaticKeepAliveCli
                     libraryId: _resolveLibraryId(),
                     playFocusNode: _tvPlayFocus,
                     grow: growG,
+                    showChapterButtons: !chapterStepsOnBar,
                   ),
                 );
 
@@ -2112,7 +2234,8 @@ class _CardBody extends StatelessWidget {
   const _CardBody(this.state);
 
   @override
-  Widget build(BuildContext context) => state._buildBody(context);
+  Widget build(BuildContext context) =>
+      CardTones(fill: state._buttonTone(context), child: state._buildBody(context));
 }
 
 /// How far the lifted card has grown, 0 at its slot to 1 at full screen.

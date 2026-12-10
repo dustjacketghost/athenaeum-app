@@ -11,6 +11,7 @@ import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
 import '../services/download_service.dart';
+import '../services/home_widget_service.dart';
 import '../services/android_auto_service.dart';
 import '../services/siri_service.dart';
 import '../services/episode_notification_service.dart';
@@ -63,6 +64,7 @@ import '../widgets/theme_presets.dart';
 import '../widgets/color_wheel_picker.dart';
 import '../widgets/absorb_slider.dart';
 import '../widgets/card_scrubber_mode_selector.dart';
+import '../widgets/card_background_picker.dart';
 import '../widgets/overlay_toast.dart';
 import '../widgets/tips_sheet.dart';
 import '../widgets/feature_hint.dart';
@@ -223,9 +225,15 @@ class SettingsScreenState extends State<SettingsScreen> {
   // no define, so it falls through here.
   static String get _flavorLabel => AppPlatform.isWeb
       ? 'Web'
-      : _isDevBuild
-          ? 'Dev'
-          : _isGithubBuild ? 'GitHub' : _isPlayStoreBuild ? 'Play Store' : 'F-Droid';
+      : AppPlatform.isWindows
+          ? 'Windows'
+          : AppPlatform.isMacOS
+              ? 'Mac'
+              : AppPlatform.isLinux
+                  ? 'Linux'
+                  : _isDevBuild
+                      ? 'Dev'
+                      : _isGithubBuild ? 'GitHub' : _isPlayStoreBuild ? 'Play Store' : 'F-Droid';
 
   String _versionLine(AppLocalizations l) {
     final base = AppPlatform.isIOS
@@ -273,6 +281,8 @@ class SettingsScreenState extends State<SettingsScreen> {
   bool _lockSeekBar = false;
   bool _mp3IndexSeeking = false;
   bool _speedAdjustedTime = true;
+  bool _bookBarChapterMarks = false;
+  bool _chapterButtonsOnBar = false;
   int _forwardSkip = 30;
   int _backSkip = 10;
   bool _skipChapterBarrier = true;
@@ -1328,6 +1338,8 @@ class SettingsScreenState extends State<SettingsScreen> {
     final mp3IndexSeek = await PlayerSettings.getMp3IndexSeeking();
     final coverSize = await PlayerSettings.getCoverSize();
     final cardButtonFill = await PlayerSettings.getCardButtonFill();
+    final bookBarChapterMarks = await PlayerSettings.getBookBarChapterMarks();
+    final chapterButtonsOnBar = await PlayerSettings.getChapterButtonsOnBar();
     final flatBackground = await PlayerSettings.getFlatBackground();
     final showAudibleRating = await PlayerSettings.getShowAudibleRating();
     final showSubtitles = await PlayerSettings.getShowSubtitles();
@@ -1506,6 +1518,8 @@ class SettingsScreenState extends State<SettingsScreen> {
       _showSubtitles = showSubtitles;
       _coverSize = coverSize;
       _cardButtonFill = cardButtonFill;
+      _bookBarChapterMarks = bookBarChapterMarks;
+      _chapterButtonsOnBar = chapterButtonsOnBar;
       _coverPlayButton = coverPlay;
       _cardBackground = cardBg;
       _cardSwipeStyle = cardSwipeStyle;
@@ -2568,7 +2582,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(width: 4),
                     Icon(
-                      _isGithubBuild ? Icons.code_rounded : Icons.store_rounded,
+                      _isGithubBuild || AppPlatform.isWindows ? Icons.code_rounded : Icons.store_rounded,
                       size: 14,
                       color: cs.onSurfaceVariant.withValues(alpha: 0.3),
                     ),
@@ -2581,7 +2595,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                   ],
                 )),
 
-                if (_isGithubBuild) ...[
+                if (UpdateCheckerService.updatesFromGitHub) ...[
                   const SizedBox(height: 4),
                   Center(child: TextButton.icon(
                     onPressed: () async {
@@ -3379,23 +3393,16 @@ class SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(l.cardBackground, style: tt.bodyMedium?.copyWith(color: cs.onSurface)),
-              const SizedBox(height: 8),
-              SizedBox(width: double.infinity, child: SegmentedButton<String>(
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(value: 'blurred', icon: const Icon(Icons.blur_on_rounded, size: 18), label: FittedBox(fit: BoxFit.scaleDown, child: Text(l.cardBackgroundBlurred))),
-                  ButtonSegment(value: 'gradient', icon: const Icon(Icons.gradient_rounded, size: 18), label: FittedBox(fit: BoxFit.scaleDown, child: Text(l.cardBackgroundGradient))),
-                  ButtonSegment(value: 'solid', icon: const Icon(Icons.square_rounded, size: 18), label: FittedBox(fit: BoxFit.scaleDown, child: Text(l.cardBackgroundSolid))),
-                  ButtonSegment(value: 'off', icon: const Icon(Icons.block_rounded, size: 18), label: FittedBox(fit: BoxFit.scaleDown, child: Text(l.off))),
-                ],
-                selected: {_cardBackground},
-                onSelectionChanged: _loaded ? (s) {
-                  if (s.isEmpty) return;
-                  setState(() => _cardBackground = s.first);
-                  PlayerSettings.setCardBackground(s.first);
-                } : null,
-                style: const ButtonStyle(visualDensity: VisualDensity.compact),
-              )),
+              const SizedBox(height: 10),
+              CardBackgroundPicker(
+                value: _cardBackground,
+                onChanged: _loaded
+                    ? (v) {
+                        setState(() => _cardBackground = v);
+                        PlayerSettings.setCardBackground(v);
+                      }
+                    : null,
+              ),
             ]),
           ),
           Padding(
@@ -3492,6 +3499,24 @@ class SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
             ),
+          ),
+          SettingsSwitchTile(
+            title: l.bookBarChapterMarks,
+            subtitle: l.bookBarChapterMarksSubtitle,
+            value: _bookBarChapterMarks,
+            onChanged: _loaded ? (v) {
+              setState(() => _bookBarChapterMarks = v);
+              PlayerSettings.setBookBarChapterMarks(v);
+            } : null,
+          ),
+          SettingsSwitchTile(
+            title: l.chapterButtonsOnBar,
+            subtitle: l.chapterButtonsOnBarSubtitle,
+            value: _chapterButtonsOnBar,
+            onChanged: _loaded ? (v) {
+              setState(() => _chapterButtonsOnBar = v);
+              PlayerSettings.setChapterButtonsOnBar(v);
+            } : null,
           ),
           SettingsSwitchTile(
             title: l.speedAdjustedTime,
@@ -4124,7 +4149,7 @@ class SettingsScreenState extends State<SettingsScreen> {
             value: _sleepFadeOut,
             onChanged: _loaded ? (v) {
               setState(() => _sleepFadeOut = v);
-              PlayerSettings.setSleepFadeOut(v);
+              PlayerSettings.setSleepFadeOut(v).then((_) => HomeWidgetService().republishToWatch());
             } : null,
           ),
           Column(
@@ -4138,7 +4163,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                 value: _sleepChime,
                 onChanged: _loaded ? (v) {
                   setState(() => _sleepChime = v);
-                  PlayerSettings.setSleepChime(v);
+                  PlayerSettings.setSleepChime(v).then((_) => HomeWidgetService().republishToWatch());
                 } : null,
               ),
               if (_sleepChime) ...[
@@ -4154,6 +4179,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                         setState(() => _sleepChimeVolume = v);
                         PlayerSettings.setSleepChimeVolume(v);
                       } : null,
+                      onChangeEnd: (_) => HomeWidgetService().republishToWatch(),
                     )),
                     Icon(Icons.volume_up_rounded, size: 18, color: cs.onSurfaceVariant),
                   ]),
@@ -4178,6 +4204,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                     setState(() => _sleepFadeDuration = v.round());
                     PlayerSettings.setSleepFadeDuration(v.round());
                   } : null,
+                  onChangeEnd: (_) => HomeWidgetService().republishToWatch(),
                 )),
               ]),
             ),
@@ -4427,7 +4454,8 @@ class SettingsScreenState extends State<SettingsScreen> {
             onInfo: () => _showInfo(Wording.of(context).deleteAbsorbedDownloadsInfoTitle, l.deleteAbsorbedDownloadsInfoContent),
             onChanged: _loaded ? (v) {
               setState(() => _rollingDownloadDeleteFinished = v);
-              PlayerSettings.setRollingDownloadDeleteFinished(v);
+              PlayerSettings.setRollingDownloadDeleteFinished(v)
+                  .then((_) => HomeWidgetService().republishToWatch());
             } : null,
           ),
         ],
@@ -5102,7 +5130,7 @@ class SettingsScreenState extends State<SettingsScreen> {
               } : null,
             ),
           ],
-          if (_isGithubBuild) ...[
+          if (UpdateCheckerService.updatesFromGitHub) ...[
             SettingsSwitchTile(
               title: l.includePreReleases,
               subtitle: _includePreReleases
@@ -5321,6 +5349,19 @@ class SettingsScreenState extends State<SettingsScreen> {
                 : null,
           ),
           if (_longSkipButtons) ...[
+            if (_loaded && !_chapterButtonsOnBar)
+              SettingsTile(
+                icon: Icons.lightbulb_outline_rounded,
+                title: l.chapterButtonsOnBarHint,
+                subtitle: l.chapterButtonsOnBarHintSubtitle,
+                trailing: FilledButton.tonal(
+                  onPressed: () {
+                    setState(() => _chapterButtonsOnBar = true);
+                    PlayerSettings.setChapterButtonsOnBar(true);
+                  },
+                  child: Text(l.chapterButtonsOnBarHintAction),
+                ),
+              ),
             SettingsSliderTile(
               title: l.longSkipBack,
               value: l.minutesValue(_longBackSkip ~/ 60),

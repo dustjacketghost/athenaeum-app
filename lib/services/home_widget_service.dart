@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show Brightness, Color, ColorScheme;
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:http/http.dart' as http;
@@ -12,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../main.dart' show rootNavigatorKey;
 import '../providers/library_provider.dart';
+import '../screens/app_shell.dart';
 
 import 'audio_player_service.dart';
 import 'api_service.dart';
@@ -73,6 +75,10 @@ class HomeWidgetService {
   // previous day (or, since the week is Sun-Sat, a previous week) shows a total
   // that should have reset.
   String? _statsBaseDay;
+  // This week's seconds per day as of the last fetch, week start first, and
+  // where today sits in it.
+  List<int> _weekDaysBase = List.filled(7, 0);
+  int _todayIndex = 0;
 
   /// Call after AudioPlayerService is initialized to start pushing state.
   Future<void> init() async {
@@ -357,8 +363,19 @@ class HomeWidgetService {
             Map<String, dynamic>.from(uri.queryParameters),
           );
           break;
+        case '/stats':
+          _handleOpenStats();
+          break;
       }
     }
+  }
+
+  Future<void> _handleOpenStats() async {
+    for (int i = 0; i < 20; i++) {
+      if (AppShell.openStatsGlobal()) return;
+      await Future.delayed(const Duration(milliseconds: 250));
+    }
+    debugPrint('[StatsWidget] open stats: app shell never became ready');
   }
 
   /// Public entry point for cold-start resume of the last-played item.
@@ -905,7 +922,14 @@ class HomeWidgetService {
     final themeColor = await PlayerSettings.getColorSource() == 'manual'
         ? await PlayerSettings.getManualSeedColor()
         : (await PlayerSettings.getCoverSeedColor() ?? 0xFF7C6FBF);
-    _pushToWear(player, hasBook, skipBack, skipForward, rewind, skipBarrier, speedAdjusted, sleepAddMinutes, speedPresets, themeColor);
+    final deleteFinished = await PlayerSettings.getRollingDownloadDeleteFinished();
+    final windDown = (
+      fadeOut: await PlayerSettings.getSleepFadeOut(),
+      fadeSec: await PlayerSettings.getSleepFadeDuration(),
+      chime: await PlayerSettings.getSleepChime(),
+      chimeVolume: await PlayerSettings.getSleepChimeVolume(),
+    );
+    _pushToWear(player, hasBook, skipBack, skipForward, rewind, skipBarrier, speedAdjusted, sleepAddMinutes, speedPresets, themeColor, deleteFinished, windDown);
   }
 
   /// Mirror the same snapshot we just wrote to the home widget to the
@@ -922,6 +946,8 @@ class HomeWidgetService {
     int sleepAddMinutes,
     List<double> speedPresets,
     int themeColor,
+    bool deleteFinished,
+    ({bool fadeOut, int fadeSec, bool chime, double chimeVolume}) windDown,
   ) {
     if (!Platform.isAndroid) return;
     final chapterTitle = player.currentChapter?['title'] as String?;
@@ -982,6 +1008,11 @@ class HomeWidgetService {
       themeColor: themeColor,
       coverVersion: hasBook && player.currentItemId != null ? _coverVersion(player.currentItemId!) : 0,
       appIcon: AppIconService.supported ? AppIconService.current.value : null,
+      deleteFinished: deleteFinished,
+      sleepFadeOut: windDown.fadeOut,
+      sleepFadeSec: windDown.fadeSec,
+      sleepChime: windDown.chime,
+      sleepChimeVolume: windDown.chimeVolume,
     );
   }
 
@@ -1160,6 +1191,11 @@ class HomeWidgetService {
       await HomeWidget.saveWidgetData<int>('widget_stats_week', 0);
       await HomeWidget.saveWidgetData<int>('widget_stats_streak', 0);
       await HomeWidget.saveWidgetData<int>('widget_stats_books_year', 0);
+      _weekDaysBase = List.filled(7, 0);
+      await HomeWidget.saveWidgetData<String>(
+        'widget_stats_days',
+        _weekDaysBase.join(','),
+      );
       await _updateStatsWidget();
       _lastStatsFetch = null;
       debugPrint('[StatsWidget] Cleared (account switch or logout)');
@@ -1208,9 +1244,10 @@ class HomeWidgetService {
 
       final dailyMap = _extractDailyMap(stats);
       final today = _todaySeconds(dailyMap).round();
-      final week =
-          _weekSeconds(dailyMap, await PlayerSettings.getStatsWeekStart())
-              .round();
+      final weekStart = await PlayerSettings.getStatsWeekStart();
+      final week = _weekSeconds(dailyMap, weekStart).round();
+      final weekDays = _weekDaySeconds(dailyMap, weekStart);
+      final todayIndex = _daysIntoWeek(DateTime.now(), weekStart);
       final streak = _currentStreak(dailyMap);
       final hidden = (await ScopedPrefs.getStringList(
         'year_hidden_ids',
@@ -1226,6 +1263,8 @@ class HomeWidgetService {
       _localAddedToday = 0;
       _localAddedWeek = 0;
       _statsBaseDay = _dateKey(DateTime.now());
+      _weekDaysBase = weekDays;
+      _todayIndex = todayIndex;
 
       await HomeWidget.saveWidgetData<int>('widget_stats_today', today);
       await HomeWidget.saveWidgetData<int>('widget_stats_week', week);
@@ -1233,6 +1272,18 @@ class HomeWidgetService {
       await HomeWidget.saveWidgetData<int>(
         'widget_stats_books_year',
         booksYear,
+      );
+      await HomeWidget.saveWidgetData<String>(
+        'widget_stats_days',
+        weekDays.join(','),
+      );
+      await HomeWidget.saveWidgetData<int>(
+        'widget_stats_day_index',
+        todayIndex,
+      );
+      await HomeWidget.saveWidgetData<int>(
+        'widget_stats_accent',
+        await _statsAccent(),
       );
       await _updateStatsWidget();
       debugPrint('[StatsWidget] Pushed and updateWidget(StatsWidget) called');
@@ -1270,10 +1321,38 @@ class HomeWidgetService {
         'widget_stats_week',
         _weekBase + _localAddedWeek,
       );
+      // With no fetch yet this run there is nothing to add today onto, and
+      // writing would wipe the earlier days the widget is still showing.
+      if (_statsBaseDay != null) {
+        final days = List<int>.of(_weekDaysBase);
+        days[_todayIndex] = _todayBase + _localAddedToday;
+        await HomeWidget.saveWidgetData<String>(
+          'widget_stats_days',
+          days.join(','),
+        );
+        await HomeWidget.saveWidgetData<int>(
+          'widget_stats_accent',
+          await _statsAccent(),
+        );
+      }
       await _updateStatsWidget();
     } catch (e) {
       debugPrint('[StatsWidget] Local add failed: $e');
     }
+  }
+
+  /// The app's accent as the dark theme shows it, to sit on the widget's
+  /// dark card.
+  Future<int> _statsAccent() async {
+    final seed = await PlayerSettings.getColorSource() == 'manual'
+        ? await PlayerSettings.getManualSeedColor()
+        : (await PlayerSettings.getCoverSeedColor() ?? 0xFF7C6FBF);
+    final accent = ColorScheme.fromSeed(
+      seedColor: Color(seed),
+      brightness: Brightness.dark,
+    ).primary;
+    // Signed, or Android stores an opaque color as a long and getInt throws.
+    return accent.toARGB32().toSigned(32);
   }
 
   Future<ApiService?> _buildApiService() async {
@@ -1369,6 +1448,25 @@ class HomeWidgetService {
           dailyMap, _dateKey(DateTime(now.year, now.month, now.day - i)));
     }
     return total;
+  }
+
+  int _daysIntoWeek(DateTime now, int weekStart) =>
+      (now.weekday % 7 - weekStart + 7) % 7;
+
+  /// Each day of this week, week start first; days still to come are zero.
+  /// Covers the same days as [_weekSeconds].
+  List<int> _weekDaySeconds(Map<String, dynamic> dailyMap, int weekStart) {
+    final now = DateTime.now();
+    final daysIn = _daysIntoWeek(now, weekStart);
+    return [
+      for (int i = 0; i < 7; i++)
+        i > daysIn
+            ? 0
+            : _daySeconds(
+                dailyMap,
+                _dateKey(DateTime(now.year, now.month, now.day - daysIn + i)),
+              ).round(),
+    ];
   }
 
   int _currentStreak(Map<String, dynamic> dailyMap) {

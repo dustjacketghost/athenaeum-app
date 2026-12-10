@@ -23,6 +23,7 @@ import 'bookorbit_media_proxy_stub.dart'
 import 'player_settings.dart';
 import 'bookorbit_chapters.dart';
 import 'read_along_jobs.dart';
+import 'reader_font_service.dart';
 import 'scoped_prefs.dart';
 import 'server_notifications.dart';
 import 'server_backend.dart';
@@ -585,6 +586,14 @@ class ApiService {
   Future<AchievementCatalogue?> achievements({bool fresh = false}) async => null;
   Future<List<AchievementHint>> achievementHints() async => const [];
 
+  /// The reader fonts the server hands out: the ones shared with everyone,
+  /// less any the account hid, then the account's own. Null where the server
+  /// has none to offer or they could not be listed. Only BookOrbit has them.
+  Future<List<ReaderFontFile>?> readerFontFiles() async => null;
+
+  /// One of those files, null when it could not be fetched.
+  Future<Uint8List?> readerFontFile(ReaderFontFile file) async => null;
+
   /// One page of the account's own requests, or everyone's with [all].
   Future<({List<BookRequest> items, int total})?> bookRequests({
     bool all = false,
@@ -641,6 +650,14 @@ class ApiService {
 
   /// Whether this server can hold a picked release for a check.
   Future<bool> canHoldBookRequestForReview() async => false;
+
+  /// Library books that [query] finds, for closing a request with one the
+  /// library already has.
+  Future<List<Map<String, dynamic>>> bookRequestLibraryMatches(String query) async => const [];
+
+  /// Closes a request with a book the library already has.
+  Future<({bool ok, BookRequest? request, String? error})> closeBookRequestWithBook(int id, String bookId) async =>
+      (ok: false, request: null, error: null);
 
   /// Why a downloaded request is waiting for a manual check.
   Future<({BookRequestReview? review, String? error})> bookRequestReview(int id) async =>

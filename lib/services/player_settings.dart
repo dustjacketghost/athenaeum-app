@@ -353,6 +353,18 @@ class PlayerSettings {
     await prefs.setString('readAlongMode', value);
   }
 
+  /// How the words read along is on are lit: 'classic' colors them, and 'ink'
+  /// (Disappearing Ink) writes them onto a blank page and fades them behind.
+  /// Anything else that was once saved here counts as classic.
+  static Future<String> getReadAlongStyle() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('readAlongStyle') == 'ink' ? 'ink' : 'classic';
+  }
+  static Future<void> setReadAlongStyle(String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('readAlongStyle', value);
+  }
+
   /// How far ahead of your ears the playhead runs, in milliseconds, so the
   /// transcript can be held back to match. Bluetooth adds a couple of hundred
   /// milliseconds that the phone's own speaker doesn't, so the two are
@@ -1007,6 +1019,18 @@ class PlayerSettings {
     value ? CardScrubberMode.both : CardScrubberMode.chapter,
   );
 
+  /// Whether the book progress bar on the player card is cut where each
+  /// chapter ends.
+  static Future<bool> getBookBarChapterMarks() => _get('bookBarChapterMarks', false);
+  static Future<void> setBookBarChapterMarks(bool value) =>
+      _set('bookBarChapterMarks', value, notify: true);
+
+  /// Whether the previous and next chapter buttons sit at the ends of the
+  /// chapter bar instead of in the row of skip buttons.
+  static Future<bool> getChapterButtonsOnBar() => _get('chapterButtonsOnBar', false);
+  static Future<void> setChapterButtonsOnBar(bool value) =>
+      _set('chapterButtonsOnBar', value, notify: true);
+
   static Future<bool> getSpeedAdjustedTime() => _get('speedAdjustedTime', true);
   static Future<void> setSpeedAdjustedTime(bool value) =>
       _set('speedAdjustedTime', value, notify: true);
@@ -1476,6 +1500,10 @@ class PlayerSettings {
 
   static Future<double> getEreaderAutoScrollWpm() => _get('ereaderAutoScrollWpm', 250.0);
   static Future<void> setEreaderAutoScrollWpm(double value) => _set('ereaderAutoScrollWpm', value);
+  /// What auto scroll looks like on a paged book: 'blind' rolls the next page
+  /// down over this one, 'ink' is Disappearing Ink at the reading speed.
+  static Future<String> getEreaderAutoScrollLook() => _get('ereaderAutoScrollLook', 'blind');
+  static Future<void> setEreaderAutoScrollLook(String value) => _set('ereaderAutoScrollLook', value);
   static Future<int> getEreaderAutoScrollSleepMinutes() => _get('ereaderAutoScrollSleepMinutes', 30);
   static Future<void> setEreaderAutoScrollSleepMinutes(int value) => _set('ereaderAutoScrollSleepMinutes', value);
 
@@ -1583,10 +1611,18 @@ class PlayerSettings {
   static Future<void> setCoverPlayButton(bool value) =>
       _set('coverPlayButton', value, notify: true);
 
+  static const cardBackgrounds = {'blurred', 'gradient', 'hydrodip', 'soak', 'soakin', 'tonal', 'solid', 'off'};
+
   /// Absorbing-card background style: 'blurred' (cover blur, default), 'gradient'
-  /// (gradient from the extracted cover colors), or 'off' (plain theme surface).
-  static Future<String> getCardBackground() async =>
-      einkMode ? 'off' : await getCardBackgroundRaw();
+  /// (gradient from the extracted cover colors), a pattern drawn from them,
+  /// 'tonal' (the cover's color kept rich), 'solid' (a calm shade of it), or
+  /// 'off' (plain theme surface). A stored style this version
+  /// doesn't have comes back as the default.
+  static Future<String> getCardBackground() async {
+    if (einkMode) return 'off';
+    final stored = await getCardBackgroundRaw();
+    return cardBackgrounds.contains(stored) ? stored : 'blurred';
+  }
 
   /// The stored value, for backup/sync export - the plain getter reports
   /// 'off' while e-ink mode is on, which must not leak into synced settings.

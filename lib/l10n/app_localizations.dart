@@ -2958,6 +2958,48 @@ abstract class AppLocalizations {
   /// **'Progress is shown without seeking'**
   String get cardScrubbersLockedSubtitle;
 
+  /// No description provided for @bookBarChapterMarks.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter marks'**
+  String get bookBarChapterMarks;
+
+  /// No description provided for @bookBarChapterMarksSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show where each chapter ends on the book progress bar'**
+  String get bookBarChapterMarksSubtitle;
+
+  /// No description provided for @chapterButtonsOnBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter buttons on the chapter bar'**
+  String get chapterButtonsOnBar;
+
+  /// No description provided for @chapterButtonsOnBarSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Put previous and next chapter at the ends of the chapter bar'**
+  String get chapterButtonsOnBarSubtitle;
+
+  /// No description provided for @chapterButtonsOnBarHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Make room for the skip buttons'**
+  String get chapterButtonsOnBarHint;
+
+  /// No description provided for @chapterButtonsOnBarHintSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The chapter buttons can sit at the ends of the chapter bar instead'**
+  String get chapterButtonsOnBarHintSubtitle;
+
+  /// No description provided for @chapterButtonsOnBarHintAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Move them'**
+  String get chapterButtonsOnBarHintAction;
+
   /// No description provided for @speedAdjustedTime.
   ///
   /// In en, this message translates to:
@@ -4487,6 +4529,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open book'**
   String get breqOpenBook;
+
+  /// No description provided for @breqInLibraryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in the library'**
+  String get breqInLibraryAction;
+
+  /// No description provided for @breqInLibraryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in the library'**
+  String get breqInLibraryTitle;
+
+  /// No description provided for @breqInLibraryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the book that fills this request. The request is closed and any download for it is stopped.'**
+  String get breqInLibraryBody;
+
+  /// No description provided for @breqInLibraryNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No books found'**
+  String get breqInLibraryNothing;
+
+  /// No description provided for @breqInLibraryConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Close request'**
+  String get breqInLibraryConfirm;
+
+  /// No description provided for @breqInLibraryToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Request closed'**
+  String get breqInLibraryToast;
 
   /// No description provided for @breqCancelConfirm.
   ///
@@ -7554,6 +7632,18 @@ abstract class AppLocalizations {
   /// **'Add session'**
   String get sessionAdd;
 
+  /// No description provided for @sessionListenedFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Listened {duration}'**
+  String sessionListenedFor(String duration);
+
+  /// No description provided for @sessionReadFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Read {duration}'**
+  String sessionReadFor(String duration);
+
   /// No description provided for @sessionStartLabel.
   ///
   /// In en, this message translates to:
@@ -9131,6 +9221,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Solid'**
   String get cardBackgroundSolid;
+
+  /// No description provided for @cardBackgroundTonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Tonal'**
+  String get cardBackgroundTonal;
+
+  /// No description provided for @watchVersionMismatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch and phone don\'t match'**
+  String get watchVersionMismatchTitle;
+
+  /// No description provided for @watchVersionOlderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Absorb on your watch is older than on this phone. Turn on Auto update in the watch app\'s settings, or install the new watch app.'**
+  String get watchVersionOlderBody;
+
+  /// No description provided for @watchVersionNewerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Absorb on your watch is newer than on this phone. Update Absorb on this phone so the two match.'**
+  String get watchVersionNewerBody;
+
+  /// No description provided for @cardBackgroundHydroDip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hydro dip'**
+  String get cardBackgroundHydroDip;
+
+  /// No description provided for @cardBackgroundSoak.
+  ///
+  /// In en, this message translates to:
+  /// **'Soak'**
+  String get cardBackgroundSoak;
+
+  /// No description provided for @cardBackgroundSoakIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Soak in'**
+  String get cardBackgroundSoakIn;
 
   /// No description provided for @cardSwipeStyle.
   ///
@@ -17945,6 +18077,24 @@ abstract class AppLocalizations {
   /// **'Auto scroll started'**
   String get readerAutoScrollStarted;
 
+  /// No description provided for @readerAutoScrollLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto scroll look'**
+  String get readerAutoScrollLook;
+
+  /// No description provided for @readerAutoScrollLookHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Rolling blind paints the next page over this one from the top down. Disappearing Ink writes the page in at your reading speed and fades it out behind.'**
+  String get readerAutoScrollLookHint;
+
+  /// No description provided for @readerAutoScrollLookBlind.
+  ///
+  /// In en, this message translates to:
+  /// **'Rolling blind'**
+  String get readerAutoScrollLookBlind;
+
   /// No description provided for @readerAutoScrollPaused.
   ///
   /// In en, this message translates to:
@@ -18148,6 +18298,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove download'**
   String get readerFontRemove;
+
+  /// No description provided for @readerServerFonts.
+  ///
+  /// In en, this message translates to:
+  /// **'From your server'**
+  String get readerServerFonts;
+
+  /// No description provided for @readerFontTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Too large to use in the reader'**
+  String get readerFontTooLarge;
 
   /// No description provided for @readerFontDownloadFailed.
   ///
@@ -19847,6 +20009,30 @@ abstract class AppLocalizations {
   /// **'Sentence'**
   String get readAlongFollowSentence;
 
+  /// No description provided for @readAlongStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight style'**
+  String get readAlongStyle;
+
+  /// No description provided for @readAlongStyleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic colors the words as they are read. Disappearing Ink writes them onto the page as they are read and fades them out behind'**
+  String get readAlongStyleHint;
+
+  /// No description provided for @readAlongStyleClassic.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic'**
+  String get readAlongStyleClassic;
+
+  /// No description provided for @readAlongStyleInk.
+  ///
+  /// In en, this message translates to:
+  /// **'Disappearing Ink'**
+  String get readAlongStyleInk;
+
   /// No description provided for @readAlongColor.
   ///
   /// In en, this message translates to:
@@ -20570,7 +20756,7 @@ abstract class AppLocalizations {
   /// No description provided for @boUserPasswordLinkSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'A link to set a new password, valid for 15 minutes'**
+  /// **'A link to set a new password'**
   String get boUserPasswordLinkSubtitle;
 
   /// No description provided for @boUserExternal.
@@ -20626,6 +20812,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share this link with {name}. It lets them set a password and works for 15 minutes.'**
   String boUserLinkBody(String name);
+
+  /// No description provided for @boUserLinkBodyUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this link with {name}. It lets them set a password and works until {time}.'**
+  String boUserLinkBodyUntil(String name, String time);
 
   /// No description provided for @boPasswordRules.
   ///
@@ -20704,6 +20896,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Send this link or have {username} scan the QR code to choose a password and sign in to Absorb. It works for 15 minutes.'**
   String boPasswordShareDescription(String username);
+
+  /// No description provided for @boPasswordShareDescriptionUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Send this link or have {username} scan the QR code to choose a password and sign in to Absorb. It works until {time}.'**
+  String boPasswordShareDescriptionUntil(String username, String time);
 
   /// No description provided for @boPasswordShareWarning.
   ///
@@ -22234,6 +22432,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'BookOrbit\'s read along worker can\'t reach this library\'s folder.'**
   String get readAlongWhyNotMounted;
+
+  /// No description provided for @readAlongWhyReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This library is read only, so BookOrbit can\'t add a read along to it.'**
+  String get readAlongWhyReadOnly;
 
   /// No description provided for @readAlongWhyRunning.
   ///
