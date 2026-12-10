@@ -10,18 +10,21 @@ extension StacksStatusApi on BookOrbitApiService {
         return status is String && status.isNotEmpty ? status : 'unread';
       });
 
-  /// The book's details from the server. The app's copy is dropped rather
-  /// than replaced: it is not kept per account, and these may belong to the
-  /// account that was active before a switch. A status the app wrote
+  /// The book's details from the server. They don't go into the app's copy,
+  /// which is not kept per account, since they may belong to the account
+  /// active before a switch; that copy is only marked as due for a reload
+  /// and keeps serving what needs it meanwhile. A status the app wrote
   /// meanwhile makes them a [StaleStatusLook].
   Future<Map<String, dynamic>> _stacksFreshDetail(String itemId) async {
     final writes = BookOrbitApiService._statusWrites[_key(itemId)];
     final d = await _boGet('/books/$itemId') as Map<String, dynamic>;
     if (BookOrbitApiService._statusWrites[_key(itemId)] != writes) throw const StaleStatusLook();
-    BookOrbitApiService._details.remove(_key(itemId));
     BookOrbitApiService._detailAt.remove(_key(itemId));
     return d;
   }
+
+  @visibleForTesting
+  static Map<String, dynamic>? stacksCachedDetail(String itemId) => BookOrbitApiService._details[itemId];
 
   /// The account a position save is for, taken before it starts.
   String _stacksStatusAccount() => ReadStatusMemory.accountKey();

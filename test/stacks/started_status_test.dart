@@ -175,6 +175,24 @@ void main() {
     expect(ReadStatusMemory.of('7'), 'read');
   });
 
+  test('a status picked while a finish is on its way wins', () async {
+    final patch = Completer<void>();
+    final api = BookOrbitApiService(
+      baseUrl: 'http://orbit.test',
+      token: '',
+      httpClient: MockClient((req) async {
+        if (req.method == 'PATCH') await patch.future;
+        return http.Response('{}', 200, headers: {'content-type': 'application/json'});
+      }),
+    );
+    final finish = api.updateProgressFinishedDate('7', DateTime(2026, 12, 9).millisecondsSinceEpoch);
+    await pumpEventQueue();
+    ReadStatusMemory.remember('7', 'skimmed');
+    patch.complete();
+    expect(await finish, isTrue);
+    expect(ReadStatusMemory.of('7'), 'skimmed');
+  });
+
   test('a failed look leaves the status alone', () async {
     final api = BookOrbitApiService(
       baseUrl: 'http://orbit.test',
@@ -266,6 +284,13 @@ void main() {
     server.holdStatusRead = null;
     server.status = 'on_hold';
     expect(await server.api.stacksReadStatus('7'), 'on_hold');
+  });
+
+  test('a fresh look keeps the details copy for what needs it until the reload', () async {
+    expect(await server.api.stacksReadStatus('7'), 'unread');
+    server.status = 'reading';
+    expect(await server.api.stacksReadStatus('7', fresh: true), 'reading');
+    expect(StacksStatusApi.stacksCachedDetail('7'), isNotNull);
   });
 
   test('a fresh look that confirms the status still outranks an older load', () async {
