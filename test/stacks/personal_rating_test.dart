@@ -49,6 +49,19 @@ Future<FakeRating> pump(WidgetTester tester, FakeRating fake, {bool editor = tru
 }
 
 void main() {
+  group('typed rating', () {
+    test('takes 1 to 10 in halves, like the website', () {
+      expect(parseTenPointRating('8.5'), 4.25);
+      expect(parseTenPointRating(' 10 '), 5);
+      expect(parseTenPointRating('1'), 0.5);
+      expect(parseTenPointRating('7,5'), 3.75);
+      expect(parseTenPointRating('8.50'), 4.25);
+      for (final bad in ['7.75', '0.5', '0', '10.5', '11', '', 'abc', '-3', '.5', '8.']) {
+        expect(parseTenPointRating(bad), isNull, reason: bad);
+      }
+    });
+  });
+
   group('scale', () {
     test('ten-point shows points and steps a quarter point', () {
       const s = RatingScale.tenPoint;
@@ -94,37 +107,141 @@ void main() {
   });
 
   group('editor', () {
-    testWidgets('shows ten icons and the saved rating out of 10', (tester) async {
+    testWidgets('out of 10 shows a field with the saved rating instead of stars', (tester) async {
       await pump(tester, FakeRating('ten', 3.875));
       expect(label('7.75/10'), findsOneWidget);
-      expect(find.byIcon(Icons.star_rounded), findsNWidgets(20));
+      expect(find.byIcon(Icons.star_rounded), findsNothing);
+      expect(find.widgetWithText(TextField, '7.75'), findsOneWidget);
     });
 
-    testWidgets('tapping the row saves a quarter-point rating', (tester) async {
+    testWidgets('typing a rating shows it, and Done saves it', (tester) async {
       final fake = await pump(tester, FakeRating('ten'));
       expect(label('Not rated'), findsOneWidget);
-      final row = tester.getRect(find.byType(RatingIcons));
-      final iconsWidth = tester.getSize(find.byType(RatingIcons).first).width;
-      final perIcon = (iconsWidth / 10).clamp(14.0, 34.0);
-      await tester.tapAt(Offset(row.left + perIcon * 7.6, row.center.dy));
+      await tester.enterText(find.byKey(const ValueKey('typed-rating')), '8.5');
+      await tester.pump();
+      expect(label('8.5/10'), findsOneWidget);
+      expect(fake.saves, isEmpty);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      expect(fake.saves, [3.875]);
-      expect(label('7.75/10'), findsOneWidget);
+      expect(fake.saves, [4.25]);
     });
 
-    testWidgets('plus and minus move a quarter, then save', (tester) async {
+    testWidgets('a comma works as the decimal point', (tester) async {
+      final fake = await pump(tester, FakeRating('ten'));
+      await tester.enterText(find.byKey(const ValueKey('typed-rating')), '7,5');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(fake.saves, [3.75]);
+    });
+
+    testWidgets('numbers the website refuses are not saved', (tester) async {
       final fake = await pump(tester, FakeRating('ten', 4));
+      for (final text in ['7.75', '11', '0.5', 'abc']) {
+        await tester.enterText(find.byKey(const ValueKey('typed-rating')), text);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.text('Use a number from 1 to 10 in steps of 0.5, like 8.5'), findsOneWidget, reason: text);
+      }
+      expect(fake.saves, isEmpty);
+      expect(label('8/10'), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('typed-rating')), '9');
+      await tester.pump();
+      expect(find.text('Use a number from 1 to 10 in steps of 0.5, like 8.5'), findsNothing);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(fake.saves, [4.5]);
+    });
+
+    testWidgets('emptying the field removes the rating, and Clear empties it', (tester) async {
+      final fake = await pump(tester, FakeRating('ten', 4));
+      await tester.enterText(find.byKey(const ValueKey('typed-rating')), '');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(fake.saves, [null]);
+      expect(label('Not rated'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const ValueKey('typed-rating')), '6');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clear'));
+      await tester.pumpAndSettle();
+      expect(fake.saves, [null, 3, null]);
+      expect(find.widgetWithText(TextField, '6'), findsNothing);
+    });
+
+    testWidgets('Clear empties a field holding an invalid number', (tester) async {
+      final fake = await pump(tester, FakeRating('ten', 4));
+      await tester.enterText(find.byKey(const ValueKey('typed-rating')), '7.75');
+      await tester.pump();
+      await tester.tap(find.text('Clear'));
+      await tester.pumpAndSettle();
+      expect(fake.saves, [null]);
+      expect(find.widgetWithText(TextField, '7.75'), findsNothing);
+    });
+
+    testWidgets('closing on an invalid number keeps the saved rating', (tester) async {
+      final controller = PersonalRatingController(client: FakeRating('ten', 4), bookId: 7)..load();
+      addTearDown(controller.dispose);
+      Widget app(bool editor) => MaterialApp(
+            home: Scaffold(
+              body: Column(children: [
+                MyRatingLine(controller: controller),
+                if (editor) PersonalRatingEditor(controller: controller),
+              ]),
+            ),
+          );
+      await tester.pumpWidget(app(true));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('typed-rating')), '9');
+      await tester.pump();
+      await tester.enterText(find.byKey(const ValueKey('typed-rating')), '9.2');
+      await tester.pump();
+      await tester.pumpWidget(app(false));
+      await tester.pumpAndSettle();
+      expect(controller.shown, 4);
+      expect(controller.wanted, isNot(4.5));
+    });
+
+    testWidgets('a long number is checked whole, not cut to fit', (tester) async {
+      final fake = await pump(tester, FakeRating('ten', 4));
+      await tester.enterText(find.byKey(const ValueKey('typed-rating')), '10.01');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('Use a number from 1 to 10 in steps of 0.5, like 8.5'), findsOneWidget);
+      expect(fake.saves, isEmpty);
+    });
+
+    testWidgets('a failed save puts the old number back in the field', (tester) async {
+      (await pump(tester, FakeRating('ten', 4))).fail = true;
+      await tester.enterText(find.byKey(const ValueKey('typed-rating')), '9');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(label('8/10'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '8'), findsOneWidget);
+    });
+
+    testWidgets('out of 5, plus and minus move a quarter star, then save', (tester) async {
+      final fake = await pump(tester, FakeRating('five', 2));
       await tester.tap(find.byTooltip('Raise by a quarter'));
       await tester.pump();
-      expect(label('8.25/10'), findsOneWidget);
+      expect(label('2.25/5'), findsOneWidget);
       await tester.tap(find.byTooltip('Lower by a quarter'));
       await tester.tap(find.byTooltip('Lower by a quarter'));
       await tester.pump();
-      expect(label('7.75/10'), findsOneWidget);
+      expect(label('1.75/5'), findsOneWidget);
       expect(fake.saves, isEmpty);
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pumpAndSettle();
-      expect(fake.saves, [3.875]);
+      expect(fake.saves, [1.75]);
+    });
+
+    testWidgets('out of 5, tapping the stars saves a quarter-star rating', (tester) async {
+      final fake = await pump(tester, FakeRating('five'));
+      final row = tester.getRect(find.byType(RatingIcons));
+      final perIcon = (tester.getSize(find.byType(RatingIcons).first).width / 5).clamp(14.0, 34.0);
+      await tester.tapAt(Offset(row.left + perIcon * 3.6, row.center.dy));
+      await tester.pumpAndSettle();
+      expect(fake.saves, [3.75]);
     });
 
     testWidgets('five-star scale and Clear', (tester) async {
@@ -162,8 +279,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('my-rating-line')));
       await tester.pumpAndSettle();
       expect(label('Not rated'), findsOneWidget);
-      final row = tester.getRect(find.byType(RatingIcons));
-      await tester.tapAt(Offset(row.right - 1, row.center.dy));
+      await tester.enterText(find.byKey(const ValueKey('typed-rating')), '10');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(fake.saves, [5]);
       expect(label('10/10'), findsOneWidget);
@@ -194,13 +311,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Finished! How was The Mime Order?'), findsOneWidget);
       expect(find.text('Not now'), findsOneWidget);
-      await tester.tap(find.byTooltip('Raise by a quarter'));
-      await tester.pump(const Duration(milliseconds: 800));
-      await tester.pumpAndSettle();
-      expect(fake.saves, [0.125]);
+      await tester.enterText(find.byKey(const ValueKey('typed-rating')), '7');
+      await tester.pump();
+      expect(fake.saves, isEmpty);
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Finished!'), findsNothing);
+      expect(fake.saves, [3.5]);
     });
 
     testWidgets('stays quiet when already rated', (tester) async {
