@@ -81,6 +81,7 @@ class _SeriesRecapCardState extends State<SeriesRecapCard> {
       if (!mounted || mine != _generation) return;
       setState(() {
         _data = data;
+        _failed = false;
         // The book just before starts open unless the story so far already
         // tells it. Reloads after writing keep what the reader opened.
         if (!_opened) {
@@ -93,10 +94,10 @@ class _SeriesRecapCardState extends State<SeriesRecapCard> {
     } on StacksApiException catch (e) {
       debugPrint('[Stacks] series recap failed for ${widget.bookId}: $e');
       // A server without the route, or a book that is gone: show nothing.
-      if (mounted && mine == _generation && e.status != 404) setState(() => _failed = true);
+      if (mounted && mine == _generation && e.status != 404) _loadFailed();
     } catch (e) {
       debugPrint('[Stacks] series recap failed for ${widget.bookId}: $e');
-      if (mounted && mine == _generation) setState(() => _failed = true);
+      if (mounted && mine == _generation) _loadFailed();
     }
   }
 
@@ -166,6 +167,11 @@ class _SeriesRecapCardState extends State<SeriesRecapCard> {
       setState(() => _storyFolded.contains(seriesId) ? _storyFolded.remove(seriesId) : _storyFolded.add(seriesId));
 
   void _toggle(int bookId) => setState(() => _expanded.contains(bookId) ? _expanded.remove(bookId) : _expanded.add(bookId));
+
+  // A failed refresh after a write keeps what is already shown.
+  void _loadFailed() {
+    if (_data == null) setState(() => _failed = true);
+  }
 
   @override
   Widget build(BuildContext context) {

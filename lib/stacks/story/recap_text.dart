@@ -78,7 +78,7 @@ Future<void> showRecapPersonSheet(BuildContext context, RecapPerson person, {voi
       final ties = person.ties.take(recapPersonMaxTies).toList();
       final bookId = person.bookId;
       return SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(person.name, style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
