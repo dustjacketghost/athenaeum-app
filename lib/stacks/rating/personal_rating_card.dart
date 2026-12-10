@@ -122,7 +122,12 @@ class PersonalRatingController extends ChangeNotifier {
     // A committed edit still waiting out its delay is sent anyway, so closing
     // the book's page right after rating doesn't lose it.
     if (loaded && !_inFlight && _wanted != _acked) {
-      client.save(bookId, _wanted).catchError((Object e) => debugPrint('[Stacks] save rating on close: $e'));
+      final target = _wanted;
+      final account = RatingMemory.accountSource();
+      client
+          .save(bookId, target)
+          .then((_) => RatingMemory.remember('$bookId', target, account: account))
+          .catchError((Object e) => debugPrint('[Stacks] save rating on close: $e'));
     }
     super.dispose();
   }
