@@ -37,7 +37,7 @@ class StartedStatusCheck {
     final savesBefore = ReadStatusMemory.saves(bookId, account: account);
     try {
       final status = await api.stacksReadStatus(bookId, fresh: true);
-      if (ReadStatusMemory.saves(bookId, account: account) != savesBefore || status == known) return;
+      if (ReadStatusMemory.saves(bookId, account: account) != savesBefore) return;
       ReadStatusMemory.remember(bookId, status, account: account, fetched: true, fresh: true);
     } catch (e) {
       debugPrint('[Stacks] started status $bookId: $e');

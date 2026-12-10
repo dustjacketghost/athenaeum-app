@@ -231,4 +231,21 @@ void main() {
     server.status = 'on_hold';
     expect(await server.api.stacksReadStatus('7'), 'unread');
   });
+
+  test('a fresh look that confirms the status still outranks an older load', () async {
+    ReadStatusMemory.remember('7', 'want_to_read', fetched: true);
+    final before = ReadStatusMemory.saves('7');
+    server.status = 'want_to_read';
+    await StartedStatusCheck.afterListening(server.api, '7');
+    keepNewerReadStatus(
+        '7',
+        {
+          'bookOrbit': {
+            'readStatus': {'status': 'unread'},
+          },
+        },
+        'a',
+        before);
+    expect(ReadStatusMemory.of('7'), 'want_to_read');
+  });
 }
