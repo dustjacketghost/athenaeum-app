@@ -193,6 +193,24 @@ void main() {
     expect(ReadStatusMemory.of('7'), 'skimmed');
   });
 
+  test('a status seen while a finish is on its way does not undo the finish', () async {
+    final patch = Completer<void>();
+    final api = BookOrbitApiService(
+      baseUrl: 'http://orbit.test',
+      token: '',
+      httpClient: MockClient((req) async {
+        if (req.method == 'PATCH') await patch.future;
+        return http.Response('{}', 200, headers: {'content-type': 'application/json'});
+      }),
+    );
+    final finish = api.updateProgressFinishedDate('7', DateTime(2026, 12, 9).millisecondsSinceEpoch);
+    await pumpEventQueue();
+    ReadStatusMemory.remember('7', 'reading', fetched: true, fresh: true);
+    patch.complete();
+    expect(await finish, isTrue);
+    expect(ReadStatusMemory.of('7'), 'read');
+  });
+
   test('a failed look leaves the status alone', () async {
     final api = BookOrbitApiService(
       baseUrl: 'http://orbit.test',
