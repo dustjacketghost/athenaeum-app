@@ -77,6 +77,14 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   personality, months, habits, top books, authors and genres, a highlight and
   every finished book with its rating (`lib/stacks/year_review/`). It reads the
   fork server's `GET /year-review/:year` (needs website PR #196).
+- **"Previously..." before later books** (2026-12-10). Starting book 2 or later of
+  a series from the beginning pauses it and reads the series recap aloud (the
+  story so far, else the nearest earlier book's recap), then carries on. Skip
+  goes straight to the book. The server's text-to-speech voice reads it and the
+  server keeps the recording, so a paid voice is paid once; without one the
+  phone's voice reads it. With no recap yet but a story guide to write one from,
+  a toast asks first. Settings > Playback > Series recaps turns it off
+  (`lib/stacks/story/previously.dart`, server `GET /books/:id/previously`).
 - **Updates come from this repo.** The in-app updater and the "what's new"
   link read this repo's GitHub releases.
 - **Build and release.** `.github/workflows/stacks.yml` builds every pull

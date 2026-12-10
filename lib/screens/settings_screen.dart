@@ -83,6 +83,7 @@ import 'bookorbit_library_visibility_screen.dart';
 import '../widgets/cover_glow.dart';
 import '../widgets/absorbing_card_preview.dart';
 import '../stacks/signin/bookorbit_only.dart';
+import '../stacks/story/previously.dart' show PreviouslySettingGroup;
 
 class _SettingsSectionDestination {
   final String id;
@@ -5466,6 +5467,7 @@ class SettingsScreenState extends State<SettingsScreen> {
           ],
         ],
       ),
+      const PreviouslySettingGroup(),
     ];
   }
 
