@@ -253,7 +253,7 @@ void main() {
     expect(ReadStatusMemory.of('7', account: 'b'), isNull);
   });
 
-  test('a fresh look that ends after an account switch leaves the shared copy alone', () async {
+  test('a fresh look drops the shared copy instead of filling it, so another account never reads it', () async {
     server.status = 'unread';
     expect(await server.api.stacksReadStatus('7'), 'unread');
     server.status = 'reading';
@@ -265,7 +265,7 @@ void main() {
     expect(await look, 'reading');
     server.holdStatusRead = null;
     server.status = 'on_hold';
-    expect(await server.api.stacksReadStatus('7'), 'unread');
+    expect(await server.api.stacksReadStatus('7'), 'on_hold');
   });
 
   test('a fresh look that confirms the status still outranks an older load', () async {
