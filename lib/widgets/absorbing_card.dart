@@ -974,6 +974,8 @@ class AbsorbingCardState extends State<AbsorbingCard> with AutomaticKeepAliveCli
     final l = AppLocalizations.of(context)!;
 
     final lib = context.watch<LibraryProvider>();
+    // Stacks: rebuild the buttons when the account's reading help permission loads or changes.
+    context.select<AuthProvider, bool>((auth) => auth.bookOrbitMayUseReadingHelp);
     final coverUrl = lib.getCoverUrl(_itemId, width: 1200);
     final coverIdentity = _coverIdentity(coverUrl, lib);
     final isLocalCover = coverUrl?.startsWith('/') ?? false;
