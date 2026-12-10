@@ -5050,11 +5050,11 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     _recent.removeWhere((k, _) => k.startsWith('personalized:'));
   }
 
-  Future<int> _putPosition(String bookId, double absoluteSeconds, {DateTime? capturedAt}) async {
+  Future<int> _putPosition(String bookId, double absoluteSeconds, {DateTime? capturedAt, bool checkStatus = true}) async {
     final statusAccount = _stacksStatusAccount();
     await _backOnContinue(bookId);
     var manifest = await _manifest(bookId);
-    if (manifest == null) return _putNarrationPosition(bookId, absoluteSeconds, statusAccount: statusAccount);
+    if (manifest == null) return _putNarrationPosition(bookId, absoluteSeconds, statusAccount: statusAccount, checkStatus: checkStatus);
     final when = (capturedAt ?? DateTime.now()).toUtc();
     final operationId = _uuid();
     for (var attempt = 0; attempt < 3; attempt++) {
@@ -5078,7 +5078,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         }) as Map<String, dynamic>;
         final rev = (saved['revision'] as num?)?.toInt();
         if (rev != null) _revisions[_key(bookId)] = rev;
-        _stacksPositionSaved(bookId, statusAccount);
+        if (checkStatus) _stacksPositionSaved(bookId, statusAccount);
         return 200;
       } on _BoHttpError catch (e) {
         if (e.status == 409) {
@@ -5125,10 +5125,11 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     final isFinished = body['isFinished'];
     if (isFinished == true) {
       // List items carry no duration here, so the caller's end-of-book
-      // position can be 0. The end comes from the track list instead.
+      // position can be 0. The end comes from the track list instead. No
+      // status check here: it could catch Reading before Finished is written.
       final manifest = await _manifest(bookId);
       if (manifest != null) {
-        final status = await _putPosition(bookId, BookOrbitMapper.totalSeconds(manifest));
+        final status = await _putPosition(bookId, BookOrbitMapper.totalSeconds(manifest), checkStatus: false);
         if (status >= 500) throw _BoHttpError(status, 'Position not saved');
       }
     } else if (body['currentTime'] is num && isFinished == null) {
@@ -5894,7 +5895,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
 
   /// Saved where BookOrbit's own read along keeps its place: the narration
   /// position on the EPUB, with the sentence it reached.
-  Future<int> _putNarrationPosition(String bookId, double seconds, {String? statusAccount}) async {
+  Future<int> _putNarrationPosition(String bookId, double seconds, {String? statusAccount, bool checkStatus = true}) async {
     statusAccount ??= _stacksStatusAccount();
     final ({MediaOverlay overlay, int fileId})? n;
     try {
@@ -5913,7 +5914,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         'mediaOverlaySectionIndex': clip?.section,
         'source': 'narration',
       });
-      _stacksPositionSaved(bookId, statusAccount);
+      if (checkStatus) _stacksPositionSaved(bookId, statusAccount);
       return 200;
     } on _BoHttpError catch (e) {
       debugPrint('[BookOrbit] Narration position for $bookId not saved: ${e.status} ${e.message}');

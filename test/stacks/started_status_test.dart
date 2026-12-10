@@ -80,6 +80,17 @@ void main() {
     expect(await server.api.stacksReadStatus('7'), 'reading');
   });
 
+  test('finishing a book does not catch Reading on the way to Finished', () async {
+    ReadStatusMemory.remember('7', 'unread', fetched: true);
+
+    expect(await server.api.updateLibraryItemsFinished(['7'], isFinished: true), isTrue);
+    await pumpEventQueue();
+
+    expect(server.calls, contains('PUT /api/v1/audiobooks/7/playback-state'));
+    expect(server.statusReads, 0);
+    expect(ReadStatusMemory.of('7'), 'unread');
+  });
+
   test('a book not loaded yet is looked up', () async {
     server.status = 'reading';
     await StartedStatusCheck.afterListening(server.api, '7');
