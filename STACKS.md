@@ -39,6 +39,11 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   colors across the app use the website's set (`lucide_icons_flutter`).
   Settings > Library > "Show reading status badge" turns it off
   (`lib/stacks/status/cover_status_badge.dart`).
+- **BookOrbit-only sign-in** (2026-12-10). The phone and TV sign-in screens
+  no longer offer Audiobookshelf or show Absorb's "BookOrbit support is new"
+  notice, and Audiobookshelf setup links are refused
+  (`lib/stacks/signin/bookorbit_only.dart`). The Audiobookshelf code itself
+  stays so Absorb updates keep merging cleanly.
 - **Rating marker on library covers** (2026-12-10). Rated books show the
   website's small dark pill at the bottom left of their library cover: a star
   in the website's color for that rating and the rating on your scale (out of

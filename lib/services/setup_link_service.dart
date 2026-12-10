@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../utils/server_url.dart';
 import 'server_backend.dart';
+import '../stacks/signin/bookorbit_only.dart';
 
 class SetupLinkData {
   final String serverUrl;
@@ -147,6 +148,9 @@ class SetupLinkService {
     final rawServerUrl = account['serverUrl'];
     final username = account['username'];
     final bookOrbit = account['backend'] == 'bookorbit';
+    if (bookOrbitOnly && !bookOrbit) {
+      throw const SetupLinkException(bookOrbitOnlyMessage);
+    }
     final passwordToken = bookOrbit ? account['passwordToken'] : null;
     final apiKey = passwordToken is String ? '' : account['token'];
     final userId = account['userId'];
