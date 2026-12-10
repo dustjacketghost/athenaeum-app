@@ -303,6 +303,28 @@ void main() {
     expect(ReadStatusMemory.of('7'), 'unread');
   });
 
+  test('a reset of a book already unread on the server clears a Finished the app still had', () async {
+    final api = BookOrbitApiService(
+      baseUrl: 'http://orbit.test',
+      token: '',
+      httpClient: MockClient((req) async {
+        final path = req.url.path;
+        Object body = const <String, dynamic>{};
+        if (req.method == 'GET' && path.endsWith('/books/7/progress')) body = const [];
+        if (req.method == 'GET' && path.endsWith('/books/7')) {
+          body = {
+            'id': 7,
+            'readStatus': {'status': 'unread'},
+          };
+        }
+        return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
+      }),
+    );
+    ReadStatusMemory.remember('7', 'read', fetched: true, fresh: true);
+    expect(await api.resetProgress('7', 3600), isTrue);
+    expect(ReadStatusMemory.of('7'), 'unread');
+  });
+
   test('a fresh look that a status write overtook is reported as stale', () async {
     server.status = 'reading';
     server.holdStatusRead = Completer<void>();
