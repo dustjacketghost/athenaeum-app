@@ -1,7 +1,7 @@
 # Athenaeum (Android)
 
 A personal Android listening app for the Athenaeum (BookOrbit fork) server
-([astralwraith/athenaeum](https://github.com/astralwraith/athenaeum)).
+([dustjacketghost/athenaeum](https://github.com/dustjacketghost/athenaeum)).
 
 It is a modified copy of [Absorb](https://github.com/pounat/absorb), used under the GNU GPL v3 (see [LICENSE](LICENSE)). Changes
 made here are listed below, with dates, as the license asks. This is not an
@@ -71,13 +71,13 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
 ## Installing on a phone
 
 1. On the phone, open this repo's
-   [latest release](https://github.com/astralwraith/athenaeum-app/releases/latest)
+   [latest release](https://github.com/dustjacketghost/athenaeum-app/releases/latest)
    and download the `.apk` file.
 2. Open it and allow your browser to install unknown apps when Android asks.
 3. Sign in with the same server address and account you use in Absorb.
 
 After that, the app checks this repo for updates by itself. Obtainium also
-works: add `https://github.com/astralwraith/athenaeum-app` as an app.
+works: add `https://github.com/dustjacketghost/athenaeum-app` as an app.
 
 ## Signing key
 
