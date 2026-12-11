@@ -828,6 +828,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
         : <String>[];
 
     bool ok = await api.updateItemMedia(widget.itemId, update, tags: tags);
+    if (ok) _explicitLoaded = _explicit;
     final savedFile = _coverFilePath;
     final savedLink = _coverFilePath == null ? _pendingCoverLink : null;
 
