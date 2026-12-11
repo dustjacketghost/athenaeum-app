@@ -23,12 +23,21 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   Midnight teal, Royal cobalt and Cosmic plum (`lib/stacks/app_icons.dart`,
   names set in `rebrand.py`). The splash screen shows Twilight purple too.
   It installs beside Absorb rather than over it.
-- **App name in the English text.** `scripts/stacks/rebrand.py` swaps the app's
-  name in `lib/l10n/app_en.arb` and a few Dart strings at build time, so the
-  source files stay identical to Absorb's and its updates merge cleanly.
-  Server-facing names (client name, device label, User-Agent) are unchanged.
-- **Plain wording by default.** "Play", "Now Playing" and "Finished" instead of
-  Absorb's own vocabulary. Settings can switch it back.
+- **Athenaeum branding instead of Absorb's** (2026-12-11). `scripts/stacks/rebrand.py`
+  swaps the app's name in `lib/l10n/app_en.arb` and some Dart, Kotlin and
+  widget layout strings at build time, so the source files stay identical to
+  Absorb's and its updates merge cleanly. Headers read ATHENAEUM, the sign-in,
+  loading and welcome screens show the chosen icon painting instead of Absorb's
+  wave (`lib/stacks/brand/stacks_brand.dart`), home screen widgets, the casting
+  notice, Stats session names and new sign-ins on the server say Athenaeum, and
+  shared logs no longer say to send them to Absorb's developer. Settings > Issues
+  & Support opens this repo's issues and leaves out Absorb's Discord and contact
+  email. Settings keeps a "Built on Absorb" card with its developer's donation
+  link. Left as Absorb on purpose: the `absorb://` sign-in address, the
+  User-Agent, package and channel ids, the watch link and non-English text.
+- **Plain wording only.** "Play", "Now Playing" and "Finished" instead of
+  Absorb's own vocabulary, everywhere in the English text; the "Classic wording"
+  switch is hidden since both settings now read the same.
 - **Reading status you can see** (2026-12-09). Book details shows the status as a colored
   tag on the cover's corner, and the player has a colored Status button
   (`lib/stacks/status/`). Both open the full status list. Marking a book

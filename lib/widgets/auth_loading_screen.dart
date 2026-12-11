@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'expressive.dart';
 
-import 'absorb_wave_icon.dart';
+import '../stacks/brand/stacks_brand.dart';
 
 class AuthLoadingScreen extends StatelessWidget {
   static const screenKey = Key('authLoadingScreen');
@@ -17,7 +17,7 @@ class AuthLoadingScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AbsorbWaveIcon(size: 48, color: primary),
+            const StacksLogo(size: 72),
             const SizedBox(height: 20),
             Text(
               'A B S O R B',

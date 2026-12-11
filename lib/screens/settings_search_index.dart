@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../l10n/app_localizations.dart';
 import '../services/update_checker_service.dart';
 import '../services/wording.dart';
+import '../stacks/brand/stacks_brand.dart';
 
 class SettingSearchEntry {
   final String sectionId;    // exact string passed to _keyFor(...)
@@ -15,7 +16,7 @@ class SettingSearchEntry {
 List<SettingSearchEntry> settingsSearchEntries(BuildContext context) {
   final l = AppLocalizations.of(context)!;
   final w = Wording.of(context);
-  return [
+  return stacksWithoutAbsorbSearch(l, [
     // ── Appearance ──
     SettingSearchEntry('General', l.sectionGeneral, l.languageLabel, [l.languageSystemDefault]),
     SettingSearchEntry('Appearance', l.sectionAppearance, l.themeLabel, [l.themeDark, l.themeLight, l.themeAuto]),
@@ -171,5 +172,5 @@ List<SettingSearchEntry> settingsSearchEntries(BuildContext context) {
       SettingSearchEntry('Advanced', l.sectionAdvanced, l.includePreReleases, [l.includePreReleasesOnSubtitle, l.includePreReleasesOffSubtitle]),
     SettingSearchEntry('Advanced', l.sectionAdvanced, l.adminRmab, [l.adminRmabConnected, l.adminRmabAskAdmin]),
     SettingSearchEntry('Advanced', l.sectionAdvanced, l.transcriptionTitle, [l.transcriptionAdvancedSubtitle, l.syncReadingListening]),
-  ];
+  ]);
 }
