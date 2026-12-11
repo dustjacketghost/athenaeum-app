@@ -65,9 +65,11 @@ void main() {
     expect(speaker.said, ['One', 'Two']);
   });
 
-  test('spokenRecap drops list marks', () {
+  test('spokenRecap drops list and markdown marks and ends every line', () {
     expect(spokenRecap('Story.\nWhere things stand:\n- Ada is home.\n  • Vance left.'),
         'Story.\nWhere things stand:\nAda is home.\nVance left.');
+    expect(spokenRecap('**Ada** left\n\n* Bo waits'), 'Ada left.\nBo waits.');
+    expect(spokenRecap('Ada left', seriesName: 'S'), 'Previously in S.\nAda left.');
   });
 
   test('Where was I is offered only after a few days away and past the start', () {

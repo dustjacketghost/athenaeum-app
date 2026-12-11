@@ -32,6 +32,18 @@ void main() {
     expect(isFinishedStatus('abandoned'), isFalse);
   });
 
+  test('an undone Abandoned goes back to the status before it', () {
+    expect(statusBeforeAbandon('on_hold'), 'on_hold');
+    expect(statusBeforeAbandon('unread'), 'unread');
+    expect(statusBeforeAbandon('read'), 'reading', reason: 'Mark Not Finished ran first');
+    expect(statusBeforeAbandon('skimmed'), 'skimmed');
+    expect(statusBeforeAbandon('abandoned'), isNull);
+    expect(statusBeforeAbandon(''), isNull);
+    expect(abandonUndoneToastText(relisted: true, downloading: true), 'Back on Now Playing, and downloading again');
+    expect(abandonUndoneToastText(relisted: true, downloading: false), 'Back on Now Playing');
+    expect(abandonUndoneToastText(relisted: false, downloading: true), 'Status put back, and downloading again');
+  });
+
   test('abandoning says only what it did', () {
     expect(abandonedToastText(removed: true, deleted: true),
         'Abandoned: removed from Now Playing and deleted the download');

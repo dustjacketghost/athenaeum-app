@@ -10,26 +10,25 @@ import '../app_icons.dart';
 /// app's text is renamed at build time by scripts/stacks/rebrand.py.
 const stacksAppName = 'Athenaeum';
 
-/// Where "Bugs and feature requests" goes: this app's own issues, since
-/// problems with it shouldn't go to Absorb's developer.
-const stacksIssuesUrl = 'https://github.com/dustjacketghost/athenaeum-app/issues';
-
-/// Absorb's own Settings entries, which Settings leaves out: its Discord and
-/// contact email, and the "Classic wording" switch (the wording is always the
-/// plain one, see rebrand.py).
+/// Absorb's own Settings entries, which Settings leaves out: its bug tracker,
+/// Discord and contact email, which would send this app's problems to
+/// Absorb's developer, and the "Classic wording" switch (the wording is
+/// always the plain one, see rebrand.py).
 const _absorbWordingSwitch = 'Classic wording';
+final _absorbSupportIcons = {Icons.bug_report_outlined, Icons.discord, Icons.email_outlined};
 
-/// [tiles] without Absorb's Discord, contact email and wording switch.
+/// [tiles] without Absorb's bug tracker, Discord, contact email and wording
+/// switch.
 List<Widget> stacksWithoutAbsorbSupport(List<Widget> tiles) => [
       for (final t in tiles)
         if (!(t is SettingsSwitchTile && t.title == _absorbWordingSwitch) &&
-            !(t is SettingsTile && (t.icon == Icons.discord || t.icon == Icons.email_outlined)))
+            !(t is SettingsTile && _absorbSupportIcons.contains(t.icon)))
           t,
     ];
 
 /// The same entries left out of the settings search.
 List<SettingSearchEntry> stacksWithoutAbsorbSearch(AppLocalizations l, List<SettingSearchEntry> entries) {
-  final hidden = {_absorbWordingSwitch, l.joinDiscord, l.contact};
+  final hidden = {_absorbWordingSwitch, l.bugsAndFeatureRequests, l.joinDiscord, l.contact};
   return [for (final e in entries) if (!hidden.contains(e.title)) e];
 }
 

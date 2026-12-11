@@ -1,3 +1,4 @@
+import '../dates.dart';
 import 'reading_status.dart';
 
 /// How long after a finish a Mark Not Finished takes it back instead of
@@ -19,13 +20,10 @@ Map<String, dynamic>? recentFinish(List<Map<String, dynamic>> attempts, DateTime
   if (changed == null || now.difference(changed) > undoFinishWindow) return null;
   // A rating or a date edit also touches an old read, so it must also have
   // ended today: here, or in UTC when the server keeps its dates that way.
-  final today = {_day(now.toLocal()), _day(now.toUtc())};
+  final today = {dayKey(now.toLocal()), dayKey(now.toUtc())};
   if (!today.contains(newest['endedOn'])) return null;
   return newest;
 }
-
-String _day(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 bool _closedAfter(Map<String, dynamic> a, Map<String, dynamic> b) {
   final byDay = '${a['endedOn'] ?? ''}'.compareTo('${b['endedOn'] ?? ''}');

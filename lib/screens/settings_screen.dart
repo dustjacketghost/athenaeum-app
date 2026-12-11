@@ -4936,7 +4936,7 @@ class SettingsScreenState extends State<SettingsScreen> {
             trailing: Icon(Icons.open_in_new_rounded,
                 size: 18, color: cs.onSurfaceVariant),
             onTap: () => launchUrl(
-                Uri.parse(stacksIssuesUrl),
+                Uri.parse('https://github.com/pounat/absorb/issues'),
                 mode: LaunchMode.externalApplication),
           ),
           SettingsTile(

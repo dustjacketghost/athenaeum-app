@@ -1,5 +1,8 @@
 import '../../services/api_service.dart';
 import '../../services/bookorbit_mapper.dart';
+import '../dates.dart';
+
+export '../dates.dart' show dayKey;
 
 /// The fork's New Releases answers, parsed. Mirrors packages/types
 /// new-releases.ts on the server.
@@ -270,22 +273,15 @@ bool releasedBy(String releaseDate, [DateTime? today]) {
   return !parseReleaseDate(releaseDate).isAfter(DateTime(now.year, now.month, now.day));
 }
 
-const _months = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
-
-String monthLabel(DateTime d) => '${_months[d.month - 1]} ${d.year}';
+String monthLabel(DateTime d) => '${monthNames[d.month - 1]} ${d.year}';
 
 String dayLabel(String value) {
   final d = parseReleaseDate(value);
-  return '${_months[d.month - 1].substring(0, 3)} ${d.day}, ${d.year}';
+  return '${monthNames[d.month - 1].substring(0, 3)} ${d.day}, ${d.year}';
 }
 
-const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-
 /// "Monday, December 8, 2026".
-String fullDayLabel(DateTime d) => '${_weekdays[d.weekday - 1]}, ${_months[d.month - 1]} ${d.day}, ${d.year}';
+String fullDayLabel(DateTime d) => '${weekdayNames[d.weekday - 1]}, ${monthNames[d.month - 1]} ${d.day}, ${d.year}';
 
 class ReleaseMonth {
   final String key;
@@ -307,10 +303,6 @@ List<ReleaseMonth> groupByMonth(List<NewRelease> items) {
   }
   return groups;
 }
-
-/// `YYYY-MM-DD` for a local date, the same shape as the server's release dates.
-String dayKey(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 /// One book on one calendar day. Both formats share an entry when they come out the same day.
 class CalendarEntry {

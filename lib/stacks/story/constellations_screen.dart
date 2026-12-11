@@ -2,10 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import '../../providers/auth_provider.dart';
 import '../../services/api_service.dart';
+import '../account_prefs.dart';
 import '../listening/listening_spot.dart';
 import 'constellations.dart';
 import 'constellations_follow.dart';
@@ -22,18 +21,10 @@ class PrefsStoryProgressStore implements StoryProgressStore {
   static String _key(int bookId) => 'stacks.storyProgress.$bookId';
 
   @override
-  Future<StoryProgress?> read(int bookId) async =>
-      StoryProgress.decode((await SharedPreferences.getInstance()).getString(_key(bookId)));
+  Future<StoryProgress?> read(int bookId) async => StoryProgress.decode(await AccountPrefs.getString(_key(bookId)));
 
   @override
-  Future<void> write(int bookId, StoryProgress? progress) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (progress == null) {
-      await prefs.remove(_key(bookId));
-    } else {
-      await prefs.setString(_key(bookId), progress.encode());
-    }
-  }
+  Future<void> write(int bookId, StoryProgress? progress) => AccountPrefs.setString(_key(bookId), progress?.encode());
 }
 
 void openConstellations(BuildContext context, {required StoryClient client, required int bookId, String? title}) =>
@@ -120,7 +111,7 @@ class _ConstellationsScreenState extends State<ConstellationsScreen> {
         if (e.status == 404) {
           _noGuide = true;
         } else {
-          _error = 'Could not load the story guide.';
+          _error = "Couldn't load the story guide.";
         }
       });
     } catch (e) {
@@ -128,7 +119,7 @@ class _ConstellationsScreenState extends State<ConstellationsScreen> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = 'Could not load the story guide.';
+          _error = "Couldn't load the story guide.";
         });
       }
     }

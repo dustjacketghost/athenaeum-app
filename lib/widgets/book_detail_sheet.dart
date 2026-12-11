@@ -1813,7 +1813,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     );
     final api = auth.apiService;
     if (picked == null || api == null || !mounted) return;
-    final abandon = picked == 'abandoned' ? AbandonCleanup.of(context) : null;
+    final abandon =
+        picked == 'abandoned' ? AbandonCleanup.of(context, current: current, onUndone: _showReadStatus) : null;
     setState(() => _savingStatus = true);
     final account = ReadStatusMemory.accountKey();
     final ok = await api.setReadStatus(widget.itemId, picked);
@@ -1836,6 +1837,15 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     } else {
       showOverlayToast(context, l.failedToUpdateCheckConnection, icon: Icons.error_outline_rounded);
     }
+  }
+
+  /// An undone Abandoned, shown here without reloading the book.
+  void _showReadStatus(String status) {
+    final item = _item;
+    if (!mounted || item == null) return;
+    final bo = Map<String, dynamic>.from((item['bookOrbit'] as Map?) ?? const {});
+    bo['readStatus'] = {...?(bo['readStatus'] as Map?)?.cast<String, dynamic>(), 'status': status};
+    setState(() => _item = {...item, 'bookOrbit': bo});
   }
 
   Widget _stacksRecapCover(LibraryProvider lib, int bookId) {

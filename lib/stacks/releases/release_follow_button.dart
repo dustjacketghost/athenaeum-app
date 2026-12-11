@@ -152,7 +152,7 @@ class _ReleaseFollowButtonState extends State<ReleaseFollowButton> {
       releaseFollowsChanged.value++;
     } catch (e) {
       debugPrint('[Stacks] ${widget.kind} follow toggle: $e');
-      _toast(_followId != null ? 'Could not unfollow.' : 'Could not follow.', Icons.error_outline_rounded);
+      _toast(_followId != null ? "Couldn't unfollow." : "Couldn't follow.", Icons.error_outline_rounded);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

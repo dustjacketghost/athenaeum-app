@@ -14,7 +14,7 @@ import '../../services/audio_player_service.dart';
 import '../../services/scoped_prefs.dart';
 import '../../widgets/overlay_toast.dart';
 import '../../widgets/settings_tiles.dart';
-import '../listening/read_aloud.dart' show PhoneSpeaker, Speaker;
+import '../listening/read_aloud.dart' show PhoneSpeaker, Speaker, spokenRecap;
 
 /// Athenaeum: "Previously..." reads the series recap aloud when a later book
 /// of a series starts from the beginning, with a button to skip to the book.
@@ -22,6 +22,14 @@ import '../listening/read_aloud.dart' show PhoneSpeaker, Speaker;
 
 /// Only a start this close to the beginning counts as starting the book.
 const previouslyStartWindow = 30.0;
+
+/// A start the app was not on screen for (the car, the lock screen, a watch)
+/// is still offered its recap when the app is next opened this early in the
+/// book.
+const previouslyLateWindow = 30 * 60.0;
+
+String previouslyHeading(String? seriesName) =>
+    seriesName == null || seriesName.isEmpty ? 'Previously...' : 'Previously in $seriesName';
 
 class PreviouslyInfo {
   final String? seriesName;
@@ -60,19 +68,7 @@ class PreviouslyInfo {
   bool get hasRecap => text != null && text!.trim().isNotEmpty;
 
   /// What the phone's voice reads, the same words the server's voice gets.
-  String get spoken => spokenRecap(seriesName ?? '', text ?? '');
-}
-
-/// A recap as it reads aloud: list dashes and markdown marks dropped, every
-/// line a full sentence. Mirrors the server's recap-audio-text.ts.
-String spokenRecap(String seriesName, String text) {
-  final lines = [
-    for (final raw in text.split('\n'))
-      if (raw.replaceFirst(RegExp(r'^\s*[-*•]\s+'), '').replaceAll(RegExp(r'[*_#`]'), '').trim()
-          case final String line when line.isNotEmpty)
-        RegExp(r'''[.!?:"')\]]$''').hasMatch(line) ? line : '$line.',
-  ];
-  return ['Previously in $seriesName.', ...lines].join('\n');
+  String get spoken => spokenRecap(text ?? '', seriesName: seriesName ?? '');
 }
 
 /// The server calls "Previously..." makes, so it can be tried with made-up answers.
@@ -170,10 +166,21 @@ class PreviouslyTracker {
   /// when it could not be shown yet, so a later start tries again.
   final Future<bool> Function(String itemId) offer;
 
-  PreviouslyTracker({required this.enabled, required this.seen, required this.markSeen, required this.offer});
+  /// The offer for a start that was missed: it asks first, since the book is
+  /// already under way.
+  final Future<bool> Function(String itemId) lateOffer;
+
+  PreviouslyTracker({
+    required this.enabled,
+    required this.seen,
+    required this.markSeen,
+    required this.offer,
+    Future<bool> Function(String itemId)? lateOffer,
+  }) : lateOffer = lateOffer ?? offer;
 
   String? _item;
   bool _wasPlaying = false;
+  String? _missed;
   final Set<String> _checking = {};
 
   /// Returns the check started when playing began, for tests to wait on.
@@ -189,11 +196,34 @@ class PreviouslyTracker {
     return started;
   }
 
-  Future<void> _started(String itemId) async {
+  /// The app is back on screen with [itemId] in the player at [position].
+  /// A book whose start could not be offered gets one late offer while it is
+  /// still within [previouslyLateWindow].
+  Future<void>? onResumed(String? itemId, double position) {
+    final missed = _missed;
+    if (missed == null) return null;
+    if (itemId != missed || position >= previouslyLateWindow) {
+      _missed = null;
+      return null;
+    }
+    return _check(missed, lateOffer);
+  }
+
+  Future<void> _started(String itemId) => _check(itemId, offer);
+
+  Future<void> _check(String itemId, Future<bool> Function(String itemId) offer) async {
     if (!_checking.add(itemId)) return;
     try {
-      if (!await enabled() || await seen(itemId)) return;
-      if (await offer(itemId)) await markSeen(itemId);
+      if (!await enabled() || await seen(itemId)) {
+        if (_missed == itemId) _missed = null;
+        return;
+      }
+      if (await offer(itemId)) {
+        await markSeen(itemId);
+        if (_missed == itemId) _missed = null;
+      } else {
+        _missed = itemId;
+      }
     } catch (e) {
       debugPrint('[Previously] $itemId: $e');
     } finally {
@@ -212,21 +242,30 @@ class Previously {
     seen: PreviouslySettings.seen,
     markSeen: PreviouslySettings.markSeen,
     offer: _offer,
+    lateOffer: (itemId) => _offer(itemId, late: true),
   );
 
   void start() {
     if (_started) return;
     _started = true;
     AudioPlayerService().addListener(_onPlayer);
+    // Lives as long as the app: the binding keeps it.
+    AppLifecycleListener(onResume: _onResumed);
   }
+
+  static String? _book(AudioPlayerService p) => p.hasBook && p.currentEpisodeId == null ? p.currentItemId : null;
 
   void _onPlayer() {
     final p = AudioPlayerService();
-    final id = p.hasBook && p.currentEpisodeId == null ? p.currentItemId : null;
-    _tracker.onPlayer(id, p.isPlaying, p.position.inMilliseconds / 1000.0);
+    _tracker.onPlayer(_book(p), p.isPlaying, p.position.inMilliseconds / 1000.0);
   }
 
-  static Future<bool> _offer(String itemId) async {
+  void _onResumed() {
+    final p = AudioPlayerService();
+    _tracker.onResumed(_book(p), p.position.inMilliseconds / 1000.0);
+  }
+
+  static Future<bool> _offer(String itemId, {bool late = false}) async {
     final bookId = int.tryParse(itemId);
     if (bookId == null) return true;
     final ctx = rootNavigatorKey.currentContext;
@@ -242,14 +281,16 @@ class Previously {
       stillWanted: PreviouslySettings.enabled,
       audioPlaying: () => AudioPlayerService().isPlaying,
       setAudio: (play) => play ? AudioPlayerService().play() : AudioPlayerService().pause(),
+      late: late,
     );
   }
 }
 
 /// Plays "Previously..." for [bookId] when its series has a recap, pausing the
 /// book meanwhile. Without a recap but with a guide to write one from, a toast
-/// asks first, since writing uses the AI connection. Returns false when nothing
-/// could be shown yet (no screen, or another book took over the player).
+/// asks first, since writing uses the AI connection. A [late] offer, for a book
+/// already under way, always asks first. Returns false when nothing could be
+/// shown yet (no screen, or another book took over the player).
 Future<bool> offerPreviously({
   required int bookId,
   required PreviouslyClient client,
@@ -261,6 +302,7 @@ Future<bool> offerPreviously({
   required Future<void> Function(bool play) setAudio,
   RecapPlayer? player,
   Speaker? speaker,
+  bool late = false,
 }) async {
   final info = await client.info(bookId);
   if (stillCurrent != null && !stillCurrent()) return false;
@@ -289,7 +331,22 @@ Future<bool> offerPreviously({
     if (wasPlaying && (stillCurrent == null || stillCurrent())) await setAudio(true);
   }
 
+  bool ask(String message, {int? writeFirst}) {
+    const icon = Icons.history_edu_rounded;
+    void onTap() => unawaited(open(writeFirst: writeFirst));
+    final nav = navigator?.call();
+    if (nav != null) {
+      showNavigatorOverlayToast(nav, message, icon: icon, onTap: onTap);
+      return true;
+    }
+    final ctx = context();
+    if (ctx == null || !ctx.mounted) return false;
+    showOverlayToast(ctx, message, icon: icon, onTap: onTap);
+    return true;
+  }
+
   if (info.hasRecap) {
+    if (late) return ask('Missed the recap? Tap to hear "${previouslyHeading(info.seriesName)}"');
     final ctx = context();
     if (ctx == null || !ctx.mounted) return false;
     await open();
@@ -298,17 +355,7 @@ Future<bool> offerPreviously({
   final writable = info.writable;
   if (writable == null) return true;
   final title = writable.title == null || writable.title!.isEmpty ? 'the last book' : writable.title!;
-  const icon = Icons.history_edu_rounded;
-  void onTap() => unawaited(open(writeFirst: writable.bookId));
-  final nav = navigator?.call();
-  if (nav != null) {
-    showNavigatorOverlayToast(nav, 'Tap to hear a recap of $title first', icon: icon, onTap: onTap);
-    return true;
-  }
-  final ctx = context();
-  if (ctx == null || !ctx.mounted) return false;
-  showOverlayToast(ctx, 'Tap to hear a recap of $title first', icon: icon, onTap: onTap);
-  return true;
+  return ask('Tap to hear a recap of $title first', writeFirst: writable.bookId);
 }
 
 enum _Stage { writing, preparing, playing, failed }
@@ -393,7 +440,7 @@ class _PreviouslySheetState extends State<PreviouslySheet> {
       if (_closed) return;
       setState(() {
         _stage = _Stage.failed;
-        _error = e is StacksApiException && e.message != null ? e.message : 'Could not get the recap ready.';
+        _error = e is StacksApiException && e.message != null ? e.message : "Couldn't get the recap ready.";
       });
     }
   }
@@ -418,7 +465,7 @@ class _PreviouslySheetState extends State<PreviouslySheet> {
       _Stage.writing => 'Writing the recap...',
       _Stage.preparing => _info.audioReady || !_info.voiceReady ? 'Starting...' : 'Getting the voice ready...',
       _Stage.playing => _phoneVoice ? "Read by the phone's voice" : 'Playing',
-      _Stage.failed => _error ?? 'Could not get the recap ready.',
+      _Stage.failed => _error ?? "Couldn't get the recap ready.",
     };
     final busy = _stage == _Stage.writing || _stage == _Stage.preparing;
     return ConstrainedBox(
@@ -431,7 +478,7 @@ class _PreviouslySheetState extends State<PreviouslySheet> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                _info.seriesName == null || _info.seriesName!.isEmpty ? 'Previously...' : 'Previously in ${_info.seriesName}',
+                previouslyHeading(_info.seriesName),
                 style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w600),
               ),
             ),

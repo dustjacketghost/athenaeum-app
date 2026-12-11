@@ -13,7 +13,7 @@ ServerBackend signInBackend(ServerBackend wanted) =>
 /// Whether a saved account on [backend] may be signed in to.
 bool signInAllowed(ServerBackend backend) => !bookOrbitOnly || backend.isBookOrbit;
 
-const bookOrbitOnlyMessage = 'Athenaeum only signs in to BookOrbit servers.';
+const bookOrbitOnlyMessage = 'This app only signs in to Athenaeum servers.';
 
 /// The message for a refused setup link: the BookOrbit-only reason when that
 /// is why, else [generic].

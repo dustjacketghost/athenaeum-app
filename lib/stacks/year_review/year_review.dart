@@ -1,6 +1,10 @@
 // Athenaeum: Year in Review, parsed from the fork server's answer. Mirrors
 // packages/types year-review.ts and the website's page (client/src/features/year-review).
 
+import '../dates.dart';
+
+export '../dates.dart' show monthNames, weekdayFromSunday;
+
 const yearReviewMinYear = 2000;
 
 int _int(Object? v) => v is num ? v.toInt() : 0;
@@ -222,13 +226,6 @@ String formatReviewDuration(double seconds) {
 }
 
 double hoursOf(double seconds) => (seconds / 360).round() / 10;
-
-const monthNames = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
-
-const weekdayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 String hourName(int hour) {
   final h = hour % 12 == 0 ? 12 : hour % 12;

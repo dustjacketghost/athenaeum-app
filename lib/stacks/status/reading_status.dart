@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/library_provider.dart';
+import '../../services/api_service.dart';
 import '../../services/audio_player_service.dart';
 import '../../services/chromecast_service.dart';
 import '../../services/download_service.dart';
@@ -224,19 +226,56 @@ class ReadStatusCoverTag extends StatelessWidget {
   }
 }
 
+/// The status an undone Abandoned goes back to, or null when there is none:
+/// the status was not known, or Abandoned was picked again. Leaving Finished
+/// for Abandoned goes through Mark Not Finished first, so that goes back to
+/// Reading.
+String? statusBeforeAbandon(String current) => switch (current) {
+      '' || 'abandoned' => null,
+      'read' => 'reading',
+      _ => current,
+    };
+
 /// What abandoning a book on the phone does besides the status: the book
 /// stops if it is playing here or casting, leaves Now Playing, and its
-/// download is deleted, with a toast that says what was done. Made before the
-/// status is saved, so it still runs if the screen it came from has closed.
+/// download is deleted, with a toast that says what was done and undoes it
+/// when tapped. Made before the status is saved, so it still runs if the
+/// screen it came from has closed.
 class AbandonCleanup {
   final LibraryProvider lib;
   final NavigatorState? navigator;
 
-  AbandonCleanup(this.lib, this.navigator);
+  /// For Undo: the server to save and download from, and the status to go
+  /// back to. Without both the toast only says what was done.
+  final ApiService? api;
+  final String? previous;
 
-  factory AbandonCleanup.of(BuildContext context) => AbandonCleanup(
+  /// Told the status an Undo went back to, for a screen that shows its own
+  /// copy of the book.
+  final void Function(String status)? onUndone;
+
+  AbandonCleanup(this.lib, this.navigator, {this.api, this.previous, this.onUndone});
+
+  /// [current] is the status the book had when Abandoned was picked.
+  factory AbandonCleanup.of(BuildContext context, {String current = '', void Function(String status)? onUndone}) =>
+      AbandonCleanup(
         context.read<LibraryProvider>(),
         Navigator.maybeOf(context, rootNavigator: true),
+        api: context.read<AuthProvider>().apiService,
+        previous: statusBeforeAbandon(current),
+        onUndone: onUndone,
+      );
+
+  @visibleForTesting
+  static Future<void> Function(ApiService api, DownloadInfo info) startDownload = _startDownload;
+
+  static Future<void> _startDownload(ApiService api, DownloadInfo info) => DownloadService().downloadItem(
+        api: api,
+        itemId: info.itemId,
+        title: info.title ?? '',
+        author: info.author,
+        coverUrl: info.coverUrl,
+        libraryId: info.libraryId,
       );
 
   Future<void> run(String itemId) async {
@@ -245,6 +284,8 @@ class AbandonCleanup {
     final downloads = DownloadService();
     final wasListed = lib.isOnAbsorbingList(itemId);
     final hadDownload = downloads.isDownloaded(itemId) || downloads.isDownloading(itemId);
+    final download = hadDownload ? downloads.getInfo(itemId) : null;
+    final account = ReadStatusMemory.accountKey();
     debugPrint('[Stacks] abandoned $itemId: nowPlaying=$wasListed download=$hadDownload');
 
     unawaited(_stopCast(cast, itemId));
@@ -260,9 +301,49 @@ class AbandonCleanup {
     if (hadDownload) await downloads.deleteDownload(itemId, byUser: true);
 
     final message = abandonedToastText(removed: wasListed, deleted: hadDownload);
-    if (message != null) {
+    if (message == null) return;
+    final api = this.api;
+    final back = previous;
+    if (api == null || back == null) {
       showNavigatorOverlayToast(navigator, message, icon: Icons.do_not_disturb_on_outlined);
+      return;
     }
+    showNavigatorOverlayToast(
+      navigator,
+      '$message. Tap to undo',
+      icon: Icons.do_not_disturb_on_outlined,
+      onTap: () => unawaited(undo(itemId, api, back, account: account, relist: wasListed, download: download)),
+    );
+  }
+
+  /// Takes an Abandoned back: the status returns to [back], the book to Now
+  /// Playing when [relist], and [download] starts again. Listening progress
+  /// was never touched, so the book picks up where it was.
+  @visibleForTesting
+  Future<void> undo(
+    String itemId,
+    ApiService api,
+    String back, {
+    required String account,
+    required bool relist,
+    DownloadInfo? download,
+  }) async {
+    // A status picked since, or another account signed in, wins over the undo.
+    if (ReadStatusMemory.accountKey() != account || ReadStatusMemory.of(itemId, account: account) != 'abandoned') {
+      return;
+    }
+    if (!await api.setReadStatus(itemId, back)) {
+      showNavigatorOverlayToast(navigator, "Couldn't undo. Check your connection and try again.",
+          icon: Icons.error_outline_rounded);
+      return;
+    }
+    ReadStatusMemory.remember(itemId, back, account: account);
+    onUndone?.call(back);
+    if (relist) await lib.addToAbsorbing(itemId);
+    if (download != null) unawaited(startDownload(api, download));
+    unawaited(lib.refresh());
+    showNavigatorOverlayToast(navigator, abandonUndoneToastText(relisted: relist, downloading: download != null),
+        icon: Icons.replay_rounded);
   }
 }
 
@@ -326,6 +407,13 @@ Future<void> dropPendingFinish(String itemId) async {
   if (!await sync.hasPendingSync(itemId)) return;
   final local = await sync.getLocal(itemId);
   if (local?['isFinished'] == true) await sync.deleteLocal(itemId);
+}
+
+@visibleForTesting
+String abandonUndoneToastText({required bool relisted, required bool downloading}) {
+  if (relisted && downloading) return 'Back on Now Playing, and downloading again';
+  if (relisted) return 'Back on Now Playing';
+  return 'Status put back, and downloading again';
 }
 
 @visibleForTesting

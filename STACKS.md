@@ -31,17 +31,25 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   wave (`lib/stacks/brand/stacks_brand.dart`), home screen widgets, the casting
   notice, Stats session names and new sign-ins on the server say Athenaeum, and
   shared logs no longer say to send them to Absorb's developer. Settings > Issues
-  & Support opens this repo's issues and leaves out Absorb's Discord and contact
-  email. Settings keeps a "Built on Absorb" card with its developer's donation
+  & Support leaves out Absorb's bug tracker, Discord and contact email. Settings keeps a "Built on Absorb" card with its developer's donation
   link. Left as Absorb on purpose: the `absorb://` sign-in address, the
   User-Agent, package and channel ids, the watch link and non-English text.
+- **One name for the server, and "Ebook"** (2026-12-11). `rebrand.py` also calls
+  the server "Athenaeum" wherever Absorb's English text says "BookOrbit" or
+  "Audiobookshelf" (`SERVER_NAME`; where a line names both the app and the
+  server, the app becomes "the app"), and spells "E-book" as "Ebook" like the
+  rest of the app. Kept as facts: "Imported from Audiobookshelf" and
+  Audiobookshelf's own version notice. The fork's own messages say "Couldn't",
+  as Absorb's do.
 - **Plain wording only.** "Play", "Now Playing" and "Finished" instead of
   Absorb's own vocabulary, everywhere in the English text; the "Classic wording"
   switch is hidden since both settings now read the same.
 - **Reading status you can see** (2026-12-09). Book details shows the status as a colored
   tag on the cover's corner, and the player has a colored Status button
   (`lib/stacks/status/`). Both open the full status list. Marking a book
-  Abandoned in the app also takes it off Now Playing and deletes its download.
+  Abandoned in the app also takes it off Now Playing and deletes its download;
+  tapping the toast that says so undoes it (2026-12-11): the status goes back,
+  the book returns to Now Playing and the download starts again.
 - **Status badges on library covers** (2026-12-09). Library grid covers show a small
   round badge at the top right copied from the website: a dark circle with the
   status's Lucide icon in its website color (Unread shows none). Status icons and
@@ -100,7 +108,10 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   goes straight to the book. The server's text-to-speech voice reads it and the
   server keeps the recording, so a paid voice is paid once; without one the
   phone's voice reads it. With no recap yet but a story guide to write one from,
-  a toast asks first. Settings > Playback > Series recaps turns it off
+  a toast asks first. A book started while the app was off screen (the car, the
+  lock screen, a watch) gets one "Missed the recap?" toast when the app is next
+  opened within the book's first 30 minutes (2026-12-11). Settings > Playback >
+  Series recaps turns it off
   (`lib/stacks/story/previously.dart`, server `GET /books/:id/previously`).
 - **Updates come from this repo.** The in-app updater and the "what's new"
   link read this repo's GitHub releases.
@@ -124,6 +135,10 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   chapter to the last one finished before the spot being heard (found as for
   Listening help) and keeps doing so each time Constellations opens, until a
   chapter is picked by hand. Only when the guide was built from this book's EPUB.
+- **Saved per account** (2026-12-11). The Constellations chapter and "Follow my
+  audiobook" choice and the New Releases list/calendar view are kept for the
+  signed-in account, not the whole phone (`lib/stacks/account_prefs.dart`;
+  choices saved before this are still read until the account saves its own).
 - **New Releases as a tab hold shortcut** (2026-12-09). Settings > Advanced >
   tab hold shortcuts (and the hold menu) offer "New Releases" when the account
   has New Releases access (`lib/stacks/releases/new_releases_hold.dart`).

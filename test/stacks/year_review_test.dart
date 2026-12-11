@@ -171,7 +171,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('year-review-previous')));
       await tester.pumpAndSettle();
-      expect(find.text('Could not load your Year in Review.'), findsOneWidget);
+      expect(find.text("Couldn't load your Year in Review."), findsOneWidget);
     });
   });
 }

@@ -49,6 +49,6 @@ void main() {
   });
 
   test('formatList joins three or more with commas', () {
-    expect(formatList(['E-book', 'Audiobook', 'Paperback']), 'E-book, Audiobook, and Paperback');
+    expect(formatList(['Ebook', 'Audiobook', 'Paperback']), 'Ebook, Audiobook, and Paperback');
   });
 }

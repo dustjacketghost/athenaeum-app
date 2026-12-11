@@ -159,7 +159,7 @@ class StacksRequestRow extends StatelessWidget {
                     Icon(stacksMediaIcon(h.mediaKind), size: 13, color: stacksMediaColor(context, h.mediaKind)),
                     const SizedBox(width: 3),
                   ],
-                  Text(_pair ? 'Both formats' : (first.mediaKind == 'audiobook' ? 'Audiobook' : 'E-book'), style: muted),
+                  Text(_pair ? 'Both formats' : (first.mediaKind == 'audiobook' ? 'Audiobook' : 'Ebook'), style: muted),
                 ]),
                 const SizedBox(height: 2),
                 Text(requester == null ? requested : '$requester · $requested',

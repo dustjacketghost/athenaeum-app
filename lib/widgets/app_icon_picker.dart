@@ -34,7 +34,7 @@ class AppIconPreview extends StatelessWidget {
   Widget build(BuildContext context) => StacksAppIconPreview(option: option, size: size);
 }
 
-/// The Athenaeum's own colors, drawn as the seal (lib/stacks/app_icons.dart).
+/// The Athenaeum's own icons, six temple paintings (lib/stacks/app_icons.dart).
 List<AppIconOption> get pickableAppIcons => stacksAppIcons;
 
 AppIconOption appIconOption(String id) =>
