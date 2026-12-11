@@ -83,6 +83,20 @@ void main() {
       expect(ranges.single.end, 510 + sceneSkipPadding);
     });
 
+    test('places both ends by the share of the book when one has no anchor', () async {
+      var call = 0;
+      final ranges = await placeScenes(
+        scenes: [scene(1, 0, 10, from: 0.5, to: 0.501, endSection: 2)],
+        serverChars: {1: 1000, 2: 1000},
+        phoneChars: (_) => 1000,
+        duration: 36000,
+        estimate: (_, __, ___) async => call++ == 0 ? 17000 : null,
+      );
+      expect(ranges.single.rough, isTrue);
+      expect(ranges.single.start, 18000 - sceneSkipPadding);
+      expect(ranges.single.end, closeTo(18036 + sceneSkipPadding, 0.001));
+    });
+
     test('gives a scene that ends before it starts a length from its text', () async {
       var call = 0;
       final ranges = await placeScenes(

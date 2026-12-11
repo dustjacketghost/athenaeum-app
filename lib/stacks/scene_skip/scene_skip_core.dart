@@ -120,9 +120,10 @@ Future<List<SkipRange>> placeScenes({
   for (final scene in scenes) {
     final start = await at(scene.section, scene.start);
     final end = await at(scene.endSection, scene.end);
+    // Both ends from the same basis: an anchored start with a share-of-book end could be minutes apart.
     final rough = start == null || end == null;
-    var from = start ?? scene.from * duration;
-    var to = end ?? scene.to * duration;
+    var from = rough ? scene.from * duration : start;
+    var to = rough ? scene.to * duration : end;
     if (to <= from) {
       final chars = scene.section == scene.endSection ? scene.end - scene.start : 0;
       to = from + (chars > 0 ? chars * _secondsPerChar : 60);

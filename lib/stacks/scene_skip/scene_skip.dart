@@ -132,7 +132,10 @@ class SceneSkip {
 
   bool _current(String id, int generation) => _item == id && _generation == generation;
 
-  Future<void> _prepare(String itemId, int generation) async {
+  /// Retries after a failed read (no connection, say), at 1, 2 and 4 minutes.
+  static const int _maxRetries = 3;
+
+  Future<void> _prepare(String itemId, int generation, {int attempt = 0}) async {
     try {
       if (!await SceneSkipSettings.enabled()) return;
       final bookId = int.tryParse(itemId);
@@ -141,6 +144,7 @@ class SceneSkip {
       final api = ctx.read<AuthProvider>().apiService;
       if (api is! BookOrbitApiService) return;
       final item = await api.getLibraryItem(itemId);
+      if (item == null) throw StateError('book details could not be read');
       final ebook = resolveEbookFile(item);
       if (ebook == null || ebookExtFromFile(ebook) != '.epub') return;
       final status = await readyScenes(
@@ -157,6 +161,9 @@ class SceneSkip {
       _sub = AudioPlayerService().absolutePositionStream.listen(_onPosition);
     } catch (e) {
       debugPrint('[SceneSkip] $itemId: $e');
+      if (attempt >= _maxRetries) return;
+      await Future<void>.delayed(Duration(minutes: 1 << attempt));
+      if (_current(itemId, generation)) await _prepare(itemId, generation, attempt: attempt + 1);
     }
   }
 
