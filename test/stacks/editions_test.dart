@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:absorb/services/api_service.dart';
@@ -171,6 +172,31 @@ void main() {
     await tester.pumpWidget(row(1));
     await tester.pumpAndSettle();
     expect(find.text('77%'), findsOneWidget);
+  });
+
+  testWidgets('a slow earlier load does not overwrite a newer one', (tester) async {
+    final first = Completer<Map<String, dynamic>>();
+    Widget row(int revision) => host(EditionsRow(
+          key: const ValueKey('row'),
+          bookId: 10,
+          revision: revision,
+          loadBook: (_) => revision == 0
+              ? first.future
+              : Future.value(detail(10, [
+                  summary(11, ['m4b'], narrators: ['Scott Brick'], progress: {'percentage': 77.0, 'finished': false}),
+                ])),
+          onOpen: (_) {},
+        ));
+    await tester.pumpWidget(row(0));
+    await tester.pumpWidget(row(1));
+    await tester.pumpAndSettle();
+    expect(find.text('77%'), findsOneWidget);
+    first.complete(detail(10, [
+      summary(11, ['m4b'], narrators: ['Scott Brick'], progress: {'percentage': 42.0, 'finished': false}),
+    ]));
+    await tester.pumpAndSettle();
+    expect(find.text('77%'), findsOneWidget);
+    expect(find.text('42%'), findsNothing);
   });
 
   testWidgets('a screen reader can open another edition', (tester) async {

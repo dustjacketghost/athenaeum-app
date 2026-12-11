@@ -202,6 +202,7 @@ class EditionsRow extends StatefulWidget {
 class _EditionsRowState extends State<EditionsRow> {
   List<Edition> _editions = const [];
   Map<int, String> _labels = const {};
+  int _request = 0;
 
   @override
   void initState() {
@@ -216,9 +217,10 @@ class _EditionsRowState extends State<EditionsRow> {
   }
 
   Future<void> _load() async {
+    final request = ++_request;
     try {
       final editions = bookEditions(await widget.loadBook(widget.bookId));
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() {
         _editions = editions;
         _labels = editionLabels(editions);

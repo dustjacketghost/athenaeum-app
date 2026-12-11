@@ -100,6 +100,10 @@ class ReleaseDayAlerts {
           description: channelDescription,
           importance: Importance.defaultImportance,
         ));
+    final channels = await android?.getNotificationChannels() ?? const <AndroidNotificationChannel>[];
+    if (channels.any((c) => c.id == channelId && c.importance == Importance.none)) {
+      throw StateError('the New Releases channel is turned off');
+    }
     for (final a in alerts) {
       await plugin.show(a.notificationId, a.title, a.body, _details, payload: payload);
     }

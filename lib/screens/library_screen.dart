@@ -1368,7 +1368,9 @@ class LibraryScreenState extends State<LibraryScreen>
     };
     if (rated == null) return;
     final before = _items.length;
-    _items.removeWhere((item) => !matchesRatedFilter(item, rated: rated));
+    // A series card shows one book's rating; the rest of the series may still
+    // match, so the next load decides whether it stays.
+    _items.removeWhere((item) => !item.containsKey('collapsedSeries') && !matchesRatedFilter(item, rated: rated));
     final gone = before - _items.length;
     if (gone > 0) setState(() => _totalItems = max(0, _totalItems - gone));
   }
