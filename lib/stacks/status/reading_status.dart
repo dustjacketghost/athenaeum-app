@@ -284,6 +284,9 @@ class AbandonCleanup {
     final wasListed = lib.isOnAbsorbingList(itemId);
     final hadDownload = downloads.isDownloaded(itemId) || downloads.isDownloading(itemId);
     final download = hadDownload ? downloads.getInfo(itemId) : null;
+    // Counted now, right after Abandoned was saved: any pick after it, even
+    // Abandoned again, makes this run's Undo stale.
+    final picks = ReadStatusMemory.picks(itemId, account: account);
     debugPrint('[Stacks] abandoned $itemId: nowPlaying=$wasListed download=$hadDownload');
 
     unawaited(_stopCast(cast, itemId));
@@ -310,13 +313,15 @@ class AbandonCleanup {
       navigator,
       '$message. Tap to undo',
       icon: SiteIcons.bookX,
-      onTap: () => unawaited(undo(itemId, api, back, account: account, relist: wasListed, download: download)),
+      onTap: () =>
+          unawaited(undo(itemId, api, back, account: account, relist: wasListed, download: download, picks: picks)),
     );
   }
 
   /// Takes an Abandoned back: the status returns to [back], the book to Now
   /// Playing when [relist], and [download] starts again. Listening progress
-  /// was never touched, so the book picks up where it was.
+  /// was never touched, so the book picks up where it was. [picks] is the
+  /// book's pick count from when Abandoned was saved.
   @visibleForTesting
   Future<void> undo(
     String itemId,
@@ -325,27 +330,42 @@ class AbandonCleanup {
     required String account,
     required bool relist,
     DownloadInfo? download,
+    int? picks,
   }) async {
     // A status picked since, or another account signed in, wins over the undo.
     bool current() => ReadStatusMemory.accountKey() == account;
     if (!current() || ReadStatusMemory.of(itemId, account: account) != 'abandoned') return;
-    final picks = ReadStatusMemory.picks(itemId, account: account);
+    final picksNow = ReadStatusMemory.picks(itemId, account: account);
+    if (picks != null && picksNow != picks) return;
     if (!await api.setReadStatus(itemId, back)) {
-      showNavigatorOverlayToast(navigator, "Couldn't undo. Check your connection and try again.",
-          icon: SiteIcons.circleAlert);
+      showNavigatorOverlayToast(
+        navigator,
+        "Couldn't undo. Tap to try again",
+        icon: SiteIcons.circleAlert,
+        onTap: () => unawaited(
+            undo(itemId, api, back, account: account, relist: relist, download: download, picks: picks)),
+      );
       return;
     }
     // So does one picked while the undo was being saved.
-    if (!current() || ReadStatusMemory.picks(itemId, account: account) != picks) return;
+    if (ReadStatusMemory.picks(itemId, account: account) != picksNow) return;
+    // The save went through for this account, whoever is signed in by now;
+    // the rest is only for the account that asked.
     ReadStatusMemory.remember(itemId, back, account: account);
+    if (!current()) return;
     onUndone?.call(back);
     if (relist) await lib.addToAbsorbing(itemId);
+    if (!current()) return;
     final downloading = download != null && await _restarted(api, download);
     unawaited(lib.refresh());
     showNavigatorOverlayToast(
         navigator,
         abandonUndoneToastText(
-            relisted: relist, downloading: downloading, downloadFailed: download != null && !downloading),
+          relisted: relist,
+          downloading: downloading,
+          downloadFailed: download != null && !downloading,
+          ebook: download != null && isEbookOnlyDownload(download),
+        ),
         icon: SiteIcons.rotateCcw);
   }
 
@@ -475,11 +495,16 @@ Future<void> dropPendingFinish(String itemId) async {
 }
 
 @visibleForTesting
-String abandonUndoneToastText({required bool relisted, required bool downloading, bool downloadFailed = false}) {
+String abandonUndoneToastText({
+  required bool relisted,
+  required bool downloading,
+  bool downloadFailed = false,
+  bool ebook = false,
+}) {
   final what = relisted ? 'Back on Now Playing' : 'Status put back';
-  if (downloading) return '$what, and downloading again';
-  if (downloadFailed) return "$what. Couldn't start the download again";
-  return what;
+  if (downloading) return ebook ? '$what, and its ebook is saved for offline again' : '$what, and downloading again';
+  if (!downloadFailed) return what;
+  return ebook ? "$what. Couldn't save its ebook for offline again" : "$what. Couldn't start the download again";
 }
 
 @visibleForTesting
