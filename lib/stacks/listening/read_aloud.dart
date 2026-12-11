@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
 import '../../services/audio_player_service.dart';
+import '../site_icons.dart';
 
 /// What reads text aloud: the phone's own text-to-speech, or a stand-in in
 /// tests.
@@ -94,7 +95,7 @@ String spokenRecap(String text, {String? seriesName}) {
           case final String line when line.isNotEmpty)
         RegExp(r'''[.!?:"')\]]$''').hasMatch(line) ? line : '$line.',
   ];
-  return [if (seriesName != null) 'Previously in $seriesName.', ...lines].join('\n');
+  return [if (seriesName != null && seriesName.isNotEmpty) 'Previously in $seriesName.', ...lines].join('\n');
 }
 
 /// "Listen" / "Stop" for [text].
@@ -112,7 +113,7 @@ class ReadAloudButton extends StatelessWidget {
         final on = reader.isSpeaking(text);
         return TextButton.icon(
           onPressed: on ? reader.stop : () => reader.speak(text),
-          icon: Icon(on ? Icons.stop_rounded : Icons.volume_up_rounded),
+          icon: Icon(on ? SiteIcons.square : SiteIcons.volume2),
           label: Text(on ? 'Stop' : 'Listen'),
         );
       },

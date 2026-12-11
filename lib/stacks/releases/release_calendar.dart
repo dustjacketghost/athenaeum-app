@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../site_icons.dart';
 import 'new_releases.dart';
 import 'new_releases_screen.dart';
 import 'release_store_badges.dart';
@@ -80,8 +81,8 @@ class _ReleaseCalendarState extends State<ReleaseCalendar> {
               onPressed: _goToToday,
               child: const Text('Today'),
             ),
-            IconButton(tooltip: 'Previous month', icon: const Icon(Icons.chevron_left_rounded), onPressed: _previous),
-            IconButton(tooltip: 'Next month', icon: const Icon(Icons.chevron_right_rounded), onPressed: _next),
+            IconButton(tooltip: 'Previous month', icon: const Icon(SiteIcons.chevronLeft), onPressed: _previous),
+            IconButton(tooltip: 'Next month', icon: const Icon(SiteIcons.chevronRight), onPressed: _next),
           ],
         ),
         const SizedBox(height: 6),
@@ -155,7 +156,7 @@ class _ReleaseCalendarState extends State<ReleaseCalendar> {
                       children: [
                         for (final f in selected[i].formats) ...[
                           Icon(
-                            f == 'audiobook' ? Icons.headphones_rounded : Icons.menu_book_rounded,
+                            f == 'audiobook' ? SiteIcons.headphones : SiteIcons.bookOpen,
                             size: 14,
                             color: cs.primary,
                           ),

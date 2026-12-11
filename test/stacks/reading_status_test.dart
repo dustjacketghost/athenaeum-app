@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:absorb/l10n/app_localizations.dart';
 import 'package:absorb/services/api_service.dart';
 import 'package:absorb/services/player_settings.dart';
+import 'package:absorb/stacks/site_icons.dart';
 import 'package:absorb/stacks/status/reading_status.dart';
 import 'package:absorb/utils/read_status.dart';
 import 'package:flutter/material.dart';
@@ -117,7 +118,7 @@ void main() {
     for (final s in bookOrbitReadStatuses) {
       expect(find.byKey(ValueKey('read-status-option-$s'), skipOffstage: false), findsOneWidget);
     }
-    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    expect(find.byIcon(SiteIcons.check), findsOneWidget);
     await tester.ensureVisible(find.text('Abandoned'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Abandoned'));

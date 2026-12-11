@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../stacks/site_icons.dart';
 import '../tv/tv_focus_ring.dart';
 import 'remote_ok.dart';
 import 'remote_tap.dart';
@@ -2424,7 +2425,7 @@ class CardActionDelegate {
         );
       case 'listenhelp':
         return CardWideButton(
-          icon: Icons.psychology_alt_rounded,
+          icon: SiteIcons.messageCircleQuestionMark,
           label: 'Listening help',
           accent: accent, isActive: true, alwaysEnabled: true, large: large, compact: compact, iconsOnly: iconsOnly,
           onTap: () => onListeningHelpTap?.call(),
@@ -2669,7 +2670,7 @@ class CardActionDelegate {
         );
       case 'listenhelp':
         return MoreMenuItem(
-          icon: Icons.psychology_alt_rounded,
+          icon: SiteIcons.messageCircleQuestionMark,
           label: 'Listening help', accent: accent,
           onTap: () {
             Navigator.pop(ctx);

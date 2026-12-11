@@ -13,6 +13,7 @@ import '../../services/wording.dart';
 import '../rating/personal_rating.dart';
 import '../rating/personal_rating_card.dart';
 import '../../widgets/overlay_toast.dart';
+import '../site_icons.dart';
 import 'reading_status.dart';
 
 /// The card button id for the player's Status button.
@@ -142,7 +143,7 @@ Future<void> changeReadStatus(BuildContext context,
   final account = ReadStatusMemory.accountKey();
   final ok = await api.setReadStatus(itemId, picked);
   if (!ok) {
-    showNavigatorOverlayToast(navigator, l.failedToUpdateCheckConnection, icon: Icons.error_outline_rounded);
+    showNavigatorOverlayToast(navigator, l.failedToUpdateCheckConnection, icon: SiteIcons.circleAlert);
     return;
   }
   ReadStatusMemory.remember(itemId, picked, account: account);
@@ -189,12 +190,12 @@ Future<void> _finish(BuildContext context, String itemId, double duration, Strin
     await ProgressSyncService().deleteLocal(itemId);
     await lib.refresh();
     await lib.removeFromAbsorbing(itemId);
-    showNavigatorOverlayToast(navigator, l.markedAsFinishedNiceWork, icon: Icons.check_circle_rounded);
+    showNavigatorOverlayToast(navigator, l.markedAsFinishedNiceWork, icon: SiteIcons.circleCheck);
   } catch (_) {
     // A status picked while this was saving wins over the failed finish.
     if (ReadStatusMemory.of(itemId, account: account) != 'read') return;
     await ProgressSyncService().saveFinishedOffline(itemId, duration);
-    showNavigatorOverlayToast(navigator, l.markedFinishedWillSync, icon: Icons.cloud_off_rounded);
+    showNavigatorOverlayToast(navigator, l.markedFinishedWillSync, icon: SiteIcons.cloudOff);
     return;
   }
   unawaited(_offerRating(api, navigator, itemId, title, lib));
@@ -232,7 +233,7 @@ Future<bool> _unfinish(BuildContext context, String itemId, double duration) asy
     final saved = await api.updateProgress(itemId, currentTime: currentTime, duration: duration, isFinished: false);
     if (!saved) throw StateError('unfinish not saved');
   } catch (_) {
-    showNavigatorOverlayToast(navigator, l.failedToUpdateCheckConnection, icon: Icons.error_outline_rounded);
+    showNavigatorOverlayToast(navigator, l.failedToUpdateCheckConnection, icon: SiteIcons.circleAlert);
     return false;
   }
   ReadStatusMemory.unfinished(itemId, account: account);
@@ -240,6 +241,6 @@ Future<bool> _unfinish(BuildContext context, String itemId, double duration) asy
   await lib.markNotFinishedLocally(itemId);
   lib.unblockFromAbsorbing(itemId);
   unawaited(lib.refresh());
-  showNavigatorOverlayToast(navigator, l.markedAsNotFinishedBackAtIt, icon: Icons.replay_rounded);
+  showNavigatorOverlayToast(navigator, l.markedAsNotFinishedBackAtIt, icon: SiteIcons.rotateCcw);
   return true;
 }

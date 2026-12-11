@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../services/api_service.dart';
 import '../listening/read_aloud.dart';
+import '../site_icons.dart';
 import 'recap_text.dart';
 import 'series_recap.dart';
 import 'story_client.dart';
@@ -186,7 +187,7 @@ class _SeriesRecapCardState extends State<SeriesRecapCard> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (final series in data.series) ...[
         Row(children: [
-          Icon(Icons.history_rounded, size: 18, color: cs.onSurfaceVariant),
+          Icon(SiteIcons.history, size: 18, color: cs.onSurfaceVariant),
           const SizedBox(width: 8),
           Expanded(
             child: Text('Previously in ${series.seriesName}',
@@ -338,7 +339,7 @@ class _RecapBookTileState extends State<_RecapBookTile> {
               AnimatedRotation(
                 turns: widget.expanded ? 0.5 : 0,
                 duration: const Duration(milliseconds: 180),
-                child: Icon(Icons.expand_more_rounded, color: cs.onSurfaceVariant),
+                child: Icon(SiteIcons.chevronDown, color: cs.onSurfaceVariant),
               ),
             ]),
           ),
@@ -379,7 +380,7 @@ class _RecapBookTileState extends State<_RecapBookTile> {
         if (widget.canWrite && recap.outdated)
           OutlinedButton.icon(
             onPressed: widget.busy ? null : widget.onWrite,
-            icon: _writeIcon(Icons.refresh_rounded),
+            icon: _writeIcon(SiteIcons.rotateCcw),
             label: Text(widget.writing ? 'Writing recap...' : 'Write again'),
           ),
       ]),
@@ -395,7 +396,7 @@ class _RecapBookTileState extends State<_RecapBookTile> {
           const SizedBox(height: 10),
           FilledButton.icon(
             onPressed: widget.busy ? null : widget.onWrite,
-            icon: _writeIcon(Icons.auto_awesome_rounded),
+            icon: _writeIcon(SiteIcons.sparkles),
             label: Text(widget.writing ? 'Writing recap...' : 'Write recap'),
           ),
           const SizedBox(height: 4),
@@ -423,7 +424,7 @@ class _RecapBookTileState extends State<_RecapBookTile> {
         icon: AnimatedRotation(
           turns: _chaptersOpen ? 0.5 : 0,
           duration: const Duration(milliseconds: 180),
-          child: const Icon(Icons.expand_more_rounded, size: 18),
+          child: const Icon(SiteIcons.chevronDown, size: 18),
         ),
         label: Text(_chaptersOpen ? 'Hide chapters' : 'Chapter by chapter'),
       ),
@@ -563,7 +564,7 @@ class _StorySoFarTile extends StatelessWidget {
                 width: 36,
                 height: 50,
                 decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(4)),
-                child: Icon(Icons.auto_stories_rounded, size: 20, color: cs.primary),
+                child: Icon(SiteIcons.scrollText, size: 20, color: cs.primary),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -577,7 +578,7 @@ class _StorySoFarTile extends StatelessWidget {
               AnimatedRotation(
                 turns: expanded ? 0.5 : 0,
                 duration: const Duration(milliseconds: 180),
-                child: Icon(Icons.expand_more_rounded, color: cs.onSurfaceVariant),
+                child: Icon(SiteIcons.chevronDown, color: cs.onSurfaceVariant),
               ),
             ]),
           ),
@@ -604,7 +605,7 @@ class _StorySoFarTile extends StatelessWidget {
                   if (canStart && soFar.outdated)
                     OutlinedButton.icon(
                       onPressed: busy ? null : onWrite,
-                      icon: _icon(Icons.refresh_rounded),
+                      icon: _icon(SiteIcons.rotateCcw),
                       label: Text(step ?? 'Write again'),
                     ),
                 ]),
@@ -615,7 +616,7 @@ class _StorySoFarTile extends StatelessWidget {
                   const SizedBox(height: 10),
                   FilledButton.icon(
                     onPressed: busy ? null : onWrite,
-                    icon: _icon(Icons.auto_awesome_rounded),
+                    icon: _icon(SiteIcons.sparkles),
                     label: Text(step ?? 'Write the story so far'),
                   ),
                   const SizedBox(height: 4),

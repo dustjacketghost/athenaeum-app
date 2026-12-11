@@ -15,6 +15,7 @@ import '../../services/scoped_prefs.dart';
 import '../../widgets/overlay_toast.dart';
 import '../../widgets/settings_tiles.dart';
 import '../listening/read_aloud.dart' show PhoneSpeaker, Speaker, spokenRecap;
+import '../site_icons.dart';
 
 /// Athenaeum: "Previously..." reads the series recap aloud when a later book
 /// of a series starts from the beginning, with a button to skip to the book.
@@ -343,7 +344,7 @@ Future<bool> offerPreviously({
   }
 
   bool ask(String message, {int? writeFirst}) {
-    const icon = Icons.history_edu_rounded;
+    const icon = SiteIcons.scrollText;
     void onTap() => unawaited(open(writeFirst: writeFirst));
     if (onScreen != null && !onScreen()) return false;
     final nav = navigator?.call();
@@ -486,7 +487,7 @@ class _PreviouslySheetState extends State<PreviouslySheet> {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Icon(Icons.history_edu_rounded, color: cs.primary),
+            Icon(SiteIcons.scrollText, color: cs.primary),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -504,7 +505,7 @@ class _PreviouslySheetState extends State<PreviouslySheet> {
             if (busy)
               const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
             else
-              Icon(_stage == _Stage.failed ? Icons.error_outline_rounded : Icons.graphic_eq_rounded,
+              Icon(_stage == _Stage.failed ? SiteIcons.circleAlert : SiteIcons.audioLines,
                   size: 16, color: _stage == _Stage.failed ? cs.error : cs.primary),
             const SizedBox(width: 8),
             Expanded(
@@ -533,7 +534,7 @@ class _PreviouslySheetState extends State<PreviouslySheet> {
             FilledButton.icon(
               key: const Key('previously-skip'),
               onPressed: _skip,
-              icon: const Icon(Icons.skip_next_rounded),
+              icon: const Icon(SiteIcons.skipForward),
               label: Text(_stage == _Stage.failed ? 'Go to the book' : 'Skip to the book'),
             ),
           ]),

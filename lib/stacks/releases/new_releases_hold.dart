@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
+import '../site_icons.dart';
 import 'new_releases_screen.dart';
 
 /// Athenaeum: New Releases as a nav-tab hold shortcut. Whether the account can
@@ -10,7 +11,7 @@ import 'new_releases_screen.dart';
 class StacksNewReleasesHold {
   static const id = 'newReleases';
   static const label = 'New Releases';
-  static const icon = Icons.new_releases_outlined;
+  static const icon = SiteIcons.calendarClock;
 
   static bool available = false;
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../site_icons.dart';
 import 'personal_rating_card.dart';
 
 /// "My rating: 7.75/10" on its own line above the other ratings. Before the
@@ -15,7 +16,7 @@ class MyRatingLine extends StatelessWidget {
         key: const ValueKey('my-rating-retry'),
         onPressed: controller.load,
         style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: cs.onSurfaceVariant),
-        icon: const Icon(Icons.refresh_rounded, size: 14),
+        icon: const Icon(SiteIcons.refreshCw, size: 14),
         label: const Text("My rating didn't load. Tap to retry", style: TextStyle(fontSize: 12)),
       ),
     );
@@ -42,7 +43,7 @@ class MyRatingLine extends StatelessWidget {
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
                 const SizedBox(width: 6),
                 if (stars == null) ...[
-                  Icon(Icons.star_outline_rounded, size: 14, color: ratingGold),
+                  Icon(SiteIcons.star, size: 14, color: ratingGold),
                   const SizedBox(width: 3),
                   Text('Tap to rate', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
                 ] else

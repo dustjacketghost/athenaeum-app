@@ -15,6 +15,7 @@ import '../../services/narration_service.dart';
 import '../../services/scoped_prefs.dart';
 import '../../widgets/overlay_toast.dart';
 import '../../widgets/settings_tiles.dart';
+import '../site_icons.dart';
 import 'scene_skip_core.dart';
 
 export 'scene_skip_core.dart';
@@ -209,7 +210,7 @@ class SceneSkip {
     showNavigatorOverlayToast(
       rootNavigatorKey.currentState,
       'Skipped a scene. Tap to hear it.',
-      icon: Icons.fast_forward_rounded,
+      icon: SiteIcons.fastForward,
       onTap: () {
         if (_skipper != skipper) return;
         skipper.hear(i);

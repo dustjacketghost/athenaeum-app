@@ -1,5 +1,6 @@
 import 'package:absorb/services/book_requests.dart';
 import 'package:absorb/stacks/requests/stacks_request_row.dart';
+import 'package:absorb/stacks/site_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -68,7 +69,7 @@ void main() {
     ])));
     expect(find.text('Both formats'), findsOneWidget);
     expect(find.text('Not Yet Released'), findsOneWidget);
-    expect(find.byIcon(Icons.auto_awesome_rounded), findsOneWidget);
+    expect(find.byIcon(SiteIcons.sparkles), findsOneWidget);
     expect(find.text('Available'), findsOneWidget);
     expect(find.text('Added to Books'), findsOneWidget);
     expect(find.text('Released Mar 4, 2027'), findsOneWidget);
@@ -89,6 +90,6 @@ void main() {
   testWidgets('someone who cannot change it just sees the status', (tester) async {
     await tester.pumpWidget(host(row([req(1, tracking: 'grabbed')], editable: false)));
     expect(find.text('Grabbed'), findsOneWidget);
-    expect(find.byIcon(Icons.expand_more_rounded), findsNothing);
+    expect(find.byIcon(SiteIcons.chevronDown), findsNothing);
   });
 }

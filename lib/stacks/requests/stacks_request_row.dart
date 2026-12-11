@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../services/book_requests.dart';
+import '../site_icons.dart';
 
 /// Dawson's Stacks: the fork's request fields Absorb doesn't read.
 extension StacksRequestFields on BookRequest {
@@ -72,7 +73,7 @@ Color stacksMediaColor(BuildContext context, String mediaKind) {
 }
 
 IconData stacksMediaIcon(String mediaKind) =>
-    mediaKind == 'audiobook' ? Icons.headphones_rounded : Icons.menu_book_rounded;
+    mediaKind == 'audiobook' ? SiteIcons.headphones : SiteIcons.bookOpen;
 
 Color _trackingColor(BuildContext context, String? status) {
   final dark = Theme.of(context).brightness == Brightness.dark;
@@ -290,12 +291,12 @@ class _Pill extends StatelessWidget {
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (sparkle)
-          Icon(Icons.auto_awesome_rounded, size: 12, color: color)
+          Icon(SiteIcons.sparkles, size: 12, color: color)
         else if (dot)
           Container(width: 6, height: 6, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         if (sparkle || dot) const SizedBox(width: 5),
         Text(label, style: tt.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w600, height: 1)),
-        if (chevron) ...[const SizedBox(width: 2), Icon(Icons.expand_more_rounded, size: 14, color: color)],
+        if (chevron) ...[const SizedBox(width: 2), Icon(SiteIcons.chevronDown, size: 14, color: color)],
       ]),
     );
   }

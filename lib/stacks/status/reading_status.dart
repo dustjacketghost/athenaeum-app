@@ -18,6 +18,7 @@ import '../../utils/read_status.dart';
 import '../../widgets/absorbing_card.dart';
 import '../../widgets/adaptive_modal.dart';
 import '../../widgets/overlay_toast.dart';
+import '../site_icons.dart';
 
 /// Each status's own color, the website's (Tailwind's violet-500, blue-500,
 /// amber-500, fuchsia-500, emerald-500, cyan-500, rose-400, zinc-500), so a
@@ -143,7 +144,7 @@ Future<String?> showReadStatusPicker(BuildContext context, String current) {
                 key: ValueKey('read-status-option-$s'),
                 leading: Icon(readStatusIcon(s), color: s == current ? readStatusInk(ctx, s) : null),
                 title: Text(readStatusLabel(l, s)),
-                trailing: s == current ? Icon(Icons.check_rounded, color: cs.primary) : null,
+                trailing: s == current ? Icon(SiteIcons.check, color: cs.primary) : null,
                 onTap: () => Navigator.pop(ctx, s),
               ),
           ]),
@@ -305,13 +306,13 @@ class AbandonCleanup {
     final api = this.api;
     final back = previous;
     if (api == null || back == null) {
-      showNavigatorOverlayToast(navigator, message, icon: Icons.do_not_disturb_on_outlined);
+      showNavigatorOverlayToast(navigator, message, icon: SiteIcons.bookX);
       return;
     }
     showNavigatorOverlayToast(
       navigator,
       '$message. Tap to undo',
-      icon: Icons.do_not_disturb_on_outlined,
+      icon: SiteIcons.bookX,
       onTap: () =>
           unawaited(undo(itemId, api, back, account: account, relist: wasListed, download: download, picks: picks)),
     );
@@ -340,7 +341,7 @@ class AbandonCleanup {
       showNavigatorOverlayToast(
         navigator,
         "Couldn't undo. Tap to try again",
-        icon: Icons.error_outline_rounded,
+        icon: SiteIcons.circleAlert,
         onTap: () => unawaited(
             undo(itemId, api, back, account: account, relist: relist, download: download, picks: picks)),
       );
@@ -365,7 +366,7 @@ class AbandonCleanup {
           downloadFailed: download != null && !downloading,
           ebook: download != null && isEbookOnlyDownload(download),
         ),
-        icon: Icons.replay_rounded);
+        icon: SiteIcons.rotateCcw);
   }
 
   static Future<bool> _restarted(ApiService api, DownloadInfo download) async {
@@ -387,7 +388,8 @@ bool isEbookOnlyDownload(DownloadInfo info) => info.status == DownloadStatus.dow
 /// only, say), and an ebook-only book by keeping its ebook for offline again.
 /// The ebook is waited for, so a transfer that fails is not called a download.
 /// It is filed under whoever is signed in when it ends, so one that ends
-/// after another account signed in is taken off again.
+/// after another account signed in, or after the book was marked Abandoned
+/// again, is taken off again.
 Future<bool> restoreDownload(
   ApiService api,
   DownloadInfo info, {
@@ -398,7 +400,8 @@ Future<bool> restoreDownload(
 }) async {
   if (!isEbookOnlyDownload(info)) return await downloadAudio(api, info) == null;
   final account = ReadStatusMemory.accountKey();
-  bool switched() => ReadStatusMemory.accountKey() != account;
+  bool switched() =>
+      ReadStatusMemory.accountKey() != account || ReadStatusMemory.of(info.itemId, account: account) == 'abandoned';
   final item = await api.getLibraryItem(info.itemId);
   final ebook = resolveEbookFile(item);
   if (item == null || ebook == null || switched()) return false;

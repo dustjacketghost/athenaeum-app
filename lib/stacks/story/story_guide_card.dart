@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../services/api_service.dart';
+import '../site_icons.dart';
 import 'story_client.dart';
 import 'story_guide_status.dart';
 
@@ -256,7 +257,7 @@ class _StoryGuideCardState extends State<StoryGuideCard> {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.auto_stories_rounded, size: 18, color: cs.primary),
+          Icon(SiteIcons.galaxy, size: 18, color: cs.primary),
           const SizedBox(width: 8),
           Expanded(
             child: Text('Story guide', style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
@@ -269,7 +270,7 @@ class _StoryGuideCardState extends State<StoryGuideCard> {
           else if (extra.isNotEmpty)
             PopupMenuButton<StoryGuideAction>(
               tooltip: 'Story guide actions',
-              icon: Icon(Icons.more_horiz_rounded, color: cs.onSurfaceVariant),
+              icon: Icon(SiteIcons.ellipsis, color: cs.onSurfaceVariant),
               onSelected: _perform,
               itemBuilder: (_) => [for (final a in extra) PopupMenuItem(value: a, child: Text(a.label))],
             )
@@ -365,7 +366,7 @@ class _StoryGuideCardState extends State<StoryGuideCard> {
     final counts = guide.counts;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Icon(Icons.check_circle_rounded, size: 16, color: cs.primary),
+        Icon(SiteIcons.circleCheck, size: 16, color: cs.primary),
         const SizedBox(width: 6),
         Expanded(
           child: Text(
@@ -401,7 +402,7 @@ class _StoryGuideCardState extends State<StoryGuideCard> {
         const SizedBox(height: 10),
         FilledButton.tonalIcon(
           onPressed: widget.onOpenConstellations,
-          icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+          icon: const Icon(SiteIcons.sparkles, size: 18),
           label: const Text('Constellations'),
         ),
       ],

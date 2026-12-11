@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/chromecast_service.dart';
 import '../services/wording.dart';
+import '../stacks/site_icons.dart';
 import '../utils/app_platform.dart';
 
 class CardButtonDef {
@@ -107,7 +108,7 @@ const _allCardButtons = [
   CardButtonDef('download', 'Download', Icons.download_outlined),
   CardButtonDef('ebook', 'Read', Icons.menu_book_rounded),
   CardButtonDef('findinebook', 'Find position in ebook', Icons.manage_search_rounded),
-  CardButtonDef('listenhelp', 'Listening help', Icons.psychology_alt_rounded),
+  CardButtonDef('listenhelp', 'Listening help', SiteIcons.messageCircleQuestionMark),
   CardButtonDef('lyrics', 'Live transcript', Icons.subtitles_rounded),
   CardButtonDef('night', 'Night mode', Icons.bedtime_rounded),
 ];

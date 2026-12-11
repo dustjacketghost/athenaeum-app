@@ -7,6 +7,7 @@ import 'package:absorb/services/api_service.dart';
 import 'package:absorb/services/audio_player_service.dart';
 import 'package:absorb/services/download_service.dart';
 import 'package:absorb/services/progress_sync_service.dart';
+import 'package:absorb/stacks/site_icons.dart';
 import 'package:absorb/stacks/status/read_status_button.dart';
 import 'package:absorb/stacks/status/reading_status.dart';
 import 'package:absorb/widgets/card_button_config.dart';
@@ -410,6 +411,18 @@ void main() {
       expect(steps, ['fetch 7 e1', 'keep 7 7', 'drop 7'], reason: 'switched while keeping: taken off again');
     });
 
+    test('an ebook is not kept for a book marked Abandoned again meanwhile', () async {
+      ReadStatusMemory.remember('7', 'reading');
+      expect(await restoreEbook(item, onFetch: () => ReadStatusMemory.remember('7', 'abandoned')), isFalse);
+      expect(steps, ['fetch 7 e1'], reason: 'abandoned while fetching: not kept');
+
+      steps.clear();
+      ReadStatusMemory.remember('7', 'reading');
+      expect(await restoreEbook(item, onKeep: () => ReadStatusMemory.remember('7', 'abandoned')), isFalse);
+      expect(steps, ['fetch 7 e1', 'keep 7 7', 'drop 7'], reason: 'abandoned while keeping: taken off again');
+      ReadStatusMemory.remember('7', 'reading');
+    });
+
     test('where the phone cannot download, nothing is called downloading by mistake', () async {
       expect(await restoreDownload(ItemApi(null), audio), isFalse);
     });
@@ -684,7 +697,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Not Interested'), findsOneWidget);
       final onHold = find.byKey(const ValueKey('read-status-option-on_hold'));
-      expect(find.descendant(of: onHold, matching: find.byIcon(Icons.check_rounded)), findsOneWidget);
+      expect(find.descendant(of: onHold, matching: find.byIcon(SiteIcons.check)), findsOneWidget);
       await pick(tester, 'Unread');
       expect(server.status, 'unread');
     });
