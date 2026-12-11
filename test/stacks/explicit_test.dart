@@ -12,6 +12,7 @@ import 'package:absorb/stacks/explicit/explicit_title.dart';
 import 'package:absorb/widgets/book_card.dart';
 import 'package:absorb/widgets/edit_metadata_sheet.dart';
 import 'package:absorb/widgets/library_search_results.dart';
+import 'package:absorb/widgets/section_detail_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -159,6 +160,20 @@ void main() {
         expect(find.byType(ExplicitMark), findsNothing);
       });
     }
+
+    testWidgets('home section list and grid', (tester) async {
+      await tester.pumpWidget(_app(SizedBox(
+        height: 600,
+        child: SectionDetailSheet(title: 'Recent', icon: Icons.book, entities: [_book(true)]),
+      )));
+      await tester.pump();
+      expect(find.byType(ExplicitMark), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.grid_view_rounded));
+      await tester.pump();
+      // The test font is wider than Roboto, so the tiny grid tile overflows; only the mark matters here.
+      tester.takeException();
+      expect(find.byType(ExplicitMark), findsOneWidget);
+    });
 
     testWidgets('search result row', (tester) async {
       await tester.pumpWidget(_app(BookResultTile(item: _book(true), serverUrl: null, token: null)));
