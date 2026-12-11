@@ -196,7 +196,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(ReadStatusMemory.of('7'), 'abandoned');
     expect(lib.isOnAbsorbingList('7'), isFalse);
-    expect(find.textContaining("Couldn't undo"), findsOneWidget);
+    expect(find.text("Couldn't undo. Tap to try again"), findsOneWidget);
+
+    server.failStatus = false;
+    await tester.tap(find.text("Couldn't undo. Tap to try again"));
+    await tester.pumpAndSettle();
+    expect(server.status, 'reading');
+    expect(ReadStatusMemory.of('7'), 'reading');
+    expect(lib.isOnAbsorbingList('7'), isTrue);
+    await settleToasts(tester);
+  });
+
+  testWidgets('an old notice cannot undo a book marked Abandoned again since', (tester) async {
+    ReadStatusMemory.remember('7', 'reading');
+    await lib.addToAbsorbing('7');
+    await tester.pumpWidget(app(FakeAuth(server.api), lib, button()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('status:reading'));
+    await tester.pumpAndSettle();
+    await pick(tester, 'Abandoned');
+    await tester.pump();
+    ReadStatusMemory.remember('7', 'abandoned');
+    final saves = server.calls.length;
+    await tester.tap(find.text('Abandoned: removed from Now Playing. Tap to undo'));
+    await tester.pumpAndSettle();
+    expect(server.calls, hasLength(saves), reason: 'nothing is sent');
+    expect(ReadStatusMemory.of('7'), 'abandoned');
+    expect(lib.isOnAbsorbingList('7'), isFalse);
     await settleToasts(tester);
   });
 
@@ -254,6 +280,7 @@ void main() {
     await cleanup.undo('7', server.api, 'on_hold', account: 'a', relist: true);
     expect(undone, isEmpty, reason: 'another account signed in while it saved');
     expect(lib.isOnAbsorbingList('7'), isFalse);
+    expect(ReadStatusMemory.of('7', account: 'a'), 'on_hold', reason: 'the save went through for that account');
   });
 
   testWidgets('an undo only says downloading when the download started', (tester) async {

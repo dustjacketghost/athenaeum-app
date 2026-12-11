@@ -45,6 +45,10 @@ void main() {
     expect(abandonUndoneToastText(relisted: false, downloading: false), 'Status put back');
     expect(abandonUndoneToastText(relisted: true, downloading: false, downloadFailed: true),
         "Back on Now Playing. Couldn't start the download again");
+    expect(abandonUndoneToastText(relisted: false, downloading: true, ebook: true),
+        'Status put back, and its ebook is saved for offline again');
+    expect(abandonUndoneToastText(relisted: false, downloading: false, downloadFailed: true, ebook: true),
+        "Status put back. Couldn't save its ebook for offline again");
   });
 
   test('abandoning says only what it did', () {
