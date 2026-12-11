@@ -2733,7 +2733,7 @@ class SettingsScreenState extends State<SettingsScreen> {
     return [
       SettingsGroup(
         label: l.settingsGroupApp,
-        children: [
+        children: stacksWithoutAbsorbSupport([
           InkWell(
             onTap: _loaded ? () => _pickLanguage() : null,
             child: Padding(
@@ -2839,7 +2839,7 @@ class SettingsScreenState extends State<SettingsScreen> {
               snappyTransitionsNotifier.value = v;
             } : null,
           ),
-          if (!stacksHideAbsorbSupport) SettingsSwitchTile(
+          SettingsSwitchTile(
             title: 'Classic wording',
             subtitle: _classicWording
                   ? 'Using "Play", "Now Playing", "Finished"'
@@ -2867,7 +2867,7 @@ class SettingsScreenState extends State<SettingsScreen> {
               } : null,
             ),
           ],
-        ],
+        ]),
       ),
     ];
   }
@@ -4928,7 +4928,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       ),
       SettingsGroup(
         label: l.settingsGroupContact,
-        children: [
+        children: stacksWithoutAbsorbSupport([
           SettingsTile(
             icon: Icons.bug_report_outlined,
             title: l.bugsAndFeatureRequests,
@@ -4939,7 +4939,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                 Uri.parse(stacksIssuesUrl),
                 mode: LaunchMode.externalApplication),
           ),
-          if (!stacksHideAbsorbSupport) SettingsTile(
+          SettingsTile(
             icon: Icons.discord,
             title: l.joinDiscord,
             subtitle: l.joinDiscordSubtitle,
@@ -4949,7 +4949,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                 Uri.parse('https://discord.gg/vkEg8w7RUd'),
                 mode: LaunchMode.externalApplication),
           ),
-          if (!stacksHideAbsorbSupport) SettingsTile(
+          SettingsTile(
             icon: Icons.email_outlined,
             title: l.contact,
             subtitle: l.contactSubtitle,
@@ -4960,7 +4960,7 @@ class SettingsScreenState extends State<SettingsScreen> {
               );
             },
           ),
-        ],
+        ]),
       ),
       SettingsGroup(
         label: l.settingsGroupLogs,
