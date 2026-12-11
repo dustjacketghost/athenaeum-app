@@ -239,7 +239,7 @@ enum AbsorbClient { phone, watch, tv, desktop }
 /// Null when [clientName] isn't Absorb at all.
 AbsorbClient? absorbClientOf(String clientName) {
   final n = clientName.toLowerCase();
-  if (!n.contains('absorb')) return null;
+  if (!n.contains('absorb') && !n.contains('athenaeum')) return null;
   if (n.contains('wear')) return AbsorbClient.watch;
   if (n.contains(' tv')) return AbsorbClient.tv;
   if (n.contains('windows') || n.contains('mac') || n.contains('linux')) return AbsorbClient.desktop;

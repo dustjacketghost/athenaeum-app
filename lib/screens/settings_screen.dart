@@ -8,6 +8,7 @@ import 'package:background_downloader/background_downloader.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:just_audio/just_audio.dart' show AudioPlayer;
 import '../providers/auth_provider.dart';
+import '../stacks/brand/stacks_brand.dart';
 import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
 import '../services/download_service.dart';
@@ -2838,7 +2839,7 @@ class SettingsScreenState extends State<SettingsScreen> {
               snappyTransitionsNotifier.value = v;
             } : null,
           ),
-          SettingsSwitchTile(
+          if (!stacksHideAbsorbSupport) SettingsSwitchTile(
             title: 'Classic wording',
             subtitle: _classicWording
                   ? 'Using "Play", "Now Playing", "Finished"'
@@ -4935,10 +4936,10 @@ class SettingsScreenState extends State<SettingsScreen> {
             trailing: Icon(Icons.open_in_new_rounded,
                 size: 18, color: cs.onSurfaceVariant),
             onTap: () => launchUrl(
-                Uri.parse('https://github.com/pounat/absorb/issues'),
+                Uri.parse(stacksIssuesUrl),
                 mode: LaunchMode.externalApplication),
           ),
-          SettingsTile(
+          if (!stacksHideAbsorbSupport) SettingsTile(
             icon: Icons.discord,
             title: l.joinDiscord,
             subtitle: l.joinDiscordSubtitle,
@@ -4948,7 +4949,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                 Uri.parse('https://discord.gg/vkEg8w7RUd'),
                 mode: LaunchMode.externalApplication),
           ),
-          SettingsTile(
+          if (!stacksHideAbsorbSupport) SettingsTile(
             icon: Icons.email_outlined,
             title: l.contact,
             subtitle: l.contactSubtitle,

@@ -20,7 +20,7 @@ import '../stacks/signin/bookorbit_only.dart';
 import '../services/settings_sync_service.dart';
 import '../services/user_account_service.dart';
 import 'bookorbit_set_password_screen.dart';
-import '../widgets/absorb_wave_icon.dart';
+import '../stacks/brand/stacks_brand.dart';
 import '../widgets/bookorbit_forgot_password_dialog.dart';
 import '../widgets/overlay_toast.dart';
 import '../widgets/setup_link_login.dart';
@@ -612,12 +612,7 @@ class _LoginScreenState extends State<LoginScreen>
                                 width: 1.5,
                               ),
                             ),
-                            child: Center(
-                              child: AbsorbWaveIcon(
-                                size: 44,
-                                color: cs.primary,
-                              ),
-                            ),
+                            child: const StacksLogo(size: 100),
                           ),
                         ),
                         const SizedBox(height: 28),
