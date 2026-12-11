@@ -71,7 +71,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('series-follow')));
     await tester.pumpAndSettle();
     expect(fake.calls, ['follow series Mistborn author=null series=12']);
-    expect(find.text('Could not follow.'), findsOneWidget);
+    expect(find.text("Couldn't follow."), findsOneWidget);
     expect(find.text('Follow'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
   });
@@ -127,7 +127,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('author-follow')));
     await tester.pumpAndSettle();
-    final toast = find.text('Could not follow.');
+    final toast = find.text("Couldn't follow.");
     expect(toast, findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
     await tester.pump(const Duration(seconds: 5));

@@ -37,6 +37,15 @@ void main() {
     expect(l.sectionAbsorbingCards, 'Player Cards');
     expect(l.whenAbsorbedInfoContent, isNot(matches(RegExp('absorb', caseSensitive: false))));
     expect(l.supportTheDev, 'Built on Absorb');
+    // One name for the server, and "the app" where a line names both.
+    expect(l.boChangePasswordSubtitle, 'Update your Athenaeum password');
+    expect(l.loginMagicLinkDescription, startsWith('Sign in with an Athenaeum magic link'));
+    expect(l.trustAllCertificatesInfoContent, contains('your Athenaeum server'));
+    expect(l.trustAllCertificatesInfoContent, contains('the app will skip'));
+    expect(l.localServerInfoContent, contains('The app will automatically switch'));
+    expect(l.chapterSourceMigration, 'Imported from Audiobookshelf');
+    expect(l.breqKindEbook, 'Ebook');
+    expect(l.breqRequestEbook, 'Request ebook');
   },
       // The code scan workflow tests the source as committed, without the
       // build's rename step.
@@ -103,14 +112,16 @@ void main() {
     expect(titles, isNot(contains('Classic wording')));
     expect(titles, isNot(contains(l.joinDiscord)));
     expect(titles, isNot(contains(l.contact)));
-    expect(titles, contains(l.bugsAndFeatureRequests));
+    expect(titles, isNot(contains(l.bugsAndFeatureRequests)));
+    expect(titles, contains(l.enableLogging));
   });
 
-  test("Settings leaves out Absorb's Discord, email and wording switch", () {
-    const keep = SettingsTile(icon: Icons.bug_report_outlined, title: 'Bugs');
+  test("Settings leaves out Absorb's bug tracker, Discord, email and wording switch", () {
+    const keep = SettingsTile(icon: Icons.attach_file_rounded, title: 'Send logs');
     const keepSwitch = SettingsSwitchTile(title: 'Lock rotation', value: true, onChanged: null);
     final kept = stacksWithoutAbsorbSupport(const [
       keep,
+      SettingsTile(icon: Icons.bug_report_outlined, title: 'Bugs'),
       SettingsTile(icon: Icons.discord, title: 'Join Discord'),
       SettingsTile(icon: Icons.email_outlined, title: 'Contact'),
       SettingsSwitchTile(title: 'Classic wording', value: true, onChanged: null),

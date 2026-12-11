@@ -29,7 +29,7 @@ void main() {
     expect(r.books[0].numberLabel, 'Book 1');
     expect(r.books[5].dateLine, 'Coming Sep 14, 2027');
     expect(r.hasComingSoon, isTrue);
-    expect(formatList(['E-book', 'Audiobook']), 'E-book and Audiobook');
+    expect(formatList(['Ebook', 'Audiobook']), 'Ebook and Audiobook');
   });
 
   testWidgets('lists every book with where it stands', (tester) async {
@@ -41,7 +41,7 @@ void main() {
     expect(find.text('Missing Audiobook'), findsOneWidget);
     expect(find.text('Coming soon'), findsOneWidget);
     expect(find.text('Request all missing (3)'), findsOneWidget);
-    expect(find.text('Requests are for: E-book and Audiobook'), findsOneWidget);
+    expect(find.text('Requests are for: Ebook and Audiobook'), findsOneWidget);
     expect(find.text('Follow'), findsOneWidget);
   });
 
@@ -161,7 +161,7 @@ void main() {
   testWidgets('a failed lookup offers Try again', (tester) async {
     final client = BrokenLoad(boneSeason());
     await pumpPopup(tester, client);
-    expect(find.text('Could not look up this series. Try again in a moment.'), findsOneWidget);
+    expect(find.text("Couldn't look up this series. Try again in a moment."), findsOneWidget);
     client.broken = false;
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
@@ -188,7 +188,7 @@ void main() {
     await pumpPopup(tester, BrokenActions(boneSeason()));
     await tester.tap(find.text('Request').first);
     await tester.pumpAndSettle();
-    expect(find.text('Could not request that. Try again in a moment.'), findsOneWidget);
+    expect(find.text("Couldn't request that. Try again in a moment."), findsOneWidget);
     ScaffoldMessenger.of(tester.element(find.byType(SeriesBooksPopup))).clearSnackBars();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Follow'));

@@ -115,7 +115,8 @@ Future<void> loadReadStatus(BuildContext context, String itemId) async {
 
 /// Opens the status list from the player and saves the pick. Finished goes
 /// through the usual finish (progress to the end, off Now Playing), and
-/// Abandoned also takes the book off Now Playing and deletes its download.
+/// Abandoned also takes the book off Now Playing and deletes its download,
+/// with an Undo on its toast.
 Future<void> changeReadStatus(BuildContext context,
     {required String itemId, required double duration, String title = ''}) async {
   // From the More menu the button never showed, so the status may not be
@@ -133,9 +134,11 @@ Future<void> changeReadStatus(BuildContext context,
   final l = AppLocalizations.of(context)!;
   final lib = context.read<LibraryProvider>();
   final navigator = Navigator.maybeOf(context, rootNavigator: true);
-  final abandon = picked == 'abandoned' ? AbandonCleanup(lib, navigator) : null;
   final api = context.read<AuthProvider>().apiService;
   if (api == null) return;
+  final abandon = picked == 'abandoned'
+      ? AbandonCleanup(lib, navigator, api: api, previous: statusBeforeAbandon(current ?? ''))
+      : null;
   final account = ReadStatusMemory.accountKey();
   final ok = await api.setReadStatus(itemId, picked);
   if (!ok) {

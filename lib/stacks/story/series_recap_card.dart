@@ -119,7 +119,7 @@ class _SeriesRecapCardState extends State<SeriesRecapCard> {
       });
       _load();
     } catch (e) {
-      final message = e is StacksApiException && (e.message?.isNotEmpty ?? false) ? e.message! : 'Could not write the recap.';
+      final message = e is StacksApiException && (e.message?.isNotEmpty ?? false) ? e.message! : "Couldn't write the recap.";
       if (mounted) setState(() => _writeErrors[book.bookId] = message);
     } finally {
       if (mounted) setState(() => _writing = null);
@@ -146,7 +146,7 @@ class _SeriesRecapCardState extends State<SeriesRecapCard> {
       if (mounted) setState(() => series.storySoFar = soFar);
     } catch (e) {
       final message =
-          e is StacksApiException && (e.message?.isNotEmpty ?? false) ? e.message! : 'Could not write the story so far.';
+          e is StacksApiException && (e.message?.isNotEmpty ?? false) ? e.message! : "Couldn't write the story so far.";
       if (mounted) setState(() => _storyErrors[series.seriesId] = message);
     } finally {
       if (mounted) {
@@ -179,7 +179,7 @@ class _SeriesRecapCardState extends State<SeriesRecapCard> {
     final tt = Theme.of(context).textTheme;
     final data = _data;
     if (_failed) {
-      return Text('Could not load the series recap.', style: tt.bodySmall?.copyWith(color: cs.error));
+      return Text("Couldn't load the series recap.", style: tt.bodySmall?.copyWith(color: cs.error));
     }
     if (data == null || data.series.isEmpty) return const SizedBox.shrink();
 
@@ -287,7 +287,7 @@ class _RecapBookTileState extends State<_RecapBookTile> {
       if (mounted) setState(() => _chapters = chapters);
     } catch (e) {
       debugPrint('[Stacks] guide content failed for ${widget.book.bookId}: $e');
-      if (mounted) setState(() => _chaptersError = 'Could not load the chapters.');
+      if (mounted) setState(() => _chaptersError = "Couldn't load the chapters.");
     } finally {
       if (mounted) setState(() => _chaptersLoading = false);
     }

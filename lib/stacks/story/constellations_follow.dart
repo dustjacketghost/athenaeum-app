@@ -1,5 +1,4 @@
-import 'package:shared_preferences/shared_preferences.dart';
-
+import '../account_prefs.dart';
 import 'constellations.dart';
 
 /// Where the listener is in a book: the EPUB section, or why it isn't known.
@@ -15,16 +14,13 @@ class ListeningFollow {
 
   const ListeningFollow({required this.find, required this.isOn, required this.setOn});
 
-  /// Following kept per book on the phone.
+  /// Following kept per book for the signed-in account.
   factory ListeningFollow.prefs(int bookId, Future<ListeningSection> Function(int guideFileId) find) {
     final key = 'stacks_constellations_follow_$bookId';
     return ListeningFollow(
       find: find,
-      isOn: () async => (await SharedPreferences.getInstance()).getBool(key) ?? false,
-      setOn: (on) async {
-        final prefs = await SharedPreferences.getInstance();
-        on ? await prefs.setBool(key, true) : await prefs.remove(key);
-      },
+      isOn: () async => await AccountPrefs.getBool(key) ?? false,
+      setOn: (on) => AccountPrefs.setBool(key, on),
     );
   }
 }

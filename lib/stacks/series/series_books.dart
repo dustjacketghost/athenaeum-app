@@ -131,7 +131,7 @@ class SeriesBooksResult {
   bool get hasComingSoon => books.any((b) => b.comingSoon);
 }
 
-String formatName(String format) => format == 'ebook' ? 'E-book' : 'Audiobook';
+String formatName(String format) => format == 'ebook' ? 'Ebook' : 'Audiobook';
 
 String formatList(Iterable<String> items) {
   final list = items.toList();

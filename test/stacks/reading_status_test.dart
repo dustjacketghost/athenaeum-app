@@ -32,6 +32,25 @@ void main() {
     expect(isFinishedStatus('abandoned'), isFalse);
   });
 
+  test('an undone Abandoned goes back to the status before it', () {
+    expect(statusBeforeAbandon('on_hold'), 'on_hold');
+    expect(statusBeforeAbandon('unread'), 'unread');
+    expect(statusBeforeAbandon('read'), 'reading', reason: 'Mark Not Finished ran first');
+    expect(statusBeforeAbandon('skimmed'), 'skimmed');
+    expect(statusBeforeAbandon('abandoned'), isNull);
+    expect(statusBeforeAbandon(''), isNull);
+    expect(abandonUndoneToastText(relisted: true, downloading: true), 'Back on Now Playing, and downloading again');
+    expect(abandonUndoneToastText(relisted: true, downloading: false), 'Back on Now Playing');
+    expect(abandonUndoneToastText(relisted: false, downloading: true), 'Status put back, and downloading again');
+    expect(abandonUndoneToastText(relisted: false, downloading: false), 'Status put back');
+    expect(abandonUndoneToastText(relisted: true, downloading: false, downloadFailed: true),
+        "Back on Now Playing. Couldn't start the download again");
+    expect(abandonUndoneToastText(relisted: false, downloading: true, ebook: true),
+        'Status put back, and its ebook is saved for offline again');
+    expect(abandonUndoneToastText(relisted: false, downloading: false, downloadFailed: true, ebook: true),
+        "Status put back. Couldn't save its ebook for offline again");
+  });
+
   test('abandoning says only what it did', () {
     expect(abandonedToastText(removed: true, deleted: true),
         'Abandoned: removed from Now Playing and deleted the download');
@@ -133,6 +152,25 @@ void main() {
     final api = BookOrbitApiService(baseUrl: 'http://orbit.test', token: '', httpClient: mock);
     expect(await api.stacksReadStatus('7'), 'on_hold');
     expect(await api.stacksReadStatus('8'), 'unread');
+  });
+
+  test('itemWithReadStatus sets the status on a copy and keeps the rest', () {
+    final item = {
+      'id': '7',
+      'bookOrbit': {
+        'readStatus': {'status': 'abandoned', 'startedAt': 'x'},
+        'rating': 8,
+      },
+    };
+    final out = itemWithReadStatus(item, 'on_hold');
+    expect(out['bookOrbit'], {
+      'readStatus': {'status': 'on_hold', 'startedAt': 'x'},
+      'rating': 8,
+    });
+    expect((item['bookOrbit'] as Map)['readStatus'], {'status': 'abandoned', 'startedAt': 'x'});
+    expect(itemWithReadStatus({'id': '7'}, 'reading')['bookOrbit'], {
+      'readStatus': {'status': 'reading'},
+    });
   });
 
   group('keepNewerReadStatus', () {

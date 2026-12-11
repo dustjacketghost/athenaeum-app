@@ -131,7 +131,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
       body: _loading && review == null
           ? const Center(child: CircularProgressIndicator())
           : _failed
-              ? _message(cs, tt, Icons.cloud_off_rounded, 'Could not load your Year in Review.', retry: true)
+              ? _message(cs, tt, Icons.cloud_off_rounded, "Couldn't load your Year in Review.", retry: true)
               : review == null || review.isEmpty
                   ? _message(cs, tt, Icons.auto_awesome_rounded, 'Nothing read in $_year yet',
                       body: 'Read or listen to a book and your year will start to fill in here.')
@@ -357,7 +357,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
         if (r.busiestMonth != null && r.busiestMonth! >= 1 && r.busiestMonth! <= 12)
           (icon: Icons.calendar_month_rounded, label: 'Busiest month', value: monthNames[r.busiestMonth! - 1]),
         if (r.busiestWeekday != null && r.busiestWeekday! >= 0 && r.busiestWeekday! <= 6)
-          (icon: Icons.today_rounded, label: 'Favorite day', value: weekdayNames[r.busiestWeekday!]),
+          (icon: Icons.today_rounded, label: 'Favorite day', value: weekdayFromSunday(r.busiestWeekday!)),
         if (r.busiestHour != null)
           (icon: Icons.schedule_rounded, label: 'Favorite time to start', value: hourName(r.busiestHour!)),
         if (r.busiestDay != null)

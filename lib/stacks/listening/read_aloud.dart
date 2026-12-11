@@ -84,9 +84,18 @@ class ReadAloud extends ChangeNotifier {
   }
 }
 
-/// A recap as it is read aloud: without the list marks of its "Where things
-/// stand" lines.
-String spokenRecap(String text) => text.replaceAll(RegExp(r'^\s*[-•]\s+', multiLine: true), '');
+/// A recap as it reads aloud: list dashes and markdown marks dropped, every
+/// line a full sentence, after "Previously in [seriesName]." when one is
+/// given. Mirrors the server's recap-audio-text.ts.
+String spokenRecap(String text, {String? seriesName}) {
+  final lines = [
+    for (final raw in text.split('\n'))
+      if (raw.replaceFirst(RegExp(r'^\s*[-*•]\s+'), '').replaceAll(RegExp(r'[*_#`]'), '').trim()
+          case final String line when line.isNotEmpty)
+        RegExp(r'''[.!?:"')\]]$''').hasMatch(line) ? line : '$line.',
+  ];
+  return [if (seriesName != null) 'Previously in $seriesName.', ...lines].join('\n');
+}
 
 /// "Listen" / "Stop" for [text].
 class ReadAloudButton extends StatelessWidget {

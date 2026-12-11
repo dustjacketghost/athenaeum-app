@@ -167,7 +167,7 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
       } else if (outcome.requested.isNotEmpty) {
         _toast('Requested ${outcome.requested.length} books');
       }
-      if (outcome.failed.isNotEmpty) _toast('${outcome.failed.length} could not be requested');
+      if (outcome.failed.isNotEmpty) _toast("${outcome.failed.length} couldn't be requested");
       if (outcome.requested.isNotEmpty) {
         _loadGen++;
         setState(() => _result = _result?.withRequested(outcome.requested.toSet()));
@@ -175,7 +175,7 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
       await _load();
     } catch (e) {
       debugPrint('[Stacks] series request: $e');
-      if (mounted) _toast('Could not request that. Try again in a moment.');
+      if (mounted) _toast("Couldn't request that. Try again in a moment.");
     } finally {
       if (mounted) setState(() => _busy.clear());
     }
@@ -236,7 +236,7 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
           ]),
         ));
       } else if (_failed) {
-        body.add(message('Could not look up this series. Try again in a moment.',
+        body.add(message("Couldn't look up this series. Try again in a moment.",
             action: OutlinedButton(onPressed: _load, child: const Text('Try again'))));
       } else if (result != null && !result.hasSources) {
         body.add(message('No book sites are turned on for New Releases, so the series cannot be looked up. '

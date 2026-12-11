@@ -10,6 +10,10 @@ English text (lib/l10n/app_en.arb):
   plain wording ("Play", "Now Playing", "Finished") everywhere, so the result is
   the same whether or not the old "Classic wording" switch was on.
 
+- the server is called by one name, "Athenaeum" like its website, where Absorb's
+  text says "BookOrbit" or "Audiobookshelf" (SERVER_NAME);
+- "E-book" becomes "Ebook", the spelling the rest of the app uses.
+
 Some Dart, Kotlin and Android resource literals are swapped too (SOURCE_EDITS).
 Left as Absorb on purpose: the absorb:// sign-in address (servers are set up
 with it), the User-Agent and Android Auto's, Absorb's internal ids and package
@@ -21,6 +25,8 @@ import re
 from pathlib import Path
 
 APP_NAME = "Athenaeum"
+# What the app calls the server it signs in to, as its website calls itself.
+SERVER_NAME = "Athenaeum"
 ARB = Path("lib/l10n/app_en.arb")
 
 # Whole new English text for a few keys.
@@ -36,6 +42,9 @@ KEY_TEXT = {
     # Credit to the app this one is built on (GPL v3), with its donation link.
     "supportTheDev": "Built on Absorb",
     "buyMeACoffee": "Athenaeum is a modified copy of the Absorb app. Buy its developer a coffee",
+    # Sign-in has no server picker to point at (lib/stacks/signin).
+    "authServerIsAudiobookshelf": f"This is an Audiobookshelf server. This app only signs in to {SERVER_NAME} servers.",
+    "smartScopeUnsupportedRule": f"This rule can only be changed on the {SERVER_NAME} website. It's kept as it is.",
 }
 
 FIXED = {
@@ -78,6 +87,10 @@ VOCAB = [
 # Text that keeps "absorb" on purpose: the absorb://oauth sign-in address and
 # the credit to Absorb.
 KEEP_KEYS = {"loginRedirectUri", "authSetRedirectUrisInfo", "authSetAddAbsorbRedirect", "supportTheDev", "buyMeACoffee"}
+
+# Text that names the server software as a fact, or that the app never shows
+# now that it only signs in to one kind of server.
+SERVER_KEEP_KEYS = {"chapterSourceMigration", "sessionsUnsupported", "authServerIsBookOrbit", "loginBookOrbitPreview"}
 
 SOURCE_EDITS = [
     ("lib/main.dart", "title: 'Absorb',", f'title: "{APP_NAME}",'),
@@ -141,9 +154,41 @@ SOURCE_EDITS = [
         f'.setContentTitle("{APP_NAME}")',
     ),
     ("android/app/src/main/AndroidManifest.xml", 'android:label="Absorb sign-in"', f'android:label="{APP_NAME} sign-in"'),
+    # The server's name on phone notifications and as where a session came from.
+    (
+        "lib/services/episode_notification_service.dart",
+        "n.title.isEmpty ? 'BookOrbit' : n.title,",
+        f'n.title.isEmpty ? "{SERVER_NAME}" : n.title,',
+    ),
+    (
+        "lib/services/episode_notification_service.dart",
+        "0x424FFFFF, 'BookOrbit', '$folded",
+        f"0x424FFFFF, \"{SERVER_NAME}\", '$folded",
+    ),
+    ("lib/services/bookorbit_api_service.dart", "'web' => 'BookOrbit web',", f'\'web\' => "{SERVER_NAME} web",'),
+    ("lib/services/bookorbit_api_service.dart", "        _ => 'BookOrbit',\n      };", f'        _ => "{SERVER_NAME}",\n      }};'),
+    ("lib/screens/stats_screen.dart", "        _ => 'BookOrbit',\n      };", f'        _ => "{SERVER_NAME}",\n      }};'),
+    ("lib/screens/reading_log_screen.dart", "        _ => 'BookOrbit',\n      };", f'        _ => "{SERVER_NAME}",\n      }};'),
 ]
 
 NAME = re.compile(r"\bAbsorb\b")
+SERVER = re.compile(r"\b(?:BookOrbit|Audiobookshelf)\b")
+ARTICLE = re.compile(r"\b([Aa])n? (?=(?:BookOrbit|Audiobookshelf)\b)")
+SENTENCE_START = re.compile(r"(^|[.!?] )Absorb\b")
+# "Ebook" is the spelling most of the app and the website use.
+EBOOK = re.compile(r"\b([Ee])-book")
+
+
+def server_text(value):
+    """One name for the server. Where the same text also names the app, the
+    app becomes "the app", since both would otherwise read "Athenaeum"."""
+    if not SERVER.search(value):
+        return value
+    value = SENTENCE_START.sub(r"\1The app", value)
+    value = NAME.sub("the app", value)
+    article = "an" if SERVER_NAME[0] in "AEIOU" else "a"
+    value = ARTICLE.sub(lambda m: ("A" if m.group(1) == "A" else "a") + article[1:] + " ", value)
+    return SERVER.sub(SERVER_NAME, value)
 
 
 def rebrand_text(key, value):
@@ -156,6 +201,9 @@ def rebrand_text(key, value):
         return value
     for old, new in VOCAB:
         value = value.replace(old, new)
+    if key not in SERVER_KEEP_KEYS:
+        value = server_text(value)
+    value = EBOOK.sub(r"\1book", value)
     return NAME.sub(APP_NAME, value)
 
 

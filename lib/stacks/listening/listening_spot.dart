@@ -34,7 +34,7 @@ Future<void> launchListeningHelp(
   final l = AppLocalizations.of(context)!;
   final api = context.read<AuthProvider>().apiService;
   if (api is! BookOrbitApiService) {
-    showOverlayToast(context, 'Listening help needs a BookOrbit server.', icon: Icons.psychology_alt_rounded);
+    showOverlayToast(context, 'Listening help needs an Athenaeum server.', icon: Icons.psychology_alt_rounded);
     return;
   }
   if (ebookFile == null) {

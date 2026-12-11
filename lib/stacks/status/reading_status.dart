@@ -4,10 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/library_provider.dart';
+import '../../services/api_service.dart';
 import '../../services/audio_player_service.dart';
 import '../../services/chromecast_service.dart';
 import '../../services/download_service.dart';
+import '../../services/ebook_cache.dart';
+import '../../services/narration_service.dart';
 import '../../services/progress_sync_service.dart';
 import '../../services/user_account_service.dart';
 import '../../utils/read_status.dart';
@@ -224,20 +228,53 @@ class ReadStatusCoverTag extends StatelessWidget {
   }
 }
 
+/// The status an undone Abandoned goes back to, or null when there is none:
+/// the status was not known, or Abandoned was picked again. Leaving Finished
+/// for Abandoned goes through Mark Not Finished first, so that goes back to
+/// Reading.
+String? statusBeforeAbandon(String current) => switch (current) {
+      '' || 'abandoned' => null,
+      'read' => 'reading',
+      _ => current,
+    };
+
 /// What abandoning a book on the phone does besides the status: the book
 /// stops if it is playing here or casting, leaves Now Playing, and its
-/// download is deleted, with a toast that says what was done. Made before the
-/// status is saved, so it still runs if the screen it came from has closed.
+/// download is deleted, with a toast that says what was done and undoes it
+/// when tapped. Made before the status is saved, so it still runs if the
+/// screen it came from has closed.
 class AbandonCleanup {
   final LibraryProvider lib;
   final NavigatorState? navigator;
 
-  AbandonCleanup(this.lib, this.navigator);
+  /// For Undo: the server to save and download from, and the status to go
+  /// back to. Without both the toast only says what was done.
+  final ApiService? api;
+  final String? previous;
 
-  factory AbandonCleanup.of(BuildContext context) => AbandonCleanup(
+  /// Told the status an Undo went back to, for a screen that shows its own
+  /// copy of the book.
+  final void Function(String status)? onUndone;
+
+  /// The account Abandoned is being saved for: made before the save, so an
+  /// account that signs in while it runs is never the one undone.
+  final String account = ReadStatusMemory.accountKey();
+
+  AbandonCleanup(this.lib, this.navigator, {this.api, this.previous, this.onUndone});
+
+  /// [current] is the status the book had when Abandoned was picked.
+  factory AbandonCleanup.of(BuildContext context, {String current = '', void Function(String status)? onUndone}) =>
+      AbandonCleanup(
         context.read<LibraryProvider>(),
         Navigator.maybeOf(context, rootNavigator: true),
+        api: context.read<AuthProvider>().apiService,
+        previous: statusBeforeAbandon(current),
+        onUndone: onUndone,
       );
+
+  /// Starts a deleted download again, and says whether it could.
+  @visibleForTesting
+  static Future<bool> Function(ApiService api, DownloadInfo info) startDownload = restoreDownload;
 
   Future<void> run(String itemId) async {
     final player = AudioPlayerService();
@@ -245,6 +282,10 @@ class AbandonCleanup {
     final downloads = DownloadService();
     final wasListed = lib.isOnAbsorbingList(itemId);
     final hadDownload = downloads.isDownloaded(itemId) || downloads.isDownloading(itemId);
+    final download = hadDownload ? downloads.getInfo(itemId) : null;
+    // Counted now, right after Abandoned was saved: any pick after it, even
+    // Abandoned again, makes this run's Undo stale.
+    final picks = ReadStatusMemory.picks(itemId, account: account);
     debugPrint('[Stacks] abandoned $itemId: nowPlaying=$wasListed download=$hadDownload');
 
     unawaited(_stopCast(cast, itemId));
@@ -260,11 +301,131 @@ class AbandonCleanup {
     if (hadDownload) await downloads.deleteDownload(itemId, byUser: true);
 
     final message = abandonedToastText(removed: wasListed, deleted: hadDownload);
-    if (message != null) {
+    if (message == null) return;
+    final api = this.api;
+    final back = previous;
+    if (api == null || back == null) {
       showNavigatorOverlayToast(navigator, message, icon: Icons.do_not_disturb_on_outlined);
+      return;
+    }
+    showNavigatorOverlayToast(
+      navigator,
+      '$message. Tap to undo',
+      icon: Icons.do_not_disturb_on_outlined,
+      onTap: () =>
+          unawaited(undo(itemId, api, back, account: account, relist: wasListed, download: download, picks: picks)),
+    );
+  }
+
+  /// Takes an Abandoned back: the status returns to [back], the book to Now
+  /// Playing when [relist], and [download] starts again. Listening progress
+  /// was never touched, so the book picks up where it was. [picks] is the
+  /// book's pick count from when Abandoned was saved.
+  @visibleForTesting
+  Future<void> undo(
+    String itemId,
+    ApiService api,
+    String back, {
+    required String account,
+    required bool relist,
+    DownloadInfo? download,
+    int? picks,
+  }) async {
+    // A status picked since, or another account signed in, wins over the undo.
+    bool current() => ReadStatusMemory.accountKey() == account;
+    if (!current() || ReadStatusMemory.of(itemId, account: account) != 'abandoned') return;
+    final picksNow = ReadStatusMemory.picks(itemId, account: account);
+    if (picks != null && picksNow != picks) return;
+    if (!await api.setReadStatus(itemId, back)) {
+      showNavigatorOverlayToast(
+        navigator,
+        "Couldn't undo. Tap to try again",
+        icon: Icons.error_outline_rounded,
+        onTap: () => unawaited(
+            undo(itemId, api, back, account: account, relist: relist, download: download, picks: picks)),
+      );
+      return;
+    }
+    // So does one picked while the undo was being saved.
+    if (ReadStatusMemory.picks(itemId, account: account) != picksNow) return;
+    // The save went through for this account, whoever is signed in by now;
+    // the rest is only for the account that asked.
+    ReadStatusMemory.remember(itemId, back, account: account);
+    if (!current()) return;
+    onUndone?.call(back);
+    if (relist) await lib.addToAbsorbing(itemId);
+    if (!current()) return;
+    final downloading = download != null && await _restarted(api, download);
+    unawaited(lib.refresh());
+    showNavigatorOverlayToast(
+        navigator,
+        abandonUndoneToastText(
+          relisted: relist,
+          downloading: downloading,
+          downloadFailed: download != null && !downloading,
+          ebook: download != null && isEbookOnlyDownload(download),
+        ),
+        icon: Icons.replay_rounded);
+  }
+
+  static Future<bool> _restarted(ApiService api, DownloadInfo download) async {
+    try {
+      return await startDownload(api, download);
+    } catch (e) {
+      debugPrint('[Stacks] undo abandoned ${download.itemId}: download not started: $e');
+      return false;
     }
   }
 }
+
+/// True for a book kept for offline reading with no audio: its download is
+/// only the ebook, which the audiobook download cannot bring back.
+bool isEbookOnlyDownload(DownloadInfo info) => info.status == DownloadStatus.downloaded && info.localPaths.isEmpty;
+
+/// Starts [info]'s download again after it was deleted, and says whether it
+/// did: an audiobook through the usual download, which can refuse (Wi-Fi
+/// only, say), and an ebook-only book by keeping its ebook for offline again.
+/// The ebook is waited for, so a transfer that fails is not called a download.
+/// It is filed under whoever is signed in when it ends, so one that ends
+/// after another account signed in is taken off again.
+Future<bool> restoreDownload(
+  ApiService api,
+  DownloadInfo info, {
+  Future<String?> Function(ApiService api, DownloadInfo info) downloadAudio = _downloadAudio,
+  Future<void> Function(ApiService api, DownloadInfo info, Map<String, dynamic> ebook) fetchEbook = _fetchEbook,
+  Future<void> Function(ApiService api, DownloadInfo info, Map<String, dynamic> item) keepEbook = _keepEbook,
+  Future<void> Function(String itemId) dropEbook = _dropEbook,
+}) async {
+  if (!isEbookOnlyDownload(info)) return await downloadAudio(api, info) == null;
+  final account = ReadStatusMemory.accountKey();
+  bool switched() => ReadStatusMemory.accountKey() != account;
+  final item = await api.getLibraryItem(info.itemId);
+  final ebook = resolveEbookFile(item);
+  if (item == null || ebook == null || switched()) return false;
+  await fetchEbook(api, info, ebook);
+  if (switched()) return false;
+  await keepEbook(api, info, item);
+  if (!switched()) return true;
+  await dropEbook(info.itemId);
+  return false;
+}
+
+Future<String?> _downloadAudio(ApiService api, DownloadInfo info) => DownloadService().downloadItem(
+      api: api,
+      itemId: info.itemId,
+      title: info.title ?? '',
+      author: info.author,
+      coverUrl: info.coverUrl,
+      libraryId: info.libraryId,
+    );
+
+Future<void> _fetchEbook(ApiService api, DownloadInfo info, Map<String, dynamic> ebook) =>
+    NarrationService.instance.readerFile(api, info.itemId, ebook, info.title ?? '');
+
+Future<void> _keepEbook(ApiService api, DownloadInfo info, Map<String, dynamic> item) =>
+    DownloadService().registerEbookDownload(api: api, itemId: info.itemId, item: item, libraryId: info.libraryId);
+
+Future<void> _dropEbook(String itemId) => DownloadService().deleteDownload(itemId, skipStopCheck: true);
 
 Future<void> _stopCast(ChromecastService cast, String itemId) async {
   if (cast.castingItemId != itemId) return;
@@ -301,6 +462,13 @@ Future<void> closeRouteAndSettle(ModalRoute<void>? route,
   }
 }
 
+/// A copy of a loaded book with its status set to [status].
+Map<String, dynamic> itemWithReadStatus(Map<String, dynamic> item, String status) {
+  final bo = Map<String, dynamic>.from((item['bookOrbit'] as Map?) ?? const {});
+  bo['readStatus'] = {...?(bo['readStatus'] as Map?)?.cast<String, dynamic>(), 'status': status};
+  return {...item, 'bookOrbit': bo};
+}
+
 /// Applies a reloaded book's status, unless a newer one was saved while it
 /// loaded ([savesBefore] is [ReadStatusMemory.saves] when the load started):
 /// then the newer one is kept, in memory and in the returned book.
@@ -308,10 +476,7 @@ Map<String, dynamic> keepNewerReadStatus(
     String itemId, Map<String, dynamic> item, String account, int savesBefore) {
   final known = ReadStatusMemory.of(itemId, account: account);
   if (ReadStatusMemory.saves(itemId, account: account) != savesBefore) {
-    if (known == null) return item;
-    final bo = Map<String, dynamic>.from((item['bookOrbit'] as Map?) ?? const {});
-    bo['readStatus'] = {...?(bo['readStatus'] as Map?)?.cast<String, dynamic>(), 'status': known};
-    return {...item, 'bookOrbit': bo};
+    return known == null ? item : itemWithReadStatus(item, known);
   }
   final fetched = ((item['bookOrbit'] as Map?)?['readStatus'] as Map?)?['status'];
   if (fetched is String) ReadStatusMemory.remember(itemId, fetched, account: account, fetched: true);
@@ -326,6 +491,19 @@ Future<void> dropPendingFinish(String itemId) async {
   if (!await sync.hasPendingSync(itemId)) return;
   final local = await sync.getLocal(itemId);
   if (local?['isFinished'] == true) await sync.deleteLocal(itemId);
+}
+
+@visibleForTesting
+String abandonUndoneToastText({
+  required bool relisted,
+  required bool downloading,
+  bool downloadFailed = false,
+  bool ebook = false,
+}) {
+  final what = relisted ? 'Back on Now Playing' : 'Status put back';
+  if (downloading) return ebook ? '$what, and its ebook is saved for offline again' : '$what, and downloading again';
+  if (!downloadFailed) return what;
+  return ebook ? "$what. Couldn't save its ebook for offline again" : "$what. Couldn't start the download again";
 }
 
 @visibleForTesting

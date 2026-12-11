@@ -2,9 +2,8 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import '../../services/api_service.dart';
+import '../account_prefs.dart';
 import 'new_releases.dart';
 import 'release_calendar.dart';
 import 'release_store_badges.dart';
@@ -58,14 +57,14 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
   }
 
   Future<void> _readView() async {
-    final saved = (await SharedPreferences.getInstance()).getString(_viewKey);
+    final saved = await AccountPrefs.getString(_viewKey);
     if (mounted && saved == 'calendar') setState(() => _calendar = true);
   }
 
   void _pickView(Set<String> v) {
     final calendar = v.first == 'calendar';
     setState(() => _calendar = calendar);
-    unawaited(SharedPreferences.getInstance().then((p) => p.setString(_viewKey, calendar ? 'calendar' : 'list')));
+    unawaited(AccountPrefs.setString(_viewKey, calendar ? 'calendar' : 'list'));
   }
 
 
@@ -125,7 +124,7 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
       _replace(item, item.withState('requested'));
       _toast(formats.length > 1 ? 'Requested ${item.title} in both formats' : 'Requested ${item.title}');
     } catch (e) {
-      if (mounted) _toast('Could not request ${item.title}');
+      if (mounted) _toast("Couldn't request ${item.title}");
     } finally {
       if (mounted) setState(() => _busy.remove(item.id));
     }
@@ -140,7 +139,7 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
       _toast('Hid ${item.title}', action: SnackBarAction(label: 'Undo', onPressed: () => _undoHide(before)));
     } catch (e) {
       if (!mounted) return;
-      _toast(hidden ? 'Could not hide ${item.title}' : 'Could not show ${item.title} again');
+      _toast(hidden ? "Couldn't hide ${item.title}" : "Couldn't show ${item.title} again");
       unawaited(_load());
     }
   }
@@ -159,7 +158,7 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
       _toast('Unfollowed ${follow.name}');
       unawaited(_load());
     } catch (e) {
-      if (mounted) _toast('Could not unfollow ${follow.name}');
+      if (mounted) _toast("Couldn't unfollow ${follow.name}");
     }
   }
 
@@ -181,7 +180,7 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
       }
       if (mounted) unawaited(_load());
     } catch (e) {
-      if (mounted) _toast('Could not follow all ${noun == 'author' ? 'authors' : 'series'}');
+      if (mounted) _toast("Couldn't follow all ${noun == 'author' ? 'authors' : 'series'}");
     } finally {
       if (mounted) setState(() => _followingAll = null);
     }
@@ -846,7 +845,7 @@ class _FollowingTabState extends State<_FollowingTab> with AutomaticKeepAliveCli
       unawaited(widget.onChanged());
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not unfollow ${f.name}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Couldn't unfollow ${f.name}")));
       }
     }
   }
