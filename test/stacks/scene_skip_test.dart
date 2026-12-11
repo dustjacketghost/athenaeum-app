@@ -142,6 +142,14 @@ void main() {
       expect(s.onPosition(50, true), isNull);
       expect(s.onPosition(100, true), isNull);
     });
+
+    test('tries again when a skip did not take', () {
+      final s = SceneSkipper([const SkipRange(100, 200)]);
+      expect(s.onPosition(100, true), 0);
+      expect(s.onPosition(102, true), isNull);
+      expect(s.onPosition(103.5, true), 0);
+      expect(s.onPosition(104, true), isNull);
+    });
   });
 
   group('readyScenes', () {

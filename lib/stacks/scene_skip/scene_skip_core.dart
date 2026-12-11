@@ -151,6 +151,11 @@ class SceneSkipper {
   final List<SkipRange> ranges;
   final Set<int> _heard = {};
   int? _skipping;
+  double _triedAt = 0;
+
+  /// Playing on this long inside a skipped range means the seek was lost
+  /// (the player was swapping to a download, say), so it is tried again.
+  static const retryAfter = 3.0;
 
   SceneSkipper(this.ranges);
 
@@ -162,8 +167,10 @@ class SceneSkipper {
       _skipping = null;
       return null;
     }
-    if (!playing || _heard.contains(i) || _skipping == i) return null;
+    if (!playing || _heard.contains(i)) return null;
+    if (_skipping == i && position - _triedAt < retryAfter) return null;
     _skipping = i;
+    _triedAt = position;
     return i;
   }
 
