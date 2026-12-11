@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import '../account_prefs.dart';
+import '../site_icons.dart';
 import 'new_releases.dart';
 import 'release_calendar.dart';
 import 'release_store_badges.dart';
@@ -234,7 +235,7 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
           actions: [
             IconButton(
               tooltip: 'New Releases settings',
-              icon: const Icon(Icons.tune_rounded),
+              icon: const Icon(SiteIcons.slidersHorizontal),
               onPressed: _overview == null ? null : _openSettings,
             ),
           ],
@@ -413,8 +414,8 @@ class _SummaryCard extends StatelessWidget {
             Text(lastCheckedLabel(checked.toLocal(), today), style: muted),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            follow('author', Icons.person_outline_rounded, 'Follow all authors'),
-            follow('series', Icons.collections_bookmark_outlined, 'Follow all series'),
+            follow('author', SiteIcons.userRound, 'Follow all authors'),
+            follow('series', SiteIcons.library, 'Follow all series'),
           ]),
         ]),
       ),
@@ -438,7 +439,7 @@ class _Empty extends StatelessWidget {
         border: Border.all(color: cs.outlineVariant),
       ),
       child: Column(children: [
-        Icon(Icons.event_available_rounded, size: 28, color: cs.onSurfaceVariant),
+        Icon(SiteIcons.calendarClock, size: 28, color: cs.onSurfaceVariant),
         const SizedBox(height: 8),
         Text(noFollows ? "You're not following anyone yet" : 'Nothing coming up yet',
             style: tt.titleSmall, textAlign: TextAlign.center),
@@ -520,9 +521,9 @@ class NewReleaseRow extends StatelessWidget {
             if (series != null) Text(series, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
             const SizedBox(height: 4),
             Wrap(spacing: 14, runSpacing: 2, children: [
-              if (item.ebookDate != null) date(Icons.menu_book_rounded, 'Ebook ${dayLabel(item.ebookDate!)}'),
+              if (item.ebookDate != null) date(SiteIcons.bookOpen, 'Ebook ${dayLabel(item.ebookDate!)}'),
               if (item.audiobookDate != null)
-                date(Icons.headphones_rounded, 'Audiobook ${dayLabel(item.audiobookDate!)}'),
+                date(SiteIcons.headphones, 'Audiobook ${dayLabel(item.audiobookDate!)}'),
             ]),
             if (links.isNotEmpty) ...[
               const SizedBox(height: 6),
@@ -531,7 +532,7 @@ class NewReleaseRow extends StatelessWidget {
             if (item.matchedFollows.isNotEmpty) ...[
               const SizedBox(height: 4),
               Row(children: [
-                Icon(Icons.notifications_active_outlined, size: 12, color: cs.onSurfaceVariant),
+                Icon(SiteIcons.bellRing, size: 12, color: cs.onSurfaceVariant),
                 const SizedBox(width: 4),
                 Expanded(child: Text(item.becauseLine, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted)),
               ]),
@@ -556,7 +557,7 @@ class NewReleaseRow extends StatelessWidget {
         IconButton(
           tooltip: item.hidden ? 'Show again' : 'Hide',
           visualDensity: VisualDensity.compact,
-          icon: Icon(item.hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+          icon: Icon(item.hidden ? SiteIcons.eye : SiteIcons.eyeOff,
               size: 20, color: cs.onSurfaceVariant),
           onPressed: () => onHide(item, !item.hidden),
         ),
@@ -588,7 +589,7 @@ class _RequestButton extends StatelessWidget {
             child: Row(children: [
               busy
                   ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Icon(Icons.library_add_rounded, size: 16, color: cs.onSecondaryContainer),
+                  : Icon(SiteIcons.bookPlus, size: 16, color: cs.onSecondaryContainer),
               const SizedBox(width: 6),
               Text(requestLabel(defaultFormat),
                   style: Theme.of(context)
@@ -611,7 +612,7 @@ class _RequestButton extends StatelessWidget {
           ],
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Icon(Icons.expand_more_rounded, size: 18, color: cs.onSecondaryContainer),
+            child: Icon(SiteIcons.chevronDown, size: 18, color: cs.onSecondaryContainer),
           ),
         ),
       ]),
@@ -661,7 +662,7 @@ class _Cover extends StatelessWidget {
       height: 72,
       color: cs.surfaceContainerHighest,
       alignment: Alignment.center,
-      child: Icon(Icons.menu_book_rounded, size: 18, color: cs.onSurfaceVariant),
+      child: Icon(SiteIcons.bookOpen, size: 18, color: cs.onSurfaceVariant),
     );
     final u = url;
     return ClipRRect(
@@ -861,7 +862,7 @@ class _FollowingTabState extends State<_FollowingTab> with AutomaticKeepAliveCli
       children: [
         TextField(
           decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search_rounded),
+            prefixIcon: Icon(SiteIcons.search),
             hintText: 'Search followed names',
             isDense: true,
             border: OutlineInputBorder(),
@@ -894,7 +895,7 @@ class _FollowingTabState extends State<_FollowingTab> with AutomaticKeepAliveCli
                 ListTile(
                   dense: true,
                   leading: Icon(
-                      _items[i].isAuthor ? Icons.person_outline_rounded : Icons.collections_bookmark_outlined,
+                      _items[i].isAuthor ? SiteIcons.userRound : SiteIcons.library,
                       color: cs.onSurfaceVariant),
                   title: Text(_items[i].name, maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: !_items[i].isAuthor && _items[i].authorHint != null
@@ -902,7 +903,7 @@ class _FollowingTabState extends State<_FollowingTab> with AutomaticKeepAliveCli
                       : null,
                   trailing: TextButton.icon(
                     onPressed: () => _unfollow(_items[i]),
-                    icon: const Icon(Icons.close_rounded, size: 16),
+                    icon: const Icon(SiteIcons.x, size: 16),
                     label: const Text('Unfollow'),
                     style: TextButton.styleFrom(foregroundColor: cs.onSurfaceVariant),
                   ),

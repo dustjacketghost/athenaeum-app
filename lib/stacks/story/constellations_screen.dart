@@ -6,6 +6,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/api_service.dart';
 import '../account_prefs.dart';
 import '../listening/listening_spot.dart';
+import '../site_icons.dart';
 import 'constellations.dart';
 import 'constellations_follow.dart';
 import 'story_client.dart';
@@ -271,7 +272,7 @@ class _ConstellationsScreenState extends State<ConstellationsScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 child: Row(
                   children: [
-                    Icon(Icons.bookmark_rounded, size: 18, color: cs.primary),
+                    Icon(SiteIcons.bookmark, size: 18, color: cs.primary),
                     const SizedBox(width: 10),
                     Text("I've finished", style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
                     const SizedBox(width: 8),
@@ -282,7 +283,7 @@ class _ConstellationsScreenState extends State<ConstellationsScreen> {
                         style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                       ),
                     ),
-                    Icon(Icons.unfold_more_rounded, color: cs.onSurfaceVariant),
+                    Icon(SiteIcons.chevronsUpDown, color: cs.onSurfaceVariant),
                   ],
                 ),
               ),
@@ -353,7 +354,7 @@ extension on _ConstellationsScreenState {
               else if (_following) ...[
                 Padding(
                   padding: const EdgeInsets.only(left: 8),
-                  child: Icon(Icons.headphones_rounded, size: 16, color: cs.primary),
+                  child: Icon(SiteIcons.headphones, size: 16, color: cs.primary),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -365,7 +366,7 @@ extension on _ConstellationsScreenState {
               ] else
                 TextButton.icon(
                   onPressed: _catchUp,
-                  icon: const Icon(Icons.headphones_rounded, size: 18),
+                  icon: const Icon(SiteIcons.headphones, size: 18),
                   label: const Text('Follow my audiobook'),
                 ),
             ],
@@ -415,7 +416,7 @@ class _ChapterPicker extends StatelessWidget {
                 return ListTile(
                   selected: selected,
                   leading: whole
-                      ? Icon(Icons.warning_amber_rounded, color: cs.error)
+                      ? Icon(SiteIcons.triangleAlert, color: cs.error)
                       : SizedBox(
                           width: 28,
                           child: Text(
@@ -425,7 +426,7 @@ class _ChapterPicker extends StatelessWidget {
                           ),
                         ),
                   title: Text(whole ? 'The whole book (spoilers)' : options[i].label),
-                  trailing: selected ? Icon(Icons.check_rounded, color: cs.primary) : null,
+                  trailing: selected ? Icon(SiteIcons.check, color: cs.primary) : null,
                   onTap: () =>
                       Navigator.of(context).pop(whole ? const StoryProgress.all() : StoryProgress.upTo(options[i].s)),
                 );
@@ -520,7 +521,7 @@ class _CharactersTabState extends State<_CharactersTab> {
       children: [
         TextField(
           decoration: InputDecoration(
-            prefixIcon: const Icon(Icons.search_rounded),
+            prefixIcon: const Icon(SiteIcons.search),
             hintText: 'Find a character',
             isDense: true,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),

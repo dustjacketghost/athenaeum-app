@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../releases/release_follow_button.dart' show releaseFollowsChanged;
+import '../site_icons.dart';
 import 'series_books.dart';
 
 /// Opens the series pop-up: every book of [name], which ones are in the
@@ -331,7 +332,7 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
                           side: BorderSide(color: cs.primary.withValues(alpha: 0.4)),
                         )
                       : null,
-                  icon: Icon(_followId != null ? Icons.notifications_active_rounded : Icons.notification_add_outlined,
+                  icon: Icon(_followId != null ? SiteIcons.bellRing : SiteIcons.bellPlus,
                       size: 18),
                   label: Text(_followId != null ? 'Following' : 'Follow'),
                 ),
@@ -383,7 +384,7 @@ class _SeriesBookRow extends StatelessWidget {
     final placeholder = Container(
       color: cs.surfaceContainerHighest,
       alignment: Alignment.center,
-      child: Icon(Icons.menu_book_rounded, size: 16, color: cs.onSurfaceVariant),
+      child: Icon(SiteIcons.bookOpen, size: 16, color: cs.onSurfaceVariant),
     );
     final partly = book.partlyLabel(formats);
     final date = book.dateLine;
@@ -392,7 +393,7 @@ class _SeriesBookRow extends StatelessWidget {
     if (!book.isMissing) {
       final owned = book.status == 'owned';
       final label = Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.check_rounded, size: 16, color: cs.onSurfaceVariant),
+        Icon(SiteIcons.check, size: 16, color: cs.onSurfaceVariant),
         const SizedBox(width: 4),
         Text(owned ? 'In library' : 'Requested', style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
       ]);
@@ -405,7 +406,7 @@ class _SeriesBookRow extends StatelessWidget {
         style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
         icon: busy
             ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-            : const Icon(Icons.add_rounded, size: 16),
+            : const Icon(SiteIcons.plus, size: 16),
         label: const Text('Request'),
       );
     } else {
@@ -443,7 +444,7 @@ class _SeriesBookRow extends StatelessWidget {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.schedule_rounded, size: 11, color: cs.primary),
+                        Icon(SiteIcons.clock, size: 11, color: cs.primary),
                         const SizedBox(width: 3),
                         Text('Coming soon',
                             style: tt.labelSmall?.copyWith(color: cs.primary, fontWeight: FontWeight.w600)),

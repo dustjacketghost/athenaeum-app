@@ -181,6 +181,10 @@ flutter:
     - family: NotoSansJP
       fonts:
         - asset: assets/fonts/NotoSansJP-Regular.otf
+    # The website's icons at the app's sizes (scripts/stacks/make_site_icons.py).
+    - family: AthenaeumIcons
+      fonts:
+        - asset: assets/fonts/athenaeum_icons.ttf
 
 flutter_launcher_icons:
   android: true

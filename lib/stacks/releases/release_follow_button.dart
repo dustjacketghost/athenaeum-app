@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_service.dart';
 import '../../widgets/overlay_toast.dart';
+import '../site_icons.dart';
 
 /// Bumped whenever a follow changes anywhere in the app (this button, the
 /// series pop-up), so every Follow button on screen looks again.
@@ -152,7 +153,7 @@ class _ReleaseFollowButtonState extends State<ReleaseFollowButton> {
       releaseFollowsChanged.value++;
     } catch (e) {
       debugPrint('[Stacks] ${widget.kind} follow toggle: $e');
-      _toast(_followId != null ? "Couldn't unfollow." : "Couldn't follow.", Icons.error_outline_rounded);
+      _toast(_followId != null ? "Couldn't unfollow." : "Couldn't follow.", SiteIcons.circleAlert);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

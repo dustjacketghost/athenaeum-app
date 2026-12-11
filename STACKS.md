@@ -57,6 +57,16 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   colors across the app use the website's set (`lucide_icons_flutter`).
   Settings > Library > "Show reading status badge" turns it off
   (`lib/stacks/status/cover_status_badge.dart`).
+- **Website icons on the Athenaeum screens** (2026-12-11). The screens this
+  fork adds (New Releases, requests, series, ratings, story guides, recaps,
+  Reading and Listening help, Year in Review) and its entries in Settings, the
+  player and the reader draw the website's Lucide icons instead of Material's.
+  Lucide fills more of its box, so each one is copied into a small font of its
+  own, `assets/fonts/athenaeum_icons.ttf`, scaled to be as large as the icon it
+  replaced: no `size:` changed. Use `SiteIcons.<name>` (`lib/stacks/site_icons.dart`);
+  to add one, list it in `scripts/stacks/make_site_icons.py` and run it. Rating
+  stars stay Material's filled star. Lucide is ISC licensed
+  (https://lucide.dev/license).
 - **Explicit books** (2026-12-11). Books the website flags Explicit show a small
   red "E" just before their title (library, home, search, series, collections,
   playlists, book details) instead of on the cover; Settings > Library > "Show

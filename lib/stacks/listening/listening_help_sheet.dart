@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../site_icons.dart';
 import 'listening_help.dart';
 import 'listening_passages.dart';
 import 'read_aloud.dart';
@@ -296,14 +297,14 @@ class _ListeningHelpPanelState extends State<ListeningHelpPanel> {
       if (isTermSelection(widget.selection!) && term.isNotEmpty) ...[
         FilledButton.tonalIcon(
           onPressed: _busy ? null : _whoIsSelection,
-          icon: const Icon(Icons.person_search_rounded),
+          icon: const Icon(SiteIcons.userSearch),
           label: Text('Who or what is "$term"?', maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
         const SizedBox(height: 8),
       ],
       FilledButton.tonalIcon(
         onPressed: _busy ? null : _explainSelection,
-        icon: const Icon(Icons.lightbulb_outline_rounded),
+        icon: const Icon(SiteIcons.lightbulb),
         label: const Text('Explain this passage'),
       ),
     ];
@@ -313,7 +314,7 @@ class _ListeningHelpPanelState extends State<ListeningHelpPanel> {
     return [
       FilledButton.tonalIcon(
         onPressed: _busy ? null : _whatHappened,
-        icon: const Icon(Icons.replay_rounded),
+        icon: const Icon(SiteIcons.rotateCcw),
         label: const Text('What just happened?'),
       ),
       const SizedBox(height: 12),
@@ -329,7 +330,7 @@ class _ListeningHelpPanelState extends State<ListeningHelpPanel> {
           border: const OutlineInputBorder(),
           suffixIcon: IconButton(
             tooltip: 'Ask',
-            icon: const Icon(Icons.send_rounded),
+            icon: const Icon(SiteIcons.send),
             onPressed: _busy ? null : _whoIs,
           ),
         ),
@@ -364,7 +365,7 @@ class _ListeningHelpPanelState extends State<ListeningHelpPanel> {
           if (info.careful && !_askedCarefully)
             TextButton.icon(
               onPressed: _askCarefully,
-              icon: const Icon(Icons.psychology_alt_rounded),
+              icon: const Icon(SiteIcons.messageCircleQuestionMark),
               label: const Text('Ask more carefully'),
             ),
         ]),

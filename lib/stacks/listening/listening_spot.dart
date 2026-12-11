@@ -17,6 +17,7 @@ import '../../services/progress_sync_service.dart';
 import '../../services/transcription_service.dart';
 import '../../widgets/ebook_router.dart';
 import '../../widgets/overlay_toast.dart';
+import '../site_icons.dart';
 import 'listening_help.dart';
 import 'listening_help_sheet.dart';
 import 'listening_passages.dart';
@@ -34,16 +35,16 @@ Future<void> launchListeningHelp(
   final l = AppLocalizations.of(context)!;
   final api = context.read<AuthProvider>().apiService;
   if (api is! BookOrbitApiService) {
-    showOverlayToast(context, 'Listening help needs an Athenaeum server.', icon: Icons.psychology_alt_rounded);
+    showOverlayToast(context, 'Listening help needs an Athenaeum server.', icon: SiteIcons.messageCircleQuestionMark);
     return;
   }
   if (ebookFile == null) {
-    showOverlayToast(context, l.findInEbookNoEbook, icon: Icons.menu_book_outlined);
+    showOverlayToast(context, l.findInEbookNoEbook, icon: SiteIcons.bookOpen);
     return;
   }
   final fileId = int.tryParse('${ebookFile['ino']}');
   if (ebookExt(ebookFile) != 'epub' || fileId == null) {
-    showOverlayToast(context, l.findInEbookNeedsEpub, icon: Icons.menu_book_outlined);
+    showOverlayToast(context, l.findInEbookNeedsEpub, icon: SiteIcons.bookOpen);
     return;
   }
   await showListeningHelpSheet(

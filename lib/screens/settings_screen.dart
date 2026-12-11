@@ -84,6 +84,7 @@ import 'bookorbit_library_visibility_screen.dart';
 import '../widgets/cover_glow.dart';
 import '../widgets/absorbing_card_preview.dart';
 import '../stacks/signin/bookorbit_only.dart';
+import '../stacks/site_icons.dart';
 import '../stacks/story/previously.dart' show PreviouslySettingGroup;
 
 class _SettingsSectionDestination {
@@ -5163,7 +5164,7 @@ class SettingsScreenState extends State<SettingsScreen> {
           ],
           if (_newReleasesOn)
             SettingsTile(
-              icon: Icons.new_releases_outlined,
+              icon: SiteIcons.calendarClock,
               title: 'New Releases',
               subtitle: 'Books on the way from authors and series you follow',
               trailing: Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant.withValues(alpha: 0.5)),

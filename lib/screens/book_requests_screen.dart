@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../stacks/site_icons.dart';
 import '../widgets/expressive.dart';
 import 'dart:math' as math;
 
@@ -1640,7 +1641,7 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
                       Navigator.pop(ctx);
                       _openSeries(r);
                     },
-                    icon: const Icon(Icons.library_books_outlined, size: 18),
+                    icon: const Icon(SiteIcons.library, size: 18),
                     label: Text('See every book in ${r.seriesName}'),
                   ),
                 ),

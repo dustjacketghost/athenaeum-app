@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../site_icons.dart';
 import 'cover_rating_pill.dart';
 import 'personal_rating.dart';
 
@@ -239,13 +240,13 @@ class _PersonalRatingEditorState extends State<PersonalRatingEditor> {
                 tooltip: 'Lower by a quarter',
                 visualDensity: VisualDensity.compact,
                 onPressed: shown == null ? null : _minus,
-                icon: const Icon(Icons.remove_rounded, size: 20),
+                icon: const Icon(SiteIcons.minus, size: 20),
               ),
               IconButton(
                 tooltip: 'Raise by a quarter',
                 visualDensity: VisualDensity.compact,
                 onPressed: shown == scale.snap(5) ? null : _plus,
-                icon: const Icon(Icons.add_rounded, size: 20),
+                icon: const Icon(SiteIcons.plus, size: 20),
               ),
             ],
           ),

@@ -1,3 +1,4 @@
+import '../stacks/site_icons.dart';
 import '../utils/app_platform.dart';
 import '../stacks/listening/reading_help_selection.dart';
 import 'expressive.dart';
@@ -9086,7 +9087,7 @@ class EbookReaderViewState extends State<EbookReaderView> with WidgetsBindingObs
                               ),
                               if (readingHelpOffered(context, widget.ebookFile))
                                 IconButton(
-                                  icon: Icon(Icons.psychology_alt_rounded, color: cs.onSurfaceVariant),
+                                  icon: Icon(SiteIcons.messageCircleQuestionMark, color: cs.onSurfaceVariant),
                                   onPressed: _readingHelpSelection,
                                   tooltip: 'Reading help',
                                 ),

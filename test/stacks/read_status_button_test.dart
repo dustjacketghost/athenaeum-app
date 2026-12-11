@@ -7,6 +7,7 @@ import 'package:absorb/services/api_service.dart';
 import 'package:absorb/services/audio_player_service.dart';
 import 'package:absorb/services/download_service.dart';
 import 'package:absorb/services/progress_sync_service.dart';
+import 'package:absorb/stacks/site_icons.dart';
 import 'package:absorb/stacks/status/read_status_button.dart';
 import 'package:absorb/stacks/status/reading_status.dart';
 import 'package:absorb/widgets/card_button_config.dart';
@@ -656,7 +657,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Not Interested'), findsOneWidget);
       final onHold = find.byKey(const ValueKey('read-status-option-on_hold'));
-      expect(find.descendant(of: onHold, matching: find.byIcon(Icons.check_rounded)), findsOneWidget);
+      expect(find.descendant(of: onHold, matching: find.byIcon(SiteIcons.check)), findsOneWidget);
       await pick(tester, 'Unread');
       expect(server.status, 'unread');
     });

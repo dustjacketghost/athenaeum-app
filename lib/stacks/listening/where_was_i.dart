@@ -9,6 +9,7 @@ import '../../services/ebook_cache.dart';
 import '../../services/progress_sync_service.dart';
 import '../../services/scoped_prefs.dart';
 import '../../widgets/overlay_toast.dart';
+import '../site_icons.dart';
 import 'listening_help.dart';
 import 'listening_spot.dart';
 
@@ -145,7 +146,7 @@ Future<void> offerWhereWasI({
   final shown = context();
   if (shown == null || !shown.mounted) return;
   final days = now.difference(lastHeard).inDays;
-  showOverlayToast(shown, "It's been $days days. Tap for where you left off.", icon: Icons.history_edu_rounded,
+  showOverlayToast(shown, "It's been $days days. Tap for where you left off.", icon: SiteIcons.scrollText,
       onTap: () {
     final ctx = context();
     if (ctx == null) return;

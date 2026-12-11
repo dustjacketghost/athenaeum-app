@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../services/api_service.dart';
 import '../../widgets/book_detail_sheet.dart';
 import '../rating/personal_rating.dart';
+import '../site_icons.dart';
 import 'year_review.dart';
 
 /// What the screen needs from the server, so it can be tried with made-up answers.
@@ -116,14 +117,14 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
             key: const Key('year-review-previous'),
             tooltip: 'Previous year',
             onPressed: _year > yearReviewMinYear ? () => _step(-1) : null,
-            icon: const Icon(Icons.chevron_left_rounded),
+            icon: const Icon(SiteIcons.chevronLeft),
           ),
           Text('$_year', key: const Key('year-review-year'), style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
           IconButton(
             key: const Key('year-review-next'),
             tooltip: 'Next year',
             onPressed: _year < _thisYear ? () => _step(1) : null,
-            icon: const Icon(Icons.chevron_right_rounded),
+            icon: const Icon(SiteIcons.chevronRight),
           ),
           const SizedBox(width: 4),
         ],
@@ -131,9 +132,9 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
       body: _loading && review == null
           ? const Center(child: CircularProgressIndicator())
           : _failed
-              ? _message(cs, tt, Icons.cloud_off_rounded, "Couldn't load your Year in Review.", retry: true)
+              ? _message(cs, tt, SiteIcons.cloudOff, "Couldn't load your Year in Review.", retry: true)
               : review == null || review.isEmpty
-                  ? _message(cs, tt, Icons.auto_awesome_rounded, 'Nothing read in $_year yet',
+                  ? _message(cs, tt, SiteIcons.sparkles, 'Nothing read in $_year yet',
                       body: 'Read or listen to a book and your year will start to fill in here.')
                   : RefreshIndicator(
                       onRefresh: _load,
@@ -231,8 +232,8 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
         ]),
         const SizedBox(height: 12),
         Wrap(spacing: 14, runSpacing: 4, children: [
-          _iconText(Icons.auto_stories_rounded, '${formatReviewDuration(r.readingSeconds)} reading', small),
-          _iconText(Icons.headphones_rounded,
+          _iconText(SiteIcons.bookOpen, '${formatReviewDuration(r.readingSeconds)} reading', small),
+          _iconText(SiteIcons.headphones,
               '${formatReviewDuration(r.listeningSeconds)} listening (${(r.listeningShare * 100).round()}%)', small),
           if (r.rereads > 0) Text(r.rereads == 1 ? '1 reread' : '${r.rereads} rereads', style: small),
           if (r.highlights > 0) Text(r.highlights == 1 ? '1 highlight' : '${r.highlights} highlights', style: small),
@@ -267,7 +268,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
       key: const Key('year-review-goal'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.flag_rounded, size: 18, color: cs.primary),
+          Icon(SiteIcons.target, size: 18, color: cs.primary),
           const SizedBox(width: 6),
           Expanded(child: Text('Reading goal', style: tt.titleSmall)),
           Text('${g.reached} of ${g.target}', style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
@@ -295,7 +296,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
             style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant, letterSpacing: 1.1)),
         const SizedBox(height: 6),
         Row(children: [
-          Icon(Icons.auto_awesome_rounded, color: cs.primary),
+          Icon(SiteIcons.sparkles, color: cs.primary),
           const SizedBox(width: 8),
           Text(p.name, style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
         ]),
@@ -355,26 +356,26 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
 
   List<({IconData icon, String label, String value})> _habits(YearReview r) => [
         if (r.busiestMonth != null && r.busiestMonth! >= 1 && r.busiestMonth! <= 12)
-          (icon: Icons.calendar_month_rounded, label: 'Busiest month', value: monthNames[r.busiestMonth! - 1]),
+          (icon: SiteIcons.clock, label: 'Busiest month', value: monthNames[r.busiestMonth! - 1]),
         if (r.busiestWeekday != null && r.busiestWeekday! >= 0 && r.busiestWeekday! <= 6)
-          (icon: Icons.today_rounded, label: 'Favorite day', value: weekdayFromSunday(r.busiestWeekday!)),
+          (icon: SiteIcons.clock, label: 'Favorite day', value: weekdayFromSunday(r.busiestWeekday!)),
         if (r.busiestHour != null)
-          (icon: Icons.schedule_rounded, label: 'Favorite time to start', value: hourName(r.busiestHour!)),
+          (icon: SiteIcons.clock, label: 'Favorite time to start', value: hourName(r.busiestHour!)),
         if (r.busiestDay != null)
           (
-            icon: Icons.star_rounded,
+            icon: SiteIcons.clock,
             label: 'Biggest day',
             value: '${dayName(r.busiestDay!.day)}, ${formatReviewDuration(r.busiestDay!.seconds)}',
           ),
         if (r.longestStreakDays != null)
           (
-            icon: Icons.local_fire_department_rounded,
+            icon: SiteIcons.flame,
             label: 'Longest streak',
             value: r.longestStreakDays == 1 ? '1 day in a row' : '${r.longestStreakDays} days in a row',
           ),
         if (r.longestSession != null)
           (
-            icon: Icons.timer_rounded,
+            icon: SiteIcons.clock,
             label: 'Longest session',
             value: r.longestSession!.title == null || r.longestSession!.title!.isEmpty
                 ? formatReviewDuration(r.longestSession!.seconds)
@@ -541,7 +542,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
       cs,
       key: const Key('year-review-highlight'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _iconText(Icons.format_quote_rounded, 'A HIGHLIGHT FROM YOUR YEAR',
+        _iconText(SiteIcons.quote, 'A HIGHLIGHT FROM YOUR YEAR',
             tt.labelSmall?.copyWith(color: cs.onSurfaceVariant, letterSpacing: 1.1)),
         const SizedBox(height: 10),
         Container(
@@ -618,10 +619,10 @@ class YearReviewEntry extends StatelessWidget {
       child: ListTile(
         key: const Key('year-review-entry'),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        leading: Icon(Icons.auto_awesome_rounded, color: cs.primary),
+        leading: Icon(SiteIcons.sparkles, color: cs.primary),
         title: Text('Your full $year Year in Review'),
         subtitle: const Text('Reading personality, top books, authors, genres and more'),
-        trailing: const Icon(Icons.chevron_right_rounded),
+        trailing: const Icon(SiteIcons.chevronRight),
         onTap: () => YearReviewScreen.open(context, api, year: year),
       ),
     );

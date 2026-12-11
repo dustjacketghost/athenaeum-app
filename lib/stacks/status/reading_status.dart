@@ -18,6 +18,7 @@ import '../../utils/read_status.dart';
 import '../../widgets/absorbing_card.dart';
 import '../../widgets/adaptive_modal.dart';
 import '../../widgets/overlay_toast.dart';
+import '../site_icons.dart';
 
 /// Each status's own color, the website's (Tailwind's violet-500, blue-500,
 /// amber-500, fuchsia-500, emerald-500, cyan-500, rose-400, zinc-500), so a
@@ -143,7 +144,7 @@ Future<String?> showReadStatusPicker(BuildContext context, String current) {
                 key: ValueKey('read-status-option-$s'),
                 leading: Icon(readStatusIcon(s), color: s == current ? readStatusInk(ctx, s) : null),
                 title: Text(readStatusLabel(l, s)),
-                trailing: s == current ? Icon(Icons.check_rounded, color: cs.primary) : null,
+                trailing: s == current ? Icon(SiteIcons.check, color: cs.primary) : null,
                 onTap: () => Navigator.pop(ctx, s),
               ),
           ]),
@@ -302,13 +303,13 @@ class AbandonCleanup {
     final api = this.api;
     final back = previous;
     if (api == null || back == null) {
-      showNavigatorOverlayToast(navigator, message, icon: Icons.do_not_disturb_on_outlined);
+      showNavigatorOverlayToast(navigator, message, icon: SiteIcons.bookX);
       return;
     }
     showNavigatorOverlayToast(
       navigator,
       '$message. Tap to undo',
-      icon: Icons.do_not_disturb_on_outlined,
+      icon: SiteIcons.bookX,
       onTap: () => unawaited(undo(itemId, api, back, account: account, relist: wasListed, download: download)),
     );
   }
@@ -331,7 +332,7 @@ class AbandonCleanup {
     final picks = ReadStatusMemory.picks(itemId, account: account);
     if (!await api.setReadStatus(itemId, back)) {
       showNavigatorOverlayToast(navigator, "Couldn't undo. Check your connection and try again.",
-          icon: Icons.error_outline_rounded);
+          icon: SiteIcons.circleAlert);
       return;
     }
     // So does one picked while the undo was being saved.
@@ -345,7 +346,7 @@ class AbandonCleanup {
         navigator,
         abandonUndoneToastText(
             relisted: relist, downloading: downloading, downloadFailed: download != null && !downloading),
-        icon: Icons.replay_rounded);
+        icon: SiteIcons.rotateCcw);
   }
 
   static Future<bool> _restarted(ApiService api, DownloadInfo download) async {
