@@ -26,6 +26,7 @@ import 'stackable_sheet.dart';
 import 'swipe_action.dart';
 import '../screens/app_shell.dart';
 import '../screens/smart_scope_editor_screen.dart';
+import '../stacks/explicit/explicit_title.dart';
 
 class CollectionDetailSheet extends StatefulWidget {
   final String collectionId;
@@ -619,18 +620,6 @@ class _CollectionDetailSheetState extends State<CollectionDetailSheet> {
                                   ))
                             : _placeholder(cs),
                       ),
-                      if (isExplicit)
-                        Positioned(
-                          top: 4, right: 4,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: Colors.red.withValues(alpha: 0.85),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(l.bookCardExplicitBadge, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
-                          ),
-                        ),
                       if (progress > 0 && !isFinished)
                         Positioned(
                           left: 0, right: 0, bottom: 0,
@@ -655,8 +644,7 @@ class _CollectionDetailSheetState extends State<CollectionDetailSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(title,
-                            maxLines: 2, overflow: TextOverflow.ellipsis,
+                          Text.rich(explicitTitleSpan(title, explicit: isExplicit, label: l.bookCardExplicitBadge), maxLines: 2, overflow: TextOverflow.ellipsis,
                             style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
                           const SizedBox(height: 4),
                           Text(author,
@@ -756,18 +744,6 @@ class _CollectionDetailSheetState extends State<CollectionDetailSheet> {
                                 ))
                           : _placeholder(cs),
                     ),
-                    if (isExplicit)
-                      Positioned(
-                        top: 4, right: 4,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: Colors.red.withValues(alpha: 0.85),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(l.bookCardExplicitBadge, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
-                        ),
-                      ),
                     if (progress > 0 && !isFinished)
                       Positioned(
                         left: 0, right: 0, bottom: 0,
@@ -787,7 +763,7 @@ class _CollectionDetailSheetState extends State<CollectionDetailSheet> {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+              Text.rich(explicitTitleSpan(title, explicit: isExplicit, label: l.bookCardExplicitBadge, fontSize: 8), maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: tt.labelSmall?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
               if (author.isNotEmpty)
                 Text(author, maxLines: 1, overflow: TextOverflow.ellipsis,

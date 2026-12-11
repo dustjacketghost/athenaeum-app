@@ -39,6 +39,7 @@ import '../utils/app_platform.dart';
 import '../utils/series_number_match.dart';
 import '../stacks/status/reading_status.dart';
 import '../stacks/status/cover_status_badge.dart' show rememberUnfinished;
+import '../stacks/explicit/explicit_title.dart';
 
 /// Show a bottom sheet with all books in a series, sorted by sequence.
 /// Can be called from any screen.
@@ -1676,16 +1677,8 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
                           child: Text('#$sequence', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w600)),
                         ),
                       ),
-                    if (isExplicit)
-                      Positioned(top: 4, right: 4,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                          decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(4)),
-                          child: Text(l.seriesBooksExplicitBadge, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
-                        ),
-                      ),
                     if (!isDownloaded && isDownloading)
-                      Positioned(top: isExplicit ? 22 : 4, right: 4,
+                      Positioned(top: 4, right: 4,
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)),
@@ -1710,7 +1703,7 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
                       if (sequence != null && sequence.isNotEmpty)
                         Text(l.bookNumber(sequence), style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
-                      Text(bookTitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+                      Text.rich(explicitTitleSpan(bookTitle, explicit: isExplicit, label: l.seriesBooksExplicitBadge), maxLines: 2, overflow: TextOverflow.ellipsis,
                         style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
                       if (authorName.isNotEmpty) ...[
                         const SizedBox(height: 2),

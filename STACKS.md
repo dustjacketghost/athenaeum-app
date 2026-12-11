@@ -48,6 +48,14 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   colors across the app use the website's set (`lucide_icons_flutter`).
   Settings > Library > "Show reading status badge" turns it off
   (`lib/stacks/status/cover_status_badge.dart`).
+- **Explicit books** (2026-12-11). Books the website flags Explicit show a small
+  red "E" just before their title (library, home, search, series, collections,
+  playlists, book details) instead of on the cover; Settings > Library > "Show
+  explicit badge" still turns it off. The library's Explicit filter works, the
+  edit sheet's Explicit switch saves to the website, and people the website
+  doesn't allow explicit content never get those books and don't see the filter
+  (`lib/stacks/explicit/`, server `PUT /books/:id/explicit`, filter field
+  `explicit`, permission `explicit_content_blocked`).
 - **BookOrbit-only sign-in** (2026-12-10). The phone and TV sign-in screens
   no longer offer Audiobookshelf or show Absorb's "BookOrbit support is new"
   notice, and Audiobookshelf setup links are refused

@@ -16,6 +16,7 @@ import 'episode_detail_sheet.dart';
 import 'absorb_placement.dart';
 import 'swipe_action.dart';
 import 'stackable_sheet.dart';
+import '../stacks/explicit/explicit_title.dart';
 
 /// Open the right detail sheet for a section entity: episode detail for
 /// podcast entries (which carry a `recentEpisode`), book detail otherwise.
@@ -184,7 +185,6 @@ class _SectionDetailSheetState extends State<SectionDetailSheet> {
                     aspectRatio: widget.coverAspectRatio,
                     child: Stack(children: [
                       Positioned.fill(child: _cover(coverUrl, lib, cs)),
-                      if (isExplicit) _explicitBadge(l),
                       if (progress > 0 && !isFinished) _progressBar(cs, progress),
                       if (isFinished || isDownloaded)
                         Positioned(
@@ -201,7 +201,7 @@ class _SectionDetailSheetState extends State<SectionDetailSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(title,
+                          Text.rich(explicitTitleSpan(title, explicit: isExplicit, label: l.bookCardExplicitBadge),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: tt.bodyMedium?.copyWith(
@@ -295,7 +295,6 @@ class _SectionDetailSheetState extends State<SectionDetailSheet> {
                   borderRadius: BorderRadius.circular(10),
                   child: Stack(children: [
                     Positioned.fill(child: _cover(coverUrl, lib, cs)),
-                    if (isExplicit) _explicitBadge(l),
                     if (progress > 0 && !isFinished)
                       _progressBar(cs, progress),
                     if (isFinished || isDownloaded)
@@ -307,7 +306,7 @@ class _SectionDetailSheetState extends State<SectionDetailSheet> {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(title,
+              Text.rich(explicitTitleSpan(title, explicit: isExplicit, label: l.bookCardExplicitBadge, fontSize: 8),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: tt.labelSmall?.copyWith(
@@ -344,22 +343,6 @@ class _SectionDetailSheetState extends State<SectionDetailSheet> {
   Widget _placeholder(ColorScheme cs) => Container(
         color: cs.surfaceContainerHighest,
         child: Icon(Icons.book_rounded, color: cs.onSurfaceVariant.withValues(alpha: 0.3)),
-      );
-
-  Widget _explicitBadge(AppLocalizations l) => Positioned(
-        top: 4, right: 4,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-          decoration: BoxDecoration(
-            color: Colors.red.withValues(alpha: 0.85),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Text(l.bookCardExplicitBadge,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w800)),
-        ),
       );
 
   Widget _progressBar(ColorScheme cs, double progress) => Positioned(

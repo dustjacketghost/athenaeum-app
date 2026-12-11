@@ -19,6 +19,7 @@ import 'hover_cover_actions.dart';
 import '../utils/app_platform.dart';
 import '../utils/desktop_workspace.dart';
 import 'tints.dart';
+import '../stacks/explicit/explicit_title.dart';
 
 class BookCard extends StatelessWidget {
   final Map<String, dynamic> item;
@@ -257,34 +258,6 @@ class BookCard extends StatelessWidget {
                   _CoverImage(coverUrl: coverUrl, cs: cs, fit: BoxFit.contain, httpHeaders: headers, title: title, author: authorName),
                   if (hasEbook && !selectionMode)
                     Positioned(top: 4, left: 4, child: EbookCoverBadge(readAlong: readAlong)),
-                  if (isExplicit)
-                    Positioned(
-                      top: 4,
-                      right:
-                          DownloadService().isDownloaded(
-                            item['id'] as String? ?? '',
-                          )
-                          ? 30
-                          : 4,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.red.withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          l.bookCardExplicitBadge,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
                   if (DownloadService().isDownloaded(
                     item['id'] as String? ?? '',
                   ))
@@ -312,8 +285,7 @@ class BookCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      title,
+                    Text.rich(explicitTitleSpan(title, explicit: isExplicit, label: l.bookCardExplicitBadge),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: tt.titleSmall?.copyWith(
@@ -429,29 +401,6 @@ class BookCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                  if (isExplicit)
-                    Positioned(
-                      top: unfinishedCount > 0 ? 26 : 4,
-                      right: 4,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.red.withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          l.bookCardExplicitBadge,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
                   if (unfinishedCount > 0)
                     Positioned(
                       top: 4,
@@ -500,8 +449,7 @@ class BookCard extends StatelessWidget {
         // Title
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: Text(
-            title,
+          child: Text.rich(explicitTitleSpan(title, explicit: isExplicit, label: l.bookCardExplicitBadge),
             maxLines: coverAspectRatio < 1.0 ? 1 : 2,
             overflow: TextOverflow.ellipsis,
             style: tt.labelMedium?.copyWith(
