@@ -207,7 +207,7 @@ class BookOrbitMapper {
       'isbn': detail?['isbn13'] ?? detail?['isbn10'] ?? src['isbn13'],
       'asin': providerIds['audible'] ?? providerIds['audnexus'],
       'language': src['language'],
-      'explicit': src['explicit'] == true || card?['explicit'] == true,
+      'explicit': (card ?? src)['explicit'] == true,
       'abridged': audioMeta?['abridged'] == true,
       'authorName': authorNames.join(', '),
       'authorNameLF': authorNames.map(_lastFirst).join(', '),

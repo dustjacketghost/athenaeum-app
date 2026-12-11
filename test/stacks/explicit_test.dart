@@ -10,6 +10,7 @@ import 'package:absorb/services/player_settings.dart';
 import 'package:absorb/services/server_backend.dart';
 import 'package:absorb/stacks/explicit/explicit_title.dart';
 import 'package:absorb/widgets/book_card.dart';
+import 'package:absorb/widgets/edit_metadata_sheet.dart';
 import 'package:absorb/widgets/library_search_results.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,6 +53,8 @@ void main() {
       expect(_metadata(BookOrbitMapper.item(card: {'id': 1, 'title': 'A', 'explicit': true}))['explicit'], isTrue);
       expect(_metadata(BookOrbitMapper.item(detail: {'id': 1, 'title': 'A', 'explicit': true}))['explicit'], isTrue);
       expect(_metadata(BookOrbitMapper.item(card: {'id': 1, 'title': 'A'}))['explicit'], isFalse);
+      final freshCard = BookOrbitMapper.item(card: {'id': 1, 'title': 'A'}, detail: {'id': 1, 'title': 'A', 'explicit': true});
+      expect(_metadata(freshCard)['explicit'], isFalse, reason: 'a fresh card wins over an older cached detail');
       final dock = BookOrbitMapper.dockItem({'id': 3, 'fileName': 'a.epub', 'selectedMetadata': {'title': 'A', 'explicit': true}});
       expect(_metadata(dock)['explicit'], isTrue);
     });
@@ -161,6 +164,43 @@ void main() {
       await tester.pumpWidget(_app(BookResultTile(item: _book(true), serverUrl: null, token: null)));
       await tester.pump();
       expect(find.byType(ExplicitMark), findsOneWidget);
+    });
+  });
+
+  group('the metadata editor shows the Explicit box', () {
+    Widget editor({bool dock = false}) => _app(SizedBox(
+          height: 2400,
+          child: MetadataEditView(
+            itemId: '7',
+            bookTitle: 'Velvet Nights',
+            metadata: const {'title': 'Velvet Nights', 'explicit': true},
+            isBookDock: dock,
+          ),
+        ));
+
+    testWidgets('for BookOrbit books, and ticking it changes it', (tester) async {
+      ServerBackend.active = ServerBackend.bookorbit;
+      tester.view.physicalSize = const Size(400, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(editor());
+      await tester.pump();
+      final box = find.widgetWithText(InkWell, 'Explicit');
+      expect(box, findsOneWidget);
+      expect(tester.widget<Checkbox>(find.descendant(of: box, matching: find.byType(Checkbox))).value, isTrue);
+      await tester.tap(box);
+      await tester.pump();
+      expect(tester.widget<Checkbox>(find.descendant(of: box, matching: find.byType(Checkbox))).value, isFalse);
+    });
+
+    testWidgets('but not for Book Dock files', (tester) async {
+      ServerBackend.active = ServerBackend.bookorbit;
+      tester.view.physicalSize = const Size(400, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(editor(dock: true));
+      await tester.pump();
+      expect(find.widgetWithText(InkWell, 'Explicit'), findsNothing);
     });
   });
 }
