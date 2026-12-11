@@ -24,6 +24,9 @@ class DashboardSource {
   final Future<void> Function(int books)? saveGoal;
   final String? Function(int bookId) coverUrl;
   final Map<String, String> headers;
+
+  /// Names the server and account, so a cover kept on the phone is never shown for another one.
+  final String? cacheScope;
   final void Function(BuildContext context, int bookId)? openBook;
   final void Function(BuildContext context)? openNewReleases;
 
@@ -33,16 +36,18 @@ class DashboardSource {
     this.names,
     this.saveGoal,
     this.headers = const {},
+    this.cacheScope,
     this.openBook,
     this.openNewReleases,
   });
 
-  factory DashboardSource.of(BookOrbitApiService api) => DashboardSource(
+  factory DashboardSource.of(BookOrbitApiService api, {String? cacheScope}) => DashboardSource(
         load: api.stacksDashboardWidgets,
         names: api.stacksGreetingNames,
         saveGoal: api.stacksSaveReadingGoal,
         coverUrl: (id) => api.getCoverUrl('$id', width: 300),
         headers: api.mediaHeaders,
+        cacheScope: cacheScope,
         openBook: (context, id) => showBookDetailSheet(context, '$id'),
         openNewReleases: (context) => StacksNewReleasesHold.open(context, api),
       );
@@ -159,9 +164,27 @@ class StacksHomeDashboard extends StatelessWidget {
     final api = auth.apiService;
     final scope = stacksHomeScope(auth);
     if (api is! BookOrbitApiService || scope == null) return const SizedBox.shrink();
-    final refreshSignal = context.select<LibraryProvider, Object>((lib) => lib.personalizedSections);
-    return StacksDashboard(key: ValueKey(scope), source: DashboardSource.of(api), scope: scope, refreshSignal: refreshSignal);
+    final refreshSignal = context.select<LibraryProvider, Object>((lib) => _SameList(lib.personalizedSections));
+    return StacksDashboard(
+      key: ValueKey(scope),
+      source: DashboardSource.of(api, cacheScope: scope),
+      scope: scope,
+      refreshSignal: refreshSignal,
+    );
   }
+}
+
+/// `select` compares lists item by item, so a refresh that brings back the
+/// same shelves would go unseen. This compares the list itself.
+class _SameList {
+  final List<dynamic> list;
+  const _SameList(this.list);
+
+  @override
+  bool operator ==(Object other) => other is _SameList && identical(other.list, list);
+
+  @override
+  int get hashCode => identityHashCode(list);
 }
 
 class StacksDashboard extends StatefulWidget {
@@ -199,7 +222,7 @@ class _StacksDashboardState extends State<StacksDashboard> {
   @override
   void didUpdateWidget(StacksDashboard old) {
     super.didUpdateWidget(old);
-    if (identical(old.refreshSignal, widget.refreshSignal)) return;
+    if (old.refreshSignal == widget.refreshSignal) return;
     final at = _askedAt;
     if (_failed || at == null || DateTime.now().difference(at) > _minReloadGap) _load();
   }
@@ -225,7 +248,9 @@ class _StacksDashboardState extends State<StacksDashboard> {
       final results = parseDashboardWidgets(await widget.source.load([for (final t in visible) t.id]));
       if (!mounted || call != _call) return;
       setState(() {
-        _results = results;
+        // Kept alongside the earlier answers: a widget switched back on while
+        // this was on its way already has its numbers and was not asked for again.
+        _results = {..._results, ...results};
         _failed = false;
       });
     } catch (e) {

@@ -717,6 +717,7 @@ class _BookRow extends StatelessWidget {
                     ? placeholder
                     : CachedNetworkImage(
                         imageUrl: url,
+                        cacheKey: source.cacheScope == null ? null : '${source.cacheScope}|$url',
                         httpHeaders: source.headers,
                         fit: BoxFit.cover,
                         placeholder: (_, __) => placeholder,

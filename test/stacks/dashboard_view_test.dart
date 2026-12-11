@@ -111,6 +111,37 @@ void main() {
     expect(find.byType(DashboardTile), findsNothing);
   });
 
+  testWidgets('a widget switched back on during a load keeps its numbers', (tester) async {
+    final server = FakeServer();
+    Completer<void>? gate;
+    final source = DashboardSource(
+      load: (ids) async {
+        final answer = await server.source.load(ids);
+        await gate?.future;
+        return answer;
+      },
+      coverUrl: (_) => null,
+    );
+    final prefs = await prefsShowing([DashboardWidgetType.readingStreak]);
+    await tester.pumpWidget(host(StacksDashboard(source: source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+
+    final all = DashboardWidgetType.values.toSet();
+    gate = Completer<void>();
+    await prefs.save(prefs.order, all.difference({DashboardWidgetType.readingGoal}));
+    await tester.pump();
+    await prefs.save(prefs.order, all.difference({DashboardWidgetType.readingStreak}));
+    await tester.pump();
+    expect(server.asked, [
+      ['reading-streak'],
+      ['reading-goal'],
+    ]);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('dashboard-streak-count'))).data, '23');
+  });
+
   testWidgets('a refreshed library reloads the widgets', (tester) async {
     final server = FakeServer();
     final prefs = await prefsShowing([DashboardWidgetType.readingStreak]);
