@@ -123,12 +123,19 @@ class FileRecapPlayer implements RecapPlayer {
       onDone();
     }
 
+    // play() only completes when playback ends, so wait for it to start or
+    // fail: a failure has to reach the caller, which then uses the phone voice.
+    final started = Completer<void>();
     _sub = player.playerStateStream.listen((s) {
+      if (s.playing && !started.isCompleted) started.complete();
       if (s.processingState == ja.ProcessingState.completed) finish();
     }, onError: (_) => finish());
     await player.setFilePath(file.path);
     if (mine != _generation) return;
-    unawaited(player.play());
+    unawaited(player.play().then((_) {}, onError: (Object e) {
+      if (!started.isCompleted) started.completeError(e);
+    }));
+    await started.future.timeout(const Duration(seconds: 10), onTimeout: () {});
   }
 
   @override
@@ -232,6 +239,7 @@ class Previously {
       context: () => rootNavigatorKey.currentContext,
       navigator: () => rootNavigatorKey.currentState,
       stillCurrent: () => AudioPlayerService().currentItemId == itemId,
+      stillWanted: PreviouslySettings.enabled,
       audioPlaying: () => AudioPlayerService().isPlaying,
       setAudio: (play) => play ? AudioPlayerService().play() : AudioPlayerService().pause(),
     );
@@ -248,6 +256,7 @@ Future<bool> offerPreviously({
   required BuildContext? Function() context,
   NavigatorState? Function()? navigator,
   bool Function()? stillCurrent,
+  Future<bool> Function()? stillWanted,
   required bool Function() audioPlaying,
   required Future<void> Function(bool play) setAudio,
   RecapPlayer? player,
@@ -255,6 +264,8 @@ Future<bool> offerPreviously({
 }) async {
   final info = await client.info(bookId);
   if (stillCurrent != null && !stillCurrent()) return false;
+  // Recaps may have been turned off while the server answered.
+  if (stillWanted != null && !await stillWanted()) return false;
   Future<void> open({int? writeFirst}) async {
     if (stillCurrent != null && !stillCurrent()) return;
     final ctx = context();
@@ -368,6 +379,7 @@ class _PreviouslySheetState extends State<PreviouslySheet> {
           return;
         } catch (e) {
           debugPrint('[Previously] server voice failed, using the phone: $e');
+          await widget.player.stop();
         }
       }
       if (_closed) return;

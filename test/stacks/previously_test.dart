@@ -35,10 +35,12 @@ class FakePlayer implements RecapPlayer {
   void Function()? done;
   Uint8List? played;
   bool stopped = false;
+  bool fails = false;
   @override
   Future<void> play(Uint8List mp3, {required void Function() onDone}) async {
     played = mp3;
     done = onDone;
+    if (fails) throw Exception('no audio output');
   }
 
   @override
@@ -214,6 +216,33 @@ void main() {
       speaker.done!();
       await tester.pumpAndSettle();
       expect(audio, [false, true]);
+    });
+
+    testWidgets("uses the phone's voice when the recording won't start", (tester) async {
+      player.fails = true;
+      await offer(tester, FakeClient(recap));
+      expect(player.played, isNotNull);
+      expect(player.stopped, isTrue);
+      expect(speaker.said, isNotNull);
+      expect(find.text("Read by the phone's voice"), findsOneWidget);
+    });
+
+    testWidgets('nothing opens when recaps were turned off meanwhile', (tester) async {
+      final ctx = await app(tester);
+      final shown = await offerPreviously(
+        bookId: 9,
+        client: FakeClient(recap),
+        context: () => ctx,
+        stillWanted: () async => false,
+        audioPlaying: () => playing,
+        setAudio: (play) async => audio.add(play),
+        player: player,
+        speaker: speaker,
+      );
+      await tester.pumpAndSettle();
+      expect(shown, isFalse);
+      expect(find.byType(PreviouslySheet), findsNothing);
+      expect(audio, isEmpty);
     });
 
     testWidgets("Don't play these turns it off", (tester) async {
