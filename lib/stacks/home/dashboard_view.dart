@@ -248,9 +248,15 @@ class _StacksDashboardState extends State<StacksDashboard> {
       final results = parseDashboardWidgets(await widget.source.load([for (final t in visible) t.id]));
       if (!mounted || call != _call) return;
       setState(() {
-        // Kept alongside the earlier answers: a widget switched back on while
-        // this was on its way already has its numbers and was not asked for again.
-        _results = {..._results, ...results};
+        // Earlier answers stay for widgets still on show: one switched back on
+        // while this was on its way was not asked for again. A hidden widget's
+        // answer is dropped, so it loads afresh when shown.
+        final shown = _prefs.visible.toSet();
+        _results = {
+          for (final e in _results.entries)
+            if (shown.contains(e.key)) e.key: e.value,
+          ...results,
+        };
         _failed = false;
       });
     } catch (e) {

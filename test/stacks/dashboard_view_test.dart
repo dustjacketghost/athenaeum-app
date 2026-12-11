@@ -142,6 +142,25 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const Key('dashboard-streak-count'))).data, '23');
   });
 
+  testWidgets('a widget hidden through a reload loads afresh when shown again', (tester) async {
+    final server = FakeServer();
+    final all = DashboardWidgetType.values.toSet();
+    final prefs = await prefsShowing([DashboardWidgetType.readingStreak, DashboardWidgetType.readingGoal]);
+    await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+    expect(find.text('of 60'), findsOneWidget);
+
+    server.answer = () => dashboardBatch(goal: 100);
+    await prefs.save(prefs.order, all.difference({DashboardWidgetType.readingStreak, DashboardWidgetType.longWait}));
+    await tester.pumpAndSettle();
+    expect(server.asked.last, ['reading-streak', 'long-wait']);
+
+    await prefs.save(prefs.order, all.difference({DashboardWidgetType.readingStreak, DashboardWidgetType.readingGoal}));
+    await tester.pumpAndSettle();
+    expect(server.asked.last, ['reading-streak', 'reading-goal']);
+    expect(find.text('of 100'), findsOneWidget);
+  });
+
   testWidgets('a refreshed library reloads the widgets', (tester) async {
     final server = FakeServer();
     final prefs = await prefsShowing([DashboardWidgetType.readingStreak]);
