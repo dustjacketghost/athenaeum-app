@@ -1,0 +1,179 @@
+/// Athenaeum: skipping the sex scenes of an audiobook. The server finds them in
+/// the book's EPUB; this file places them in the audio and decides when to skip.
+library;
+
+/// One scene, as a range of the server's copy of the EPUB text.
+class SkipScene {
+  final int section;
+  final int start;
+  final int endSection;
+  final int end;
+
+  /// How far through the book's story text the scene starts and ends, 0 to 1.
+  final double from;
+  final double to;
+
+  const SkipScene({
+    required this.section,
+    required this.start,
+    required this.endSection,
+    required this.end,
+    required this.from,
+    required this.to,
+  });
+
+  factory SkipScene.fromJson(Map<String, dynamic> j) => SkipScene(
+        section: (j['section'] as num?)?.toInt() ?? 0,
+        start: (j['start'] as num?)?.toInt() ?? 0,
+        endSection: (j['endSection'] as num?)?.toInt() ?? (j['section'] as num?)?.toInt() ?? 0,
+        end: (j['end'] as num?)?.toInt() ?? 0,
+        from: (j['from'] as num?)?.toDouble() ?? 0,
+        to: (j['to'] as num?)?.toDouble() ?? 0,
+      );
+}
+
+class SceneSkipStatus {
+  /// none, running, ready or failed.
+  final String state;
+  final int? fileId;
+  final List<SkipScene> scenes;
+
+  /// Each section's length in the server's text, by section index.
+  final Map<int, int> sectionChars;
+  final int done;
+  final int total;
+  final String? error;
+  final bool canScan;
+
+  const SceneSkipStatus({
+    required this.state,
+    this.fileId,
+    this.scenes = const [],
+    this.sectionChars = const {},
+    this.done = 0,
+    this.total = 0,
+    this.error,
+    this.canScan = false,
+  });
+
+  factory SceneSkipStatus.fromJson(Map<String, dynamic> j) => SceneSkipStatus(
+        state: j['state'] as String? ?? 'none',
+        fileId: (j['fileId'] as num?)?.toInt(),
+        scenes: [
+          for (final s in (j['scenes'] as List? ?? const []))
+            if (s is Map<String, dynamic>) SkipScene.fromJson(s),
+        ],
+        sectionChars: {
+          for (final s in (j['sections'] as List? ?? const []))
+            if (s is Map && s['section'] is num && s['chars'] is num) (s['section'] as num).toInt(): (s['chars'] as num).toInt(),
+        },
+        done: (j['done'] as num?)?.toInt() ?? 0,
+        total: (j['total'] as num?)?.toInt() ?? 0,
+        error: j['error'] as String?,
+        canScan: j['canScan'] == true,
+      );
+}
+
+/// A stretch of the audiobook to skip, in seconds. [rough] when it was placed
+/// by the scene's share of the whole book, with no chapter to anchor on.
+class SkipRange {
+  final double start;
+  final double end;
+  final bool rough;
+  const SkipRange(this.start, this.end, {this.rough = false});
+
+  @override
+  String toString() => 'SkipRange(${start.toStringAsFixed(1)}-${end.toStringAsFixed(1)}${rough ? ' rough' : ''})';
+}
+
+/// Where a spot in the EPUB is in the audio: [si] is the section, [offset]
+/// and [total] the spot and the section's length in the phone's own copy.
+typedef AudioEstimate = Future<double?> Function(int si, double offset, double total);
+
+/// Seconds added before and after each scene, since its place in the audio is
+/// an estimate.
+const double sceneSkipPadding = 4;
+
+/// Narration pace for a scene whose end lands before its start: about 0.075
+/// seconds a character.
+const double _secondsPerChar = 0.075;
+
+/// Places [scenes] in an audiobook [duration] seconds long. [phoneChars] gives
+/// each section's length in the phone's copy, so server offsets are scaled to
+/// it. Scenes are merged when their ranges overlap.
+Future<List<SkipRange>> placeScenes({
+  required List<SkipScene> scenes,
+  required Map<int, int> serverChars,
+  required int Function(int si) phoneChars,
+  required double duration,
+  required AudioEstimate estimate,
+}) async {
+  if (duration <= 0) return const [];
+  Future<double?> at(int si, int offset) async {
+    final server = serverChars[si] ?? 0;
+    final phone = phoneChars(si);
+    if (server <= 0 || phone <= 0) return null;
+    return estimate(si, offset / server * phone, phone.toDouble());
+  }
+
+  final ranges = <SkipRange>[];
+  for (final scene in scenes) {
+    final start = await at(scene.section, scene.start);
+    final end = await at(scene.endSection, scene.end);
+    // Both ends from the same basis: an anchored start with a share-of-book end could be minutes apart.
+    final rough = start == null || end == null;
+    var from = rough ? scene.from * duration : start;
+    var to = rough ? scene.to * duration : end;
+    if (to <= from) {
+      final chars = scene.section == scene.endSection ? scene.end - scene.start : 0;
+      to = from + (chars > 0 ? chars * _secondsPerChar : 60);
+    }
+    from = (from - sceneSkipPadding).clamp(0, duration).toDouble();
+    to = (to + sceneSkipPadding).clamp(0, duration).toDouble();
+    if (to > from) ranges.add(SkipRange(from, to, rough: rough));
+  }
+  ranges.sort((a, b) => a.start.compareTo(b.start));
+  final merged = <SkipRange>[];
+  for (final r in ranges) {
+    final last = merged.isEmpty ? null : merged.last;
+    if (last != null && r.start <= last.end) {
+      merged[merged.length - 1] = SkipRange(last.start, r.end > last.end ? r.end : last.end, rough: last.rough || r.rough);
+    } else {
+      merged.add(r);
+    }
+  }
+  return merged;
+}
+
+/// Decides when playback has run into a scene. A scene the listener chose to
+/// hear (Undo) is left alone after that.
+class SceneSkipper {
+  final List<SkipRange> ranges;
+  final Set<int> _heard = {};
+  int? _skipping;
+  double _triedAt = 0;
+
+  /// Playing on this long inside a skipped range means the seek was lost
+  /// (the player was swapping to a download, say), so it is tried again.
+  static const retryAfter = 3.0;
+
+  SceneSkipper(this.ranges);
+
+  /// The index of the range to skip at [position] seconds while [playing],
+  /// or null. A range is skipped once until playback leaves it.
+  int? onPosition(double position, bool playing) {
+    final i = ranges.indexWhere((r) => position >= r.start && position < r.end - 1);
+    if (i < 0) {
+      _skipping = null;
+      return null;
+    }
+    if (!playing || _heard.contains(i)) return null;
+    if (_skipping == i && position - _triedAt < retryAfter) return null;
+    _skipping = i;
+    _triedAt = position;
+    return i;
+  }
+
+  /// The listener wants to hear range [i] after all.
+  void hear(int i) => _heard.add(i);
+}

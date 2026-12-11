@@ -87,6 +87,7 @@ ICONS = {
     "flame": ["local_fire_department_rounded"],
     "star": ["star_outline_rounded"],
     "galaxy": ["auto_stories_rounded"],
+    "fastForward": ["fast_forward_rounded"],
 }
 
 

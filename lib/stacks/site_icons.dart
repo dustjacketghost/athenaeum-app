@@ -144,4 +144,7 @@ abstract final class SiteIcons {
 
   /// Lucide `galaxy` at 1.03 of its size, for auto_stories_rounded.
   static const IconData galaxy = IconData(0xe02d, fontFamily: _font);
+
+  /// Lucide `fastForward` at 0.76 of its size, for fast_forward_rounded.
+  static const IconData fastForward = IconData(0xe02e, fontFamily: _font);
 }
