@@ -154,7 +154,13 @@ def main():
     builder.setupGlyphOrder(list(glyphs))
     builder.setupCharacterMap(cmap)
     builder.setupGlyf(glyphs)
-    builder.setupHorizontalMetrics({name: (em, 0) for name in glyphs})
+    # The left bearing has to be where the drawing starts: a renderer that
+    # trusts it (FreeType, so Flutter) otherwise slides the icon to the left
+    # edge of its box.
+    outlines = builder.font["glyf"]
+    builder.setupHorizontalMetrics(
+        {name: (em, outlines[name].xMin if outlines[name].numberOfContours else 0) for name in glyphs}
+    )
     builder.setupHorizontalHeader(ascent=ascent, descent=descent)
     builder.setupNameTable({"familyName": FAMILY, "styleName": "Regular"})
     builder.setupOS2(sTypoAscender=ascent, sTypoDescender=descent, usWinAscent=ascent, usWinDescent=abs(descent))

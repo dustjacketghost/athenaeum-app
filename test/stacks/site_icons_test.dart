@@ -7,8 +7,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The ink a drawn icon covers, as a share of its box's width and height.
-Future<({double width, double height})> ink(WidgetTester tester, IconData icon) async {
+/// The ink a drawn icon covers, as a share of its box's width and height, and
+/// how far from the left of the box it starts.
+Future<({double width, double height, double left})> ink(WidgetTester tester, IconData icon) async {
   const box = 96.0;
   final key = GlobalKey();
   await tester.pumpWidget(Directionality(
@@ -39,7 +40,7 @@ Future<({double width, double height})> ink(WidgetTester tester, IconData icon) 
       if (y > bottom) bottom = y.toDouble();
     }
   }
-  return (width: (right - left + 1) / box, height: (bottom - top + 1) / box);
+  return (width: (right - left + 1) / box, height: (bottom - top + 1) / box, left: left / box);
 }
 
 void main() {
@@ -92,6 +93,9 @@ void main() {
       expect(longer, lessThanOrEqualTo(1.04), reason: '$name is no longer than the icon it replaced');
       expect(cover, lessThanOrEqualTo(1.08), reason: '$name covers no more than the icon it replaced');
       expect(cover, greaterThan(0.8), reason: '$name is not drawn noticeably smaller either');
+      final middle = ours.left + ours.width / 2;
+      final theirMiddle = theirs.left + theirs.width / 2;
+      expect((middle - theirMiddle).abs(), lessThan(0.06), reason: '$name sits where the icon it replaced sat');
     }
   });
 }
