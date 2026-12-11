@@ -20,6 +20,9 @@ class AbsorbPageHeader extends StatelessWidget {
   /// Shown at the far end of the title's own line, so it adds no height.
   final Widget? titleTrailing;
 
+  /// Athenaeum: shown in place of the phone title line (Home's greeting).
+  final Widget? titleWidget;
+
   const AbsorbPageHeader({
     super.key,
     required this.title,
@@ -30,6 +33,7 @@ class AbsorbPageHeader extends StatelessWidget {
     this.showBranding,
     this.padding = const EdgeInsets.fromLTRB(20, 12, 20, 0),
     this.titleTrailing,
+    this.titleWidget,
   });
 
   @override
@@ -107,7 +111,9 @@ class AbsorbPageHeader extends StatelessWidget {
           ),
           if (shouldShowBranding) ...[
             const SizedBox(height: 4),
-            if (titleTrailing == null)
+            if (titleWidget != null)
+              titleWidget!
+            else if (titleTrailing == null)
               Text(
                 title,
                 style: tt.headlineMedium?.copyWith(

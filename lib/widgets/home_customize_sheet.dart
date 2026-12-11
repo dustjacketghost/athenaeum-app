@@ -6,6 +6,7 @@ import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
 import 'adaptive_modal.dart';
 import 'section_labels.dart';
+import '../stacks/home/widget_customize.dart';
 
 class HomeCustomizeSheet extends StatefulWidget {
   final ScrollController? scrollController;
@@ -45,6 +46,8 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
   late List<Map<String, String>> _sections;
   late Set<String> _hiddenIds;
   bool _initialized = false;
+  int _stacksTab = 0;
+  final _stacksWidgets = StacksWidgetDraft();
 
   static const _sectionIcons = {
     'continue-listening': Icons.play_circle_outline_rounded,
@@ -83,6 +86,7 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
     setState(() {
       _sections = lib.getAllSectionMeta();
       _hiddenIds = {};
+      _stacksWidgets.reset();
     });
   }
 
@@ -173,6 +177,7 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
   }
 
   Future<void> _save(LibraryProvider lib) async {
+    await _stacksWidgets.save();
     await lib.saveSectionOrder(_sections.map((s) => s['id']!).toList());
     // Sync hidden state: apply our local set to the provider
     final currentHidden = lib.hiddenSectionIds;
@@ -254,11 +259,14 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
         ),
       ),
       const SizedBox(height: 12),
+      StacksCustomizeTabs(tab: _stacksTab, onChanged: (tab) => setState(() => _stacksTab = tab)),
       Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.3),
         indent: 20, endIndent: 20),
       // Reorderable list
       Expanded(
-        child: ReorderableListView.builder(
+        child: _stacksTab == 0
+            ? StacksWidgetCustomizeList(draft: _stacksWidgets, scrollController: widget.scrollController)
+            : ReorderableListView.builder(
           scrollController: widget.scrollController,
           padding: EdgeInsets.only(top: 8, bottom: MediaQuery.of(context).padding.bottom + 8),
           itemCount: _sections.length,
