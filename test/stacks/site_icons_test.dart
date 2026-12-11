@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:absorb/stacks/site_icons.dart';
 import 'package:flutter/material.dart';
@@ -74,6 +75,11 @@ void main() {
       (SiteIcons.skipForward, Icons.skip_next_rounded, 'skipForward'),
       (SiteIcons.circleAlert, Icons.error_outline_rounded, 'circleAlert'),
       (SiteIcons.sparkles, Icons.auto_awesome_rounded, 'sparkles'),
+      // Not the shape of the icon they replaced: the same width would be taller.
+      (SiteIcons.bookOpen, Icons.menu_book_rounded, 'bookOpen'),
+      (SiteIcons.fastForward, Icons.fast_forward_rounded, 'fastForward'),
+      (SiteIcons.quote, Icons.format_quote_rounded, 'quote'),
+      (SiteIcons.cloudOff, Icons.cloud_off_rounded, 'cloudOff'),
     ];
     final materialDrawn = (await ink(tester, Icons.search_rounded)).width < 0.95;
     for (final (site, material, name) in pairs) {
@@ -81,9 +87,11 @@ void main() {
       expect(ours.width, lessThan(0.95), reason: '$name is drawn from the icon font, not as a missing-glyph box');
       if (!materialDrawn) continue;
       final theirs = await ink(tester, material);
-      final larger = [ours.width / theirs.width, ours.height / theirs.height].reduce((a, b) => a > b ? a : b);
-      expect(larger, lessThanOrEqualTo(1.04), reason: '$name is not drawn larger than the icon it replaced');
-      expect(larger, greaterThan(0.85), reason: '$name is not drawn noticeably smaller either');
+      final longer = max(ours.width, ours.height) / max(theirs.width, theirs.height);
+      final cover = (ours.width * ours.height) / (theirs.width * theirs.height);
+      expect(longer, lessThanOrEqualTo(1.04), reason: '$name is no longer than the icon it replaced');
+      expect(cover, lessThanOrEqualTo(1.08), reason: '$name covers no more than the icon it replaced');
+      expect(cover, greaterThan(0.8), reason: '$name is not drawn noticeably smaller either');
     }
   });
 }

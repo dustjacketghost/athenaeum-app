@@ -7,7 +7,7 @@ import 'package:flutter/widgets.dart';
 abstract final class SiteIcons {
   static const _font = 'AthenaeumIcons';
 
-  /// Lucide `bookOpen` at 1.00 of its size, for menu_book_rounded, menu_book_outlined, auto_stories_rounded.
+  /// Lucide `bookOpen` at 0.91 of its size, for menu_book_rounded, menu_book_outlined, auto_stories_rounded.
   static const IconData bookOpen = IconData(0xe000, fontFamily: _font);
 
   /// Lucide `headphones` at 0.90 of its size, for headphones_rounded.
@@ -28,7 +28,7 @@ abstract final class SiteIcons {
   /// Lucide `circleAlert` at 0.91 of its size, for error_outline_rounded.
   static const IconData circleAlert = IconData(0xe006, fontFamily: _font);
 
-  /// Lucide `triangleAlert` at 0.87 of its size, for warning_amber_rounded.
+  /// Lucide `triangleAlert` at 0.86 of its size, for warning_amber_rounded.
   static const IconData triangleAlert = IconData(0xe007, fontFamily: _font);
 
   /// Lucide `chevronDown` at 0.80 of its size, for expand_more_rounded.
@@ -55,13 +55,13 @@ abstract final class SiteIcons {
   /// Lucide `ellipsis` at 0.89 of its size, for more_horiz_rounded.
   static const IconData ellipsis = IconData(0xe00f, fontFamily: _font);
 
-  /// Lucide `chevronsUpDown` at 0.95 of its size, for unfold_more_rounded.
+  /// Lucide `chevronsUpDown` at 0.82 of its size, for unfold_more_rounded.
   static const IconData chevronsUpDown = IconData(0xe010, fontFamily: _font);
 
-  /// Lucide `eye` at 1.00 of its size, for visibility_outlined.
+  /// Lucide `eye` at 0.97 of its size, for visibility_outlined.
   static const IconData eye = IconData(0xe011, fontFamily: _font);
 
-  /// Lucide `eyeOff` at 1.00 of its size, for visibility_off_outlined.
+  /// Lucide `eyeOff` at 0.93 of its size, for visibility_off_outlined.
   static const IconData eyeOff = IconData(0xe012, fontFamily: _font);
 
   /// Lucide `userRound` at 0.80 of its size, for person_outline_rounded.
@@ -73,10 +73,10 @@ abstract final class SiteIcons {
   /// Lucide `bookPlus` at 0.91 of its size, for library_add_rounded.
   static const IconData bookPlus = IconData(0xe015, fontFamily: _font);
 
-  /// Lucide `calendarClock` at 0.91 of its size, for event_available_rounded, new_releases_outlined.
+  /// Lucide `calendarClock` at 0.88 of its size, for event_available_rounded, new_releases_outlined.
   static const IconData calendarClock = IconData(0xe016, fontFamily: _font);
 
-  /// Lucide `bellRing` at 0.90 of its size, for notifications_active_outlined, notifications_active_rounded.
+  /// Lucide `bellRing` at 0.89 of its size, for notifications_active_outlined, notifications_active_rounded.
   static const IconData bellRing = IconData(0xe017, fontFamily: _font);
 
   /// Lucide `bellPlus` at 0.91 of its size, for notification_add_outlined.
@@ -85,28 +85,28 @@ abstract final class SiteIcons {
   /// Lucide `slidersHorizontal` at 0.90 of its size, for tune_rounded.
   static const IconData slidersHorizontal = IconData(0xe019, fontFamily: _font);
 
-  /// Lucide `clock` at 0.91 of its size, for schedule_rounded, calendar_month_rounded, today_rounded, timer_rounded.
+  /// Lucide `clock` at 0.86 of its size, for schedule_rounded, calendar_month_rounded, today_rounded, timer_rounded.
   static const IconData clock = IconData(0xe01a, fontFamily: _font);
 
-  /// Lucide `sparkles` at 0.94 of its size, for auto_awesome_rounded.
+  /// Lucide `sparkles` at 0.92 of its size, for auto_awesome_rounded.
   static const IconData sparkles = IconData(0xe01b, fontFamily: _font);
 
-  /// Lucide `scrollText` at 0.87 of its size, for history_edu_rounded, auto_stories_rounded.
+  /// Lucide `scrollText` at 0.83 of its size, for history_edu_rounded, auto_stories_rounded.
   static const IconData scrollText = IconData(0xe01c, fontFamily: _font);
 
-  /// Lucide `history` at 1.01 of its size, for history_rounded.
+  /// Lucide `history` at 0.96 of its size, for history_rounded.
   static const IconData history = IconData(0xe01d, fontFamily: _font);
 
-  /// Lucide `messageCircleQuestionMark` at 0.82 of its size, for psychology_alt_rounded.
+  /// Lucide `messageCircleQuestionMark` at 0.77 of its size, for psychology_alt_rounded.
   static const IconData messageCircleQuestionMark = IconData(0xe01e, fontFamily: _font);
 
   /// Lucide `lightbulb` at 0.91 of its size, for lightbulb_outline_rounded.
   static const IconData lightbulb = IconData(0xe01f, fontFamily: _font);
 
-  /// Lucide `userSearch` at 0.98 of its size, for person_search_rounded.
+  /// Lucide `userSearch` at 0.93 of its size, for person_search_rounded.
   static const IconData userSearch = IconData(0xe020, fontFamily: _font);
 
-  /// Lucide `send` at 0.88 of its size, for send_rounded.
+  /// Lucide `send` at 0.82 of its size, for send_rounded.
   static const IconData send = IconData(0xe021, fontFamily: _font);
 
   /// Lucide `square` at 0.60 of its size, for stop_rounded.
@@ -115,25 +115,25 @@ abstract final class SiteIcons {
   /// Lucide `volume2` at 0.82 of its size, for volume_up_rounded.
   static const IconData volume2 = IconData(0xe023, fontFamily: _font);
 
-  /// Lucide `audioLines` at 0.91 of its size, for graphic_eq_rounded.
+  /// Lucide `audioLines` at 0.90 of its size, for graphic_eq_rounded.
   static const IconData audioLines = IconData(0xe024, fontFamily: _font);
 
   /// Lucide `skipForward` at 0.60 of its size, for skip_next_rounded.
   static const IconData skipForward = IconData(0xe025, fontFamily: _font);
 
-  /// Lucide `cloudOff` at 1.09 of its size, for cloud_off_rounded.
+  /// Lucide `cloudOff` at 0.93 of its size, for cloud_off_rounded.
   static const IconData cloudOff = IconData(0xe026, fontFamily: _font);
 
   /// Lucide `bookX` at 0.91 of its size, for do_not_disturb_on_outlined.
   static const IconData bookX = IconData(0xe027, fontFamily: _font);
 
-  /// Lucide `bookmark` at 0.90 of its size, for bookmark_rounded.
+  /// Lucide `bookmark` at 0.89 of its size, for bookmark_rounded.
   static const IconData bookmark = IconData(0xe028, fontFamily: _font);
 
-  /// Lucide `target` at 0.77 of its size, for flag_rounded.
+  /// Lucide `target` at 0.73 of its size, for flag_rounded.
   static const IconData target = IconData(0xe029, fontFamily: _font);
 
-  /// Lucide `quote` at 0.80 of its size, for format_quote_rounded.
+  /// Lucide `quote` at 0.63 of its size, for format_quote_rounded.
   static const IconData quote = IconData(0xe02a, fontFamily: _font);
 
   /// Lucide `flame` at 0.82 of its size, for local_fire_department_rounded.
@@ -142,9 +142,9 @@ abstract final class SiteIcons {
   /// Lucide `star` at 0.78 of its size, for star_outline_rounded.
   static const IconData star = IconData(0xe02c, fontFamily: _font);
 
-  /// Lucide `galaxy` at 1.03 of its size, for auto_stories_rounded.
+  /// Lucide `galaxy` at 0.98 of its size, for auto_stories_rounded.
   static const IconData galaxy = IconData(0xe02d, fontFamily: _font);
 
-  /// Lucide `fastForward` at 0.76 of its size, for fast_forward_rounded.
+  /// Lucide `fastForward` at 0.66 of its size, for fast_forward_rounded.
   static const IconData fastForward = IconData(0xe02e, fontFamily: _font);
 }

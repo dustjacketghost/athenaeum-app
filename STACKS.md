@@ -63,7 +63,8 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   player and the reader draw the website's Lucide icons instead of Material's.
   Lucide fills more of its box, so each one is copied into a small font of its
   own, `assets/fonts/athenaeum_icons.ttf`, scaled to be as large as the icon it
-  replaced: no `size:` changed. Use `SiteIcons.<name>` (`lib/stacks/site_icons.dart`);
+  replaced (no longer on its longer side, covering no more of the box): no
+  `size:` changed. Use `SiteIcons.<name>` (`lib/stacks/site_icons.dart`);
   to add one, list it in `scripts/stacks/make_site_icons.py` and run it. Rating
   stars stay Material's filled star. Lucide is ISC licensed
   (https://lucide.dev/license).

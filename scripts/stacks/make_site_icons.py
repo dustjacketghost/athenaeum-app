@@ -4,9 +4,10 @@ The website draws its icons with Lucide. Lucide fills more of its box than the
 Material icons the app's screens were built with, so at the same `size:` a
 Lucide icon is drawn about a tenth larger. This copies each Lucide icon listed
 below into a small font of its own, scaled about the middle of its box so its
-drawing is as large as the Material icon it stands in for (the smallest one,
-when it stands in for several). Screens then swap icons without changing any
-size or spacing.
+drawing is as large as the Material icon it stands in for: no longer on its
+longer side and covering no more of the box, since the two are rarely the same
+shape (the smallest one, when it stands in for several). Screens then swap
+icons without changing any size or spacing.
 
 Writes assets/fonts/athenaeum_icons.ttf and lib/stacks/site_icons.dart.
 Run from the repo root after `flutter pub get`, when an icon is added:
@@ -34,9 +35,9 @@ FAMILY = "AthenaeumIcons"
 FONT = Path("assets/fonts/athenaeum_icons.ttf")
 DART = Path("lib/stacks/site_icons.dart")
 FIRST_CODEPOINT = 0xE000
-# A drawing is never made larger than its box. The two that shrink the most,
-# square and skipForward, need 0.6 to be no larger than Material's.
-SMALLEST, LARGEST = 0.58, 1.1
+# A drawing is never made larger than its box. One that would have to shrink
+# below SMALLEST is a poor stand-in: the run stops and names it.
+SMALLEST, LARGEST = 0.5, 1.1
 
 # Lucide icon -> the Material icons it replaces in the app. Keep the order:
 # an icon's place sets its code in the font.
@@ -95,13 +96,22 @@ def codepoints(dart_file, pattern):
     return {name: int(value, 0) for name, value in re.findall(pattern, dart_file.read_text(encoding="utf-8"))}
 
 
-def extent(font, codepoint):
-    """The larger side of a glyph's drawing, as a share of its box."""
+def drawing(font, codepoint):
+    """The width and height of a glyph's drawing, as shares of its box."""
     glyphs = font.getGlyphSet()
     pen = BoundsPen(glyphs)
     glyphs[font.getBestCmap()[codepoint]].draw(pen)
     x0, y0, x1, y1 = pen.bounds
-    return max(x1 - x0, y1 - y0) / font["head"].unitsPerEm
+    em = font["head"].unitsPerEm
+    return (x1 - x0) / em, (y1 - y0) / em
+
+
+def fit(ours, theirs):
+    """The scale at which `ours` is no longer than `theirs` and covers no more."""
+    (width, height), (their_width, their_height) = ours, theirs
+    longer_side = max(their_width, their_height) / max(width, height)
+    same_cover = ((their_width * their_height) / (width * height)) ** 0.5
+    return min(longer_side, same_cover)
 
 
 def main():
@@ -129,9 +139,10 @@ def main():
     cmap = {}
     rows = []
     for offset, (name, stands_for) in enumerate(ICONS.items()):
-        drawn = extent(lucide, lucide_codes[name])
-        wanted = min(extent(material, material_codes[m]) for m in stands_for)
-        scale = max(SMALLEST, min(LARGEST, wanted / drawn, 1 / drawn))
+        drawn = drawing(lucide, lucide_codes[name])
+        scale = min(LARGEST, 1 / max(drawn), *(fit(drawn, drawing(material, material_codes[m])) for m in stands_for))
+        if scale < SMALLEST:
+            raise SystemExit(f"{name} would be drawn at {scale:.2f} of its size to stand in for {', '.join(stands_for)}")
         pen = TTGlyphPen(None)
         around_middle = Transform().translate(*middle).scale(scale).translate(-middle[0], -middle[1])
         source[lucide.getBestCmap()[lucide_codes[name]]].draw(TransformPen(pen, around_middle))
