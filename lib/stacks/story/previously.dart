@@ -221,7 +221,9 @@ class PreviouslyTracker {
       if (await offer(itemId)) {
         await markSeen(itemId);
         if (_missed == itemId) _missed = null;
-      } else {
+      } else if (_item == itemId) {
+        // Not for a book the player has since left: its late answer must not
+        // take the place of the current book's.
         _missed = itemId;
       }
     } catch (e) {
@@ -265,11 +267,16 @@ class Previously {
     _tracker.onResumed(_book(p), p.position.inMilliseconds / 1000.0);
   }
 
+  static bool _onScreen() => WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+
+  @visibleForTesting
+  static Future<bool> offer(String itemId, {bool late = false}) => _offer(itemId, late: late);
+
   static Future<bool> _offer(String itemId, {bool late = false}) async {
     final bookId = int.tryParse(itemId);
     if (bookId == null) return true;
     final ctx = rootNavigatorKey.currentContext;
-    if (ctx == null || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return false;
+    if (ctx == null || !_onScreen()) return false;
     final api = ctx.read<AuthProvider>().apiService;
     if (api is! BookOrbitApiService) return true;
     return offerPreviously(
@@ -281,6 +288,7 @@ class Previously {
       stillWanted: PreviouslySettings.enabled,
       audioPlaying: () => AudioPlayerService().isPlaying,
       setAudio: (play) => play ? AudioPlayerService().play() : AudioPlayerService().pause(),
+      onScreen: _onScreen,
       late: late,
     );
   }
@@ -290,7 +298,9 @@ class Previously {
 /// book meanwhile. Without a recap but with a guide to write one from, a toast
 /// asks first, since writing uses the AI connection. A [late] offer, for a book
 /// already under way, always asks first. Returns false when nothing could be
-/// shown yet (no screen, or another book took over the player).
+/// shown yet (no screen, or another book took over the player). A toast is
+/// held back while [onScreen] says the app is not in front: nobody would see
+/// it, and the offer is made once.
 Future<bool> offerPreviously({
   required int bookId,
   required PreviouslyClient client,
@@ -302,6 +312,7 @@ Future<bool> offerPreviously({
   required Future<void> Function(bool play) setAudio,
   RecapPlayer? player,
   Speaker? speaker,
+  bool Function()? onScreen,
   bool late = false,
 }) async {
   final info = await client.info(bookId);
@@ -334,6 +345,7 @@ Future<bool> offerPreviously({
   bool ask(String message, {int? writeFirst}) {
     const icon = Icons.history_edu_rounded;
     void onTap() => unawaited(open(writeFirst: writeFirst));
+    if (onScreen != null && !onScreen()) return false;
     final nav = navigator?.call();
     if (nav != null) {
       showNavigatorOverlayToast(nav, message, icon: icon, onTap: onTap);

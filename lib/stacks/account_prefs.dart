@@ -8,13 +8,20 @@ import '../services/user_account_service.dart';
 /// for the signed-in account. Until an account saves its own, it reads the
 /// old phone-wide one, so nothing saved before is lost. Clearing saves an
 /// empty value instead of removing the key, or the old one would come back.
+///
+/// An account's own copy has its own name, apart from the copy that
+/// [ScopedPrefs.migrateToScope] made of every phone-wide setting at first
+/// sign-in: that copy went stale while these were still saved phone-wide.
 class AccountPrefs {
   AccountPrefs._();
 
   @visibleForTesting
   static String Function() scopeSource = () => UserAccountService().activeScopeKey;
 
-  static String _own(String key) => ScopedPrefs.keyForScope(scopeSource(), key);
+  static String _own(String key) {
+    final scope = scopeSource();
+    return scope.isEmpty ? key : ScopedPrefs.keyForScope(scope, 'own_$key');
+  }
 
   static Future<String?> getString(String key) async {
     final prefs = await SharedPreferences.getInstance();

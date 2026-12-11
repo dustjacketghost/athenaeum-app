@@ -54,6 +54,14 @@ class FakeServer {
   );
 }
 
+/// A server that only answers for one book.
+class ItemApi extends ApiService {
+  final Map<String, dynamic>? item;
+  ItemApi(this.item) : super(baseUrl: 'http://abs.test', token: '');
+  @override
+  Future<Map<String, dynamic>?> getLibraryItem(String itemId) async => item;
+}
+
 Widget app(AuthProvider auth, LibraryProvider lib, Widget child) => MultiProvider(
       providers: [
         ChangeNotifierProvider<AuthProvider>.value(value: auth),
@@ -195,7 +203,10 @@ void main() {
   test('an undo starts the download again, and a newer pick wins over it', () async {
     final started = <String>[];
     final before = AbandonCleanup.startDownload;
-    AbandonCleanup.startDownload = (_, info) async => started.add('${info.itemId}:${info.title}');
+    AbandonCleanup.startDownload = (_, info) async {
+      started.add('${info.itemId}:${info.title}');
+      return true;
+    };
     addTearDown(() => AbandonCleanup.startDownload = before);
     final undone = <String>[];
     final cleanup = AbandonCleanup(lib, null, api: server.api, previous: 'on_hold', onUndone: undone.add);
@@ -215,6 +226,165 @@ void main() {
     expect(undone, ['on_hold']);
     expect(server.status, 'on_hold');
     expect(ReadStatusMemory.of('7'), 'on_hold');
+  });
+
+  test('a status picked while the undo is being saved wins over it', () async {
+    final started = <String>[];
+    final before = AbandonCleanup.startDownload;
+    AbandonCleanup.startDownload = (_, info) async {
+      started.add(info.itemId);
+      return true;
+    };
+    addTearDown(() => AbandonCleanup.startDownload = before);
+    final undone = <String>[];
+    final cleanup = AbandonCleanup(lib, null, api: server.api, previous: 'on_hold', onUndone: undone.add);
+    expect(cleanup.account, 'a');
+
+    ReadStatusMemory.remember('7', 'abandoned');
+    server.beforeStatusSave = () => ReadStatusMemory.remember('7', 'want_to_read');
+    await cleanup.undo('7', server.api, 'on_hold',
+        account: 'a', relist: true, download: DownloadInfo(itemId: '7', title: 'Dune'));
+    expect(ReadStatusMemory.of('7'), 'want_to_read');
+    expect(undone, isEmpty);
+    expect(started, isEmpty);
+    expect(lib.isOnAbsorbingList('7'), isFalse);
+
+    ReadStatusMemory.remember('7', 'abandoned');
+    server.beforeStatusSave = () => ReadStatusMemory.accountSource = () => 'b';
+    await cleanup.undo('7', server.api, 'on_hold', account: 'a', relist: true);
+    expect(undone, isEmpty, reason: 'another account signed in while it saved');
+    expect(lib.isOnAbsorbingList('7'), isFalse);
+  });
+
+  testWidgets('an undo only says downloading when the download started', (tester) async {
+    final before = AbandonCleanup.startDownload;
+    addTearDown(() => AbandonCleanup.startDownload = before);
+    await tester.pumpWidget(app(FakeAuth(server.api), lib, const SizedBox()));
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    final cleanup = AbandonCleanup(lib, navigator, api: server.api, previous: 'on_hold');
+    final download = DownloadInfo(itemId: '7', title: 'Dune');
+
+    Future<void> undo() async {
+      ReadStatusMemory.remember('7', 'abandoned');
+      await tester.runAsync(
+          () => cleanup.undo('7', server.api, 'on_hold', account: 'a', relist: false, download: download));
+      await tester.pump();
+    }
+
+    AbandonCleanup.startDownload = (_, __) async => false;
+    await undo();
+    expect(find.text("Status put back. Couldn't start the download again"), findsOneWidget);
+    await settleToasts(tester);
+
+    AbandonCleanup.startDownload = (_, __) async => throw StateError('no downloads here');
+    await undo();
+    expect(find.text("Status put back. Couldn't start the download again"), findsOneWidget);
+    await settleToasts(tester);
+
+    AbandonCleanup.startDownload = (_, __) async => true;
+    await undo();
+    expect(find.text('Status put back, and downloading again'), findsOneWidget);
+    await settleToasts(tester);
+  });
+
+  testWidgets('a screen makes the clean-up with what Undo needs', (tester) async {
+    late BuildContext ctx;
+    await tester.pumpWidget(app(FakeAuth(server.api), lib, Builder(builder: (c) {
+      ctx = c;
+      return const SizedBox();
+    })));
+    final shown = <String>[];
+    final cleanup = AbandonCleanup.of(ctx, current: 'read', onUndone: shown.add);
+    expect(cleanup.api, server.api);
+    expect(cleanup.previous, 'reading', reason: 'Finished is left through Mark Not Finished');
+    expect(cleanup.navigator, isNotNull);
+    expect(cleanup.account, 'a');
+    cleanup.onUndone!('reading');
+    expect(shown, ['reading']);
+    expect(AbandonCleanup.of(ctx).previous, isNull);
+  });
+
+  group('bringing a download back', () {
+    final audio = DownloadInfo(itemId: '7', title: 'Dune', status: DownloadStatus.downloaded, localPaths: const ['a.m4b']);
+    final queued = DownloadInfo(itemId: '7', title: 'Dune', status: DownloadStatus.downloading);
+    final ebookOnly = DownloadInfo(itemId: '7', title: 'Dune', status: DownloadStatus.downloaded, libraryId: 'lib');
+
+    test('tells an ebook kept for offline from an audiobook', () {
+      expect(isEbookOnlyDownload(ebookOnly), isTrue);
+      expect(isEbookOnlyDownload(audio), isFalse);
+      expect(isEbookOnlyDownload(queued), isFalse);
+    });
+
+    test('an audiobook downloads again, unless the download is refused', () async {
+      final asked = <String>[];
+      Future<void> never(ApiService _, DownloadInfo __, Map<String, dynamic> ___, Map<String, dynamic> ____) async =>
+          fail('an audiobook is not kept as an ebook');
+      expect(
+          await restoreDownload(ItemApi(null), audio,
+              downloadAudio: (_, info) async {
+                asked.add(info.itemId);
+                return null;
+              },
+              keepEbook: never),
+          isTrue);
+      expect(
+          await restoreDownload(ItemApi(null), queued,
+              downloadAudio: (_, __) async => 'Downloads are set to Wi-Fi only.', keepEbook: never),
+          isFalse);
+      expect(asked, ['7']);
+    });
+
+    test('an ebook-only book is kept for offline again', () async {
+      final kept = <String>[];
+      Future<String?> never(ApiService _, DownloadInfo __) async => fail('there is no audio to download');
+      final item = {
+        'id': '7',
+        'media': {
+          'ebookFile': {'ino': 'e1', 'metadata': {'ext': '.epub'}},
+        },
+      };
+      expect(
+          await restoreDownload(ItemApi(item), ebookOnly,
+              downloadAudio: never,
+              keepEbook: (_, info, item, ebook) async => kept.add('${info.itemId}:${item['id']}:${ebook['ino']}')),
+          isTrue);
+      expect(kept, ['7:7:e1']);
+    });
+
+    test('where the phone cannot download or keep files, nothing is called downloading by mistake', () async {
+      expect(await restoreDownload(ItemApi(null), audio), isFalse);
+      final item = {
+        'id': '7',
+        'media': {
+          'ebookFile': {'ino': 'e1', 'metadata': {'ext': '.epub'}},
+        },
+      };
+      expect(await restoreDownload(ItemApi(item), ebookOnly), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+
+    test('an ebook that is gone, or cannot be fetched, is not called downloading', () async {
+      Future<String?> never(ApiService _, DownloadInfo __) async => fail('there is no audio to download');
+      expect(
+          await restoreDownload(ItemApi({'id': '7', 'media': <String, dynamic>{}}), ebookOnly,
+              downloadAudio: never, keepEbook: (_, __, ___, ____) async => fail('no ebook to keep')),
+          isFalse);
+      expect(
+          await restoreDownload(ItemApi(null), ebookOnly,
+              downloadAudio: never, keepEbook: (_, __, ___, ____) async => fail('no book to keep')),
+          isFalse);
+      final item = {
+        'id': '7',
+        'media': {
+          'ebookFile': {'ino': 'e1'},
+        },
+      };
+      expect(
+          await restoreDownload(ItemApi(item), ebookOnly,
+              downloadAudio: never, keepEbook: (_, __, ___, ____) async => throw StateError('offline')),
+          isTrue,
+          reason: 'it started, and a failure after that is only logged');
+    });
   });
 
   testWidgets('picking Abandoned again redoes the clean-up', (tester) async {

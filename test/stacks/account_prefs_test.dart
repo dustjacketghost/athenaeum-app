@@ -40,6 +40,30 @@ void main() {
     expect(prefs.getBool('follow'), isTrue, reason: 'the old phone-wide value is left alone');
   });
 
+  test('a stale copy made at first sign-in does not win over the newer phone-wide value', () async {
+    SharedPreferences.setMockInitialValues({
+      'view': 'calendar',
+      'home|ada:view': 'list',
+      'follow': true,
+      'home|ada:follow': false,
+    });
+    expect(await AccountPrefs.getString('view'), 'calendar');
+    expect(await AccountPrefs.getBool('follow'), isTrue);
+
+    await AccountPrefs.setString('view', 'list');
+    expect(await AccountPrefs.getString('view'), 'list');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('home|ada:own_view'), 'list');
+  });
+
+  test('with nobody signed in the choice stays phone-wide', () async {
+    SharedPreferences.setMockInitialValues({});
+    scope = '';
+    await AccountPrefs.setString('view', 'calendar');
+    expect((await SharedPreferences.getInstance()).getString('view'), 'calendar');
+    expect(await AccountPrefs.getString('view'), 'calendar');
+  });
+
   test('clearing a choice does not bring the old one back', () async {
     SharedPreferences.setMockInitialValues({'view': 'calendar'});
     await AccountPrefs.setString('view', null);

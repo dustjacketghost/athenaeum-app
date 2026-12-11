@@ -49,7 +49,8 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   (`lib/stacks/status/`). Both open the full status list. Marking a book
   Abandoned in the app also takes it off Now Playing and deletes its download;
   tapping the toast that says so undoes it (2026-12-11): the status goes back,
-  the book returns to Now Playing and the download starts again.
+  the book returns to Now Playing and the download starts again (an ebook
+  kept for offline is kept again), and the toast says so only when it did.
 - **Status badges on library covers** (2026-12-09). Library grid covers show a small
   round badge at the top right copied from the website: a dark circle with the
   status's Lucide icon in its website color (Unread shows none). Status icons and

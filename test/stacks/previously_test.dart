@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:absorb/stacks/listening/read_aloud.dart' show Speaker, spokenRecap;
+import 'package:absorb/main.dart' show rootNavigatorKey;
+import 'package:absorb/providers/auth_provider.dart';
 import 'package:absorb/stacks/story/previously.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class FakeClient implements PreviouslyClient {
@@ -88,6 +92,30 @@ void main() {
         'Previously in S.\nAda left home.\nWhere things stand:\nAda is lost.\nBo waits!');
   });
 
+  group('in the app', () {
+    testWidgets('nothing is offered for a podcast, with no screen, or off screen', (tester) async {
+      expect(await Previously.offer('show-episode'), isTrue, reason: 'not a book: nothing to offer, ever');
+      expect(await Previously.offer('7'), isFalse, reason: 'no screen yet: try again later');
+
+      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>(
+        create: (_) => AuthProvider(),
+        child: MaterialApp(navigatorKey: rootNavigatorKey, home: const SizedBox()),
+      ));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      expect(await Previously.offer('7', late: true), isFalse, reason: 'off screen: try again later');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      expect(await Previously.offer('7', late: true), isTrue, reason: 'not signed in to a server with recaps');
+    });
+
+    testWidgets('coming back to the app with nothing missed offers nothing', (tester) async {
+      Previously.instance.start();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.byType(PreviouslySheet), findsNothing);
+    });
+  });
+
   group('tracker', () {
     late Set<String> seen;
     late List<String> offered;
@@ -146,6 +174,28 @@ void main() {
       await t.onResumed('7', 60);
       expect(offeredLate, isEmpty);
       expect(seen, isEmpty);
+    });
+
+    test('a late answer for a book the player left does not take the current book\'s chance', () async {
+      final answers = <String, Completer<bool>>{'7': Completer(), '8': Completer()};
+      final t = PreviouslyTracker(
+        enabled: () async => true,
+        seen: (id) async => seen.contains(id),
+        markSeen: (id) async => seen.add(id),
+        offer: (id) => answers[id]!.future,
+        lateOffer: (id) async {
+          offeredLate.add(id);
+          return true;
+        },
+      );
+      final first = t.onPlayer('7', true, 2);
+      final second = t.onPlayer('8', true, 2);
+      answers['8']!.complete(false);
+      await second;
+      answers['7']!.complete(false);
+      await first;
+      await t.onResumed('8', 60);
+      expect(offeredLate, ['8']);
     });
 
     test('nothing late for a book whose recap was offered at the start', () async {
@@ -342,6 +392,50 @@ void main() {
       await tester.tap(find.byKey(const Key('previously-skip')));
       await tester.pumpAndSettle();
       expect(audio, [false, true]);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('no toast while the app is off screen, so the offer is kept for later', (tester) async {
+      final ctx = await app(tester);
+      var onScreen = false;
+      Future<bool> offer({bool late = true, FakeClient? client}) => offerPreviously(
+            bookId: 9,
+            client: client ?? FakeClient(recap),
+            context: () => ctx,
+            audioPlaying: () => playing,
+            setAudio: (play) async => audio.add(play),
+            player: player,
+            speaker: speaker,
+            onScreen: () => onScreen,
+            late: late,
+          );
+      expect(await offer(), isFalse);
+      await tester.pump();
+      expect(find.textContaining('Missed the recap?'), findsNothing);
+
+      onScreen = true;
+      expect(await offer(), isTrue);
+      await tester.pump();
+      expect(find.textContaining('Missed the recap?'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('an offer made with the app\'s navigator shows its toast there', (tester) async {
+      final ctx = await app(tester);
+      final shown = await offerPreviously(
+        bookId: 9,
+        client: FakeClient(recap),
+        context: () => ctx,
+        navigator: () => tester.state<NavigatorState>(find.byType(Navigator)),
+        audioPlaying: () => playing,
+        setAudio: (play) async => audio.add(play),
+        player: player,
+        speaker: speaker,
+        late: true,
+      );
+      await tester.pump();
+      expect(shown, isTrue);
+      expect(find.textContaining('Missed the recap?'), findsOneWidget);
       await tester.pump(const Duration(seconds: 10));
     });
 

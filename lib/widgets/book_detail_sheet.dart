@@ -1842,10 +1842,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   /// An undone Abandoned, shown here without reloading the book.
   void _showReadStatus(String status) {
     final item = _item;
-    if (!mounted || item == null) return;
-    final bo = Map<String, dynamic>.from((item['bookOrbit'] as Map?) ?? const {});
-    bo['readStatus'] = {...?(bo['readStatus'] as Map?)?.cast<String, dynamic>(), 'status': status};
-    setState(() => _item = {...item, 'bookOrbit': bo});
+    if (mounted && item != null) setState(() => _item = itemWithReadStatus(item, status));
   }
 
   Widget _stacksRecapCover(LibraryProvider lib, int bookId) {
