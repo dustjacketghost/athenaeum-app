@@ -105,7 +105,10 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
 - **Updates come from this repo.** The in-app updater and the "what's new"
   link read this repo's GitHub releases.
 - **Build and release.** `.github/workflows/stacks.yml` builds every pull
-  request and publishes a signed release for every push to `main`.
+  request and publishes a signed release for every push to `main`, keeping the
+  newest 10 releases and deleting older ones (2026-12-11).
+- **Front page.** `.github/README.md` is what the repository's front page
+  shows, so Absorb's own `README.md` stays untouched (2026-12-11).
 - **Listening help.** A "Listening help" player button (`lib/stacks/listening/`)
   asks the server's reading help "What just happened?" or "Who is...?" about an
   audiobook with a companion EPUB, using only the ebook text before the spot
@@ -152,8 +155,11 @@ Updates only install over the app if they are signed with the same key.
   `android/stacks-signing/stacks-release.jks.enc`.
 - It is locked with the `STACKS_SIGNING_PASSPHRASE` repository secret, which is
   also the keystore and key password (alias `stacks`).
-- The first build on `main` makes the key if it is missing and commits the
-  encrypted file. See `scripts/stacks/setup-signing`.
+- Only a build of `main` unlocks it. Pull request builds, and builds started
+  by hand from another branch, are signed with a throwaway key, so they prove
+  the build works but can't install over the real app.
+- A build of `main` makes the key if it is missing, and the publish job commits
+  the encrypted file. See `scripts/stacks/setup-signing`.
 - Keep a copy of the passphrase somewhere safe. Without it, a new key has to be
   made, and the app has to be uninstalled and reinstalled once.
 
@@ -182,6 +188,10 @@ Keep fork changes in new files where possible (`scripts/stacks/`,
 
 `stacks.yml` pins every borrowed GitHub Action to an exact commit (the version
 is in the comment), so a moved tag can't change what builds the app.
+Its build job, which runs the packages' and build tools' own code, can only
+read the repository and only sees the signing passphrase when it builds `main`.
+Publishing the release is a separate job that runs none of that code. The build
+also runs `flutter analyze` on the fork's code and its tests.
 Dependabot (`.github/dependabot.yml`) opens one grouped PR when those tools
 have a new version, and security-fix PRs for the Flutter packages. Routine
 package updates still come from Absorb. Absorb's own release workflows only
