@@ -85,6 +85,15 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   phone's voice reads it. With no recap yet but a story guide to write one from,
   a toast asks first. Settings > Playback > Series recaps turns it off
   (`lib/stacks/story/previously.dart`, server `GET /books/:id/previously`).
+- **Skip sex scenes** (2026-12-11). Settings > Playback > Scene skip, off by
+  default. For an audiobook with an EPUB, the server's AI scan finds the sex
+  scenes in the text (started from the app when there is none and the person has
+  the "Use scene skip" permission). The app places each scene in the audio the
+  way Find in audiobook estimates a spot (sync points or the matching audio
+  chapter, else the scene's share of the book), pads it a few seconds, and jumps
+  past it while playing. A toast "Skipped a scene. Tap to hear it." goes back to
+  its start and leaves it alone after that (`lib/stacks/scene_skip/`, server
+  `GET/POST /books/:id/scene-skip`).
 - **Updates come from this repo.** The in-app updater and the "what's new"
   link read this repo's GitHub releases.
 - **Build and release.** `.github/workflows/stacks.yml` builds every pull
