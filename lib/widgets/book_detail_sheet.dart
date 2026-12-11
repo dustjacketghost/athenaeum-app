@@ -517,6 +517,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     if (mounted) _loadItem();
   }
 
+  /// Bumped each time the book is fetched again, so the Editions row shows
+  /// fresh progress after Mark Finished and the like.
+  int _editionsRevision = 0;
+
   Future<void> _loadItem() async {
     debugPrint('[BookDetail] _loadItem start item=${widget.itemId}');
     final loadStart = DateTime.now();
@@ -544,7 +548,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           }
 
           finalItem = keepNewerReadStatus(widget.itemId, finalItem, statusAccount, statusBefore);
-          setState(() { _item = finalItem; _isLoading = false; });
+          setState(() { _item = finalItem; _isLoading = false; _editionsRevision++; });
           unawaited(_probeNarration());
           _loadCoverShape();
           if (BookDockInfo.of(finalItem)?.isWorking ?? false) {
@@ -958,6 +962,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         EditionsRow(
           key: ValueKey('editions-${widget.itemId}'),
           bookId: int.parse(widget.itemId),
+          revision: _editionsRevision,
           loadBook: (auth.apiService as BookOrbitApiService).stacksBook,
           onOpen: (id) => showBookDetailSheet(context, '$id'),
         ),

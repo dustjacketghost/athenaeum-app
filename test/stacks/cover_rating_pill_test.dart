@@ -166,4 +166,17 @@ void main() {
     final rect = tester.getRect(pill);
     expect(rect.left - tile.left, lessThan(20));
   });
+  test('a saved or cleared rating moves a book out of the Rated filters', () {
+    RatingMemory.reset();
+    RatingMemory.accountSource = () => 'a';
+    final unrated = <String, dynamic>{'id': '5', 'bookOrbit': <String, dynamic>{}};
+    final rated = <String, dynamic>{'id': '6', 'bookOrbit': {'rating': 4}};
+    expect(matchesRatedFilter(unrated, rated: false), isTrue);
+    expect(matchesRatedFilter(rated, rated: true), isTrue);
+    RatingMemory.remember('5', 3);
+    RatingMemory.remember('6', null);
+    expect(matchesRatedFilter(unrated, rated: false), isFalse);
+    expect(matchesRatedFilter(rated, rated: true), isFalse);
+    RatingMemory.reset();
+  });
 }

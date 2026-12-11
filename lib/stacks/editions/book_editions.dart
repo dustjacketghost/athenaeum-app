@@ -58,7 +58,7 @@ class Edition {
     if (self is Map<String, dynamic>) return Edition.fromSummary(self);
     final formats = <String>{
       for (final f in (d['files'] as List? ?? const []).whereType<Map>())
-        if (f['role'] == 'content' && f['format'] is String) (f['format'] as String).toLowerCase(),
+        if ((f['role'] == 'content' || f['role'] == 'primary') && f['format'] is String) (f['format'] as String).toLowerCase(),
     }.toList();
     final narrators = (d['audioMetadata'] as Map?)?['narrators'];
     return Edition(
@@ -184,7 +184,16 @@ class EditionsRow extends StatefulWidget {
   final Future<Map<String, dynamic>> Function(int bookId) loadBook;
   final ValueChanged<int> onOpen;
 
-  const EditionsRow({super.key, required this.bookId, required this.loadBook, required this.onOpen});
+  /// Changes when the open book was fetched again; the row then reloads.
+  final int revision;
+
+  const EditionsRow({
+    super.key,
+    required this.bookId,
+    required this.loadBook,
+    required this.onOpen,
+    this.revision = 0,
+  });
 
   @override
   State<EditionsRow> createState() => _EditionsRowState();
@@ -193,6 +202,7 @@ class EditionsRow extends StatefulWidget {
 class _EditionsRowState extends State<EditionsRow> {
   List<Edition> _editions = const [];
   Map<int, String> _labels = const {};
+  int _request = 0;
 
   @override
   void initState() {
@@ -200,10 +210,17 @@ class _EditionsRowState extends State<EditionsRow> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(EditionsRow old) {
+    super.didUpdateWidget(old);
+    if (old.revision != widget.revision) _load();
+  }
+
   Future<void> _load() async {
+    final request = ++_request;
     try {
       final editions = bookEditions(await widget.loadBook(widget.bookId));
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() {
         _editions = editions;
         _labels = editionLabels(editions);
@@ -258,6 +275,7 @@ class _EditionPill extends StatelessWidget {
       selected: current,
       label: '$label, ${edition.formats.map((f) => f.toUpperCase()).join(', ')}, in ${edition.libraryName}',
       excludeSemantics: true,
+      onTap: onTap,
       child: Material(
         color: current ? cs.primary.withValues(alpha: 0.14) : cs.surface,
         shape: StadiumBorder(side: BorderSide(color: current ? cs.primary.withValues(alpha: 0.6) : cs.outlineVariant)),

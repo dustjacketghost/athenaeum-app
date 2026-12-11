@@ -1444,6 +1444,7 @@ class ApiService {
     String? filter,
     bool expanded = false,
     bool collapseSeries = false,
+    bool keepEditions = false,
   }) async {
     try {
       var url = '$_cleanBaseUrl/api/libraries/$libraryId/items'
@@ -1455,6 +1456,7 @@ class ApiService {
       if (filter != null) url += '&filter=$filter';
       if (expanded) url += '&minified=0';
       if (collapseSeries) url += '&collapseseries=1';
+      if (keepEditions) url += '&keepeditions=1';
       final response = await _authGet(
         Uri.parse(url),
       );

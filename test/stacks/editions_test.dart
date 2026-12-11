@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:absorb/services/api_service.dart';
 import 'package:absorb/services/bookorbit_mapper.dart';
 import 'package:absorb/stacks/editions/book_editions.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -149,6 +151,70 @@ void main() {
     expect(find.text('Editions'), findsNothing);
   });
 
+  testWidgets('the Editions row reloads when the book is fetched again', (tester) async {
+    var percent = 42.0;
+    Widget row(int revision) => host(EditionsRow(
+          key: const ValueKey('row'),
+          bookId: 10,
+          revision: revision,
+          loadBook: (_) async => detail(10, [
+            summary(11, ['m4b'], narrators: ['Scott Brick'], progress: {'percentage': percent, 'finished': false}),
+          ]),
+          onOpen: (_) {},
+        ));
+    await tester.pumpWidget(row(0));
+    await tester.pumpAndSettle();
+    expect(find.text('42%'), findsOneWidget);
+    percent = 77;
+    await tester.pumpWidget(row(0));
+    await tester.pumpAndSettle();
+    expect(find.text('42%'), findsOneWidget);
+    await tester.pumpWidget(row(1));
+    await tester.pumpAndSettle();
+    expect(find.text('77%'), findsOneWidget);
+  });
+
+  testWidgets('a slow earlier load does not overwrite a newer one', (tester) async {
+    final first = Completer<Map<String, dynamic>>();
+    Widget row(int revision) => host(EditionsRow(
+          key: const ValueKey('row'),
+          bookId: 10,
+          revision: revision,
+          loadBook: (_) => revision == 0
+              ? first.future
+              : Future.value(detail(10, [
+                  summary(11, ['m4b'], narrators: ['Scott Brick'], progress: {'percentage': 77.0, 'finished': false}),
+                ])),
+          onOpen: (_) {},
+        ));
+    await tester.pumpWidget(row(0));
+    await tester.pumpWidget(row(1));
+    await tester.pumpAndSettle();
+    expect(find.text('77%'), findsOneWidget);
+    first.complete(detail(10, [
+      summary(11, ['m4b'], narrators: ['Scott Brick'], progress: {'percentage': 42.0, 'finished': false}),
+    ]));
+    await tester.pumpAndSettle();
+    expect(find.text('77%'), findsOneWidget);
+    expect(find.text('42%'), findsNothing);
+  });
+
+  testWidgets('a screen reader can open another edition', (tester) async {
+    final handle = tester.ensureSemantics();
+    final opened = <int>[];
+    await tester.pumpWidget(host(EditionsRow(
+      bookId: 10,
+      loadBook: (_) async => detail(10, [summary(11, ['m4b'], narrators: ['Scott Brick'])]),
+      onOpen: opened.add,
+    )));
+    await tester.pumpAndSettle();
+    final node = tester.getSemantics(find.bySemanticsLabel(RegExp('^Scott Brick')));
+    tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id, SemanticsAction.tap);
+    await tester.pump();
+    expect(opened, [11]);
+    handle.dispose();
+  });
+
   testWidgets('a library card shows how many editions it stands for', (tester) async {
     await tester.pumpWidget(host(CoverEditionsPill(item: {
       'id': '7',
@@ -171,5 +237,21 @@ void main() {
     );
     await api.getLibraryItems('1');
     expect(bodies.single['collapseLinked'], isTrue);
+    bodies.clear();
+    await api.getLibraryItems('1', keepEditions: true);
+    expect(bodies.single.containsKey('collapseLinked'), isFalse);
+  });
+
+  test('a primary file counts as one of the book\'s formats', () {
+    expect(
+      Edition.fromDetail({
+        'id': 4,
+        'files': [
+          {'role': 'primary', 'format': 'M4B'},
+          {'role': 'cover', 'format': 'JPG'},
+        ],
+      }).formats,
+      ['m4b'],
+    );
   });
 }
