@@ -294,7 +294,8 @@ class _MetadataEditViewState extends State<MetadataEditView>
       _bookOrbitCoverProviders.contains(_coverProvider) ? _coverProvider : 'duckduckgo';
   bool _saving = false;
   bool _explicit = false;
-  bool _explicitLoaded = false;
+  /// What the server holds, as far as this form knows; null once a save's outcome is unknown.
+  bool? _explicitLoaded = false;
   bool _abridged = false;
 
   // Existing library values for the series/genres/tags typeahead. Fetched once
@@ -792,6 +793,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
       'abridged': _abridged,
     };
     if (!api.isBookOrbit || _explicit != _explicitLoaded) update['explicit'] = _explicit;
+    final sentExplicit = update['explicit'] as bool?;
 
     // Authors/narrators are arrays in ABS, not simple strings
     final authorText = _authorCtrl.text.trim();
@@ -828,7 +830,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
         : <String>[];
 
     bool ok = await api.updateItemMedia(widget.itemId, update, tags: tags);
-    if (ok) _explicitLoaded = _explicit;
+    if (sentExplicit != null) _explicitLoaded = ok ? sentExplicit : null;
     final savedFile = _coverFilePath;
     final savedLink = _coverFilePath == null ? _pendingCoverLink : null;
 

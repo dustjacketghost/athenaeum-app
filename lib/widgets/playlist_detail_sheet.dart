@@ -738,8 +738,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(episodeTitle ?? title,
-                              maxLines: 2, overflow: TextOverflow.ellipsis,
+                            Text.rich(explicitTitleSpan(episodeTitle ?? title, explicit: showsExplicitMark(metadata), label: l.bookCardExplicitBadge), maxLines: 2, overflow: TextOverflow.ellipsis,
                               style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
                             const SizedBox(height: 4),
                             Text(episodeTitle != null ? title : author,

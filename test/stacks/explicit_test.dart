@@ -39,6 +39,27 @@ Widget _app(Widget child) => MultiProvider(
       ),
     );
 
+class _SavingApi extends BookOrbitApiService {
+  _SavingApi() : super(baseUrl: 'http://orbit.test', token: '', httpClient: MockClient((_) async => http.Response('{}', 200)));
+
+  final saved = <Map<String, dynamic>>[];
+  final results = <bool>[];
+
+  @override
+  Future<bool> updateItemMedia(String itemId, Map<String, dynamic> media, {List<String>? tags}) async {
+    saved.add(media);
+    return results.isEmpty ? true : results.removeAt(0);
+  }
+}
+
+class _SignedInAuth extends AuthProvider {
+  _SignedInAuth(this.api);
+  final ApiService api;
+
+  @override
+  ApiService? get apiService => api;
+}
+
 Map<String, dynamic> _metadata(Map<String, dynamic> item) =>
     (item['media'] as Map)['metadata'] as Map<String, dynamic>;
 
@@ -206,6 +227,47 @@ void main() {
       await tester.tap(box);
       await tester.pump();
       expect(tester.widget<Checkbox>(find.descendant(of: box, matching: find.byType(Checkbox))).value, isFalse);
+    });
+
+    testWidgets('and saves it only when it changed from what the server holds', (tester) async {
+      ServerBackend.active = ServerBackend.bookorbit;
+      tester.view.physicalSize = const Size(400, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final api = _SavingApi();
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>(create: (_) => _SignedInAuth(api)),
+          ChangeNotifierProvider<LibraryProvider>(create: (_) => LibraryProvider()),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(
+            body: MetadataEditView(itemId: '7', bookTitle: 'Velvet Nights', metadata: {'title': 'Velvet Nights', 'explicit': true}),
+          ),
+        ),
+      ));
+      await tester.pump();
+      Future<void> save() async {
+        await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 5));
+      }
+
+      await save();
+      expect(api.saved.last.containsKey('explicit'), isFalse);
+
+      await tester.tap(find.widgetWithText(InkWell, 'Explicit'));
+      api.results.add(false);
+      await save();
+      expect(api.saved.last['explicit'], isFalse);
+
+      await save();
+      expect(api.saved.last['explicit'], isFalse, reason: 'after a failed save the app no longer knows, so it sends again');
+
+      await save();
+      expect(api.saved.last.containsKey('explicit'), isFalse);
     });
 
     testWidgets('but not for Book Dock files', (tester) async {
