@@ -309,6 +309,33 @@ void main() {
     final audio = DownloadInfo(itemId: '7', title: 'Dune', status: DownloadStatus.downloaded, localPaths: const ['a.m4b']);
     final queued = DownloadInfo(itemId: '7', title: 'Dune', status: DownloadStatus.downloading);
     final ebookOnly = DownloadInfo(itemId: '7', title: 'Dune', status: DownloadStatus.downloaded, libraryId: 'lib');
+    final item = {
+      'id': '7',
+      'media': {
+        'ebookFile': {'ino': 'e1', 'metadata': {'ext': '.epub'}},
+      },
+    };
+    late List<String> steps;
+
+    setUp(() => steps = []);
+
+    /// Brings the ebook-only book back; [onFetch] and [onKeep] run while each
+    /// step is under way.
+    Future<bool> restoreEbook(Map<String, dynamic>? found, {void Function()? onFetch, void Function()? onKeep}) =>
+        restoreDownload(
+          ItemApi(found),
+          ebookOnly,
+          downloadAudio: (_, __) async => fail('there is no audio to download'),
+          fetchEbook: (_, info, ebook) async {
+            steps.add('fetch ${info.itemId} ${ebook['ino']}');
+            onFetch?.call();
+          },
+          keepEbook: (_, info, item) async {
+            steps.add('keep ${info.itemId} ${item['id']}');
+            onKeep?.call();
+          },
+          dropEbook: (id) async => steps.add('drop $id'),
+        );
 
     test('tells an ebook kept for offline from an audiobook', () {
       expect(isEbookOnlyDownload(ebookOnly), isTrue);
@@ -318,73 +345,47 @@ void main() {
 
     test('an audiobook downloads again, unless the download is refused', () async {
       final asked = <String>[];
-      Future<void> never(ApiService _, DownloadInfo __, Map<String, dynamic> ___, Map<String, dynamic> ____) async =>
-          fail('an audiobook is not kept as an ebook');
       expect(
-          await restoreDownload(ItemApi(null), audio,
-              downloadAudio: (_, info) async {
-                asked.add(info.itemId);
-                return null;
-              },
-              keepEbook: never),
+          await restoreDownload(ItemApi(null), audio, downloadAudio: (_, info) async {
+            asked.add(info.itemId);
+            return null;
+          }),
           isTrue);
       expect(
           await restoreDownload(ItemApi(null), queued,
-              downloadAudio: (_, __) async => 'Downloads are set to Wi-Fi only.', keepEbook: never),
+              downloadAudio: (_, __) async => 'Downloads are set to Wi-Fi only.'),
           isFalse);
       expect(asked, ['7']);
     });
 
-    test('an ebook-only book is kept for offline again', () async {
-      final kept = <String>[];
-      Future<String?> never(ApiService _, DownloadInfo __) async => fail('there is no audio to download');
-      final item = {
-        'id': '7',
-        'media': {
-          'ebookFile': {'ino': 'e1', 'metadata': {'ext': '.epub'}},
-        },
-      };
-      expect(
-          await restoreDownload(ItemApi(item), ebookOnly,
-              downloadAudio: never,
-              keepEbook: (_, info, item, ebook) async => kept.add('${info.itemId}:${item['id']}:${ebook['ino']}')),
-          isTrue);
-      expect(kept, ['7:7:e1']);
+    test('an ebook-only book is fetched and kept for offline again', () async {
+      expect(await restoreEbook(item), isTrue);
+      expect(steps, ['fetch 7 e1', 'keep 7 7']);
     });
 
-    test('where the phone cannot download or keep files, nothing is called downloading by mistake', () async {
+    test('an ebook that is gone, or a book that cannot be loaded, is not called downloading', () async {
+      expect(await restoreEbook({'id': '7', 'media': <String, dynamic>{}}), isFalse);
+      expect(await restoreEbook(null), isFalse);
+      expect(steps, isEmpty);
+    });
+
+    test('an ebook whose transfer fails is not called downloading', () async {
+      await expectLater(restoreEbook(item, onFetch: () => throw StateError('offline')), throwsStateError);
+      expect(steps, ['fetch 7 e1'], reason: 'nothing is kept without the file');
+    });
+
+    test('an ebook is never filed under an account that signed in meanwhile', () async {
+      expect(await restoreEbook(item, onFetch: () => ReadStatusMemory.accountSource = () => 'b'), isFalse);
+      expect(steps, ['fetch 7 e1'], reason: 'switched while fetching: not kept');
+
+      steps.clear();
+      ReadStatusMemory.accountSource = () => 'a';
+      expect(await restoreEbook(item, onKeep: () => ReadStatusMemory.accountSource = () => 'b'), isFalse);
+      expect(steps, ['fetch 7 e1', 'keep 7 7', 'drop 7'], reason: 'switched while keeping: taken off again');
+    });
+
+    test('where the phone cannot download, nothing is called downloading by mistake', () async {
       expect(await restoreDownload(ItemApi(null), audio), isFalse);
-      final item = {
-        'id': '7',
-        'media': {
-          'ebookFile': {'ino': 'e1', 'metadata': {'ext': '.epub'}},
-        },
-      };
-      expect(await restoreDownload(ItemApi(item), ebookOnly), isTrue);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    });
-
-    test('an ebook that is gone, or cannot be fetched, is not called downloading', () async {
-      Future<String?> never(ApiService _, DownloadInfo __) async => fail('there is no audio to download');
-      expect(
-          await restoreDownload(ItemApi({'id': '7', 'media': <String, dynamic>{}}), ebookOnly,
-              downloadAudio: never, keepEbook: (_, __, ___, ____) async => fail('no ebook to keep')),
-          isFalse);
-      expect(
-          await restoreDownload(ItemApi(null), ebookOnly,
-              downloadAudio: never, keepEbook: (_, __, ___, ____) async => fail('no book to keep')),
-          isFalse);
-      final item = {
-        'id': '7',
-        'media': {
-          'ebookFile': {'ino': 'e1'},
-        },
-      };
-      expect(
-          await restoreDownload(ItemApi(item), ebookOnly,
-              downloadAudio: never, keepEbook: (_, __, ___, ____) async => throw StateError('offline')),
-          isTrue,
-          reason: 'it started, and a failure after that is only logged');
     });
   });
 

@@ -364,23 +364,31 @@ class AbandonCleanup {
 bool isEbookOnlyDownload(DownloadInfo info) => info.status == DownloadStatus.downloaded && info.localPaths.isEmpty;
 
 /// Starts [info]'s download again after it was deleted, and says whether it
-/// started: an audiobook through the usual download, which can refuse (Wi-Fi
+/// did: an audiobook through the usual download, which can refuse (Wi-Fi
 /// only, say), and an ebook-only book by keeping its ebook for offline again.
+/// The ebook is waited for, so a transfer that fails is not called a download.
+/// It is filed under whoever is signed in when it ends, so one that ends
+/// after another account signed in is taken off again.
 Future<bool> restoreDownload(
   ApiService api,
   DownloadInfo info, {
   Future<String?> Function(ApiService api, DownloadInfo info) downloadAudio = _downloadAudio,
-  Future<void> Function(ApiService api, DownloadInfo info, Map<String, dynamic> item, Map<String, dynamic> ebook)
-      keepEbook = _keepEbook,
+  Future<void> Function(ApiService api, DownloadInfo info, Map<String, dynamic> ebook) fetchEbook = _fetchEbook,
+  Future<void> Function(ApiService api, DownloadInfo info, Map<String, dynamic> item) keepEbook = _keepEbook,
+  Future<void> Function(String itemId) dropEbook = _dropEbook,
 }) async {
   if (!isEbookOnlyDownload(info)) return await downloadAudio(api, info) == null;
+  final account = ReadStatusMemory.accountKey();
+  bool switched() => ReadStatusMemory.accountKey() != account;
   final item = await api.getLibraryItem(info.itemId);
   final ebook = resolveEbookFile(item);
-  if (item == null || ebook == null) return false;
-  unawaited(keepEbook(api, info, item, ebook).catchError((Object e) {
-    debugPrint('[Stacks] undo abandoned ${info.itemId}: ebook not kept: $e');
-  }));
-  return true;
+  if (item == null || ebook == null || switched()) return false;
+  await fetchEbook(api, info, ebook);
+  if (switched()) return false;
+  await keepEbook(api, info, item);
+  if (!switched()) return true;
+  await dropEbook(info.itemId);
+  return false;
 }
 
 Future<String?> _downloadAudio(ApiService api, DownloadInfo info) => DownloadService().downloadItem(
@@ -392,12 +400,13 @@ Future<String?> _downloadAudio(ApiService api, DownloadInfo info) => DownloadSer
       libraryId: info.libraryId,
     );
 
-Future<void> _keepEbook(
-    ApiService api, DownloadInfo info, Map<String, dynamic> item, Map<String, dynamic> ebook) async {
-  await NarrationService.instance.readerFile(api, info.itemId, ebook, info.title ?? '');
-  await DownloadService()
-      .registerEbookDownload(api: api, itemId: info.itemId, item: item, libraryId: info.libraryId);
-}
+Future<void> _fetchEbook(ApiService api, DownloadInfo info, Map<String, dynamic> ebook) =>
+    NarrationService.instance.readerFile(api, info.itemId, ebook, info.title ?? '');
+
+Future<void> _keepEbook(ApiService api, DownloadInfo info, Map<String, dynamic> item) =>
+    DownloadService().registerEbookDownload(api: api, itemId: info.itemId, item: item, libraryId: info.libraryId);
+
+Future<void> _dropEbook(String itemId) => DownloadService().deleteDownload(itemId, skipStopCheck: true);
 
 Future<void> _stopCast(ChromecastService cast, String itemId) async {
   if (cast.castingItemId != itemId) return;
