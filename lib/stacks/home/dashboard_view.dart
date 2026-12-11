@@ -48,7 +48,7 @@ class DashboardSource {
       );
 }
 
-String? _homeScope(AuthProvider auth) {
+String? stacksHomeScope(AuthProvider auth) {
   final server = auth.serverUrl;
   final user = auth.userId ?? auth.username;
   return server == null || user == null ? null : '$server|$user';
@@ -67,7 +67,7 @@ class StacksHomeGreeting extends StatelessWidget {
       final tt = Theme.of(context).textTheme;
       return Text(fallbackTitle, style: tt.headlineMedium?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.5));
     }
-    return StacksGreeting(key: ValueKey(_homeScope(auth)), names: api.stacksGreetingNames, fallbackName: auth.username);
+    return StacksGreeting(key: ValueKey(stacksHomeScope(auth)), names: api.stacksGreetingNames, fallbackName: auth.username);
   }
 }
 
@@ -157,7 +157,7 @@ class StacksHomeDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final api = auth.apiService;
-    final scope = _homeScope(auth);
+    final scope = stacksHomeScope(auth);
     if (api is! BookOrbitApiService || scope == null) return const SizedBox.shrink();
     final refreshSignal = context.select<LibraryProvider, Object>((lib) => lib.personalizedSections);
     return StacksDashboard(key: ValueKey(scope), source: DashboardSource.of(api), scope: scope, refreshSignal: refreshSignal);
@@ -183,23 +183,25 @@ class _StacksDashboardState extends State<StacksDashboard> {
   late final DashboardPrefs _prefs = widget.prefs ?? DashboardPrefs.instance;
   Map<DashboardWidgetType, DashboardWidgetResult> _results = const {};
   bool _failed = false;
-  DateTime? _loadedAt;
+  DateTime? _askedAt;
   int _call = 0;
 
   @override
   void initState() {
     super.initState();
     _prefs.addListener(_onPrefs);
-    unawaited(_prefs.load(widget.scope).then((_) => _load()));
+    // Reading the choices can already start the first load, through [_onPrefs].
+    unawaited(_prefs.load(widget.scope).then((_) {
+      if (mounted && _call == 0) _load();
+    }));
   }
 
   @override
   void didUpdateWidget(StacksDashboard old) {
     super.didUpdateWidget(old);
-    final at = _loadedAt;
-    if (!identical(old.refreshSignal, widget.refreshSignal) && (at == null || DateTime.now().difference(at) > _minReloadGap)) {
-      _load();
-    }
+    if (identical(old.refreshSignal, widget.refreshSignal)) return;
+    final at = _askedAt;
+    if (_failed || at == null || DateTime.now().difference(at) > _minReloadGap) _load();
   }
 
   @override
@@ -218,13 +220,13 @@ class _StacksDashboardState extends State<StacksDashboard> {
     final visible = _prefs.visible;
     if (visible.isEmpty) return;
     final call = ++_call;
+    _askedAt = DateTime.now();
     try {
       final results = parseDashboardWidgets(await widget.source.load([for (final t in visible) t.id]));
       if (!mounted || call != _call) return;
       setState(() {
         _results = results;
         _failed = false;
-        _loadedAt = DateTime.now();
       });
     } catch (e) {
       debugPrint('[Stacks] dashboard widgets: $e');

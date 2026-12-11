@@ -1,31 +1,56 @@
 // Athenaeum: the Widgets tab of Home's Customize sheet. The same drag and eye
 // rows as the shelves list, for the dashboard widgets.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
+import '../../providers/auth_provider.dart';
 import 'dashboard_prefs.dart';
 import 'dashboard_tiles.dart';
+import 'dashboard_view.dart' show stacksHomeScope;
 import 'dashboard_widgets.dart';
 
 /// The choices while the sheet is open; nothing is kept until [save].
+/// Until the first change it follows the saved choices, so a sheet opened
+/// before they were read cannot write stale ones back over them.
 class StacksWidgetDraft {
   final DashboardPrefs prefs;
-  List<DashboardWidgetType> order;
-  Set<DashboardWidgetType> hidden;
+  List<DashboardWidgetType>? _order;
+  Set<DashboardWidgetType>? _hidden;
 
-  StacksWidgetDraft([DashboardPrefs? prefs])
-      : prefs = prefs ?? DashboardPrefs.instance,
-        order = [...(prefs ?? DashboardPrefs.instance).order],
-        hidden = {...(prefs ?? DashboardPrefs.instance).hidden};
+  StacksWidgetDraft([DashboardPrefs? prefs]) : prefs = prefs ?? DashboardPrefs.instance;
 
-  void reset() {
-    order = [...dashboardDefaultOrder];
-    hidden = {...dashboardDefaultHidden};
+  bool get changed => _order != null;
+  List<DashboardWidgetType> get order => List.unmodifiable(_order ?? prefs.order);
+  Set<DashboardWidgetType> get hidden => Set.unmodifiable(_hidden ?? prefs.hidden);
+
+  void _begin() {
+    _order ??= [...prefs.order];
+    _hidden ??= {...prefs.hidden};
   }
 
-  Future<void> save() => prefs.save(order, hidden);
+  void move(int from, int to) {
+    _begin();
+    _order!.insert(to, _order!.removeAt(from));
+  }
+
+  void toggle(DashboardWidgetType type) {
+    _begin();
+    if (!_hidden!.remove(type)) _hidden!.add(type);
+  }
+
+  void reset() {
+    _order = [...dashboardDefaultOrder];
+    _hidden = {...dashboardDefaultHidden};
+  }
+
+  Future<void> save() async {
+    if (changed) await prefs.save(_order!, _hidden!);
+  }
 }
 
 class StacksCustomizeTabs extends StatelessWidget {
@@ -70,6 +95,27 @@ class StacksWidgetCustomizeList extends StatefulWidget {
 
 class _StacksWidgetCustomizeListState extends State<StacksWidgetCustomizeList> {
   @override
+  void initState() {
+    super.initState();
+    final prefs = widget.draft.prefs;
+    prefs.addListener(_onPrefs);
+    // Home reads the choices only once its shelves have loaded; the sheet can open sooner.
+    final auth = context.read<AuthProvider?>();
+    final scope = auth == null ? null : stacksHomeScope(auth);
+    if (scope != null) unawaited(prefs.load(scope));
+  }
+
+  @override
+  void dispose() {
+    widget.draft.prefs.removeListener(_onPrefs);
+    super.dispose();
+  }
+
+  void _onPrefs() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final draft = widget.draft;
@@ -81,7 +127,7 @@ class _StacksWidgetCustomizeListState extends State<StacksWidgetCustomizeList> {
       onReorderStart: (_) => HapticFeedback.mediumImpact(),
       onReorder: (oldIndex, newIndex) => setState(() {
         if (newIndex > oldIndex) newIndex--;
-        draft.order.insert(newIndex, draft.order.removeAt(oldIndex));
+        draft.move(oldIndex, newIndex);
       }),
       itemBuilder: (context, index) {
         final type = draft.order[index];
@@ -104,7 +150,7 @@ class _StacksWidgetCustomizeListState extends State<StacksWidgetCustomizeList> {
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
               GestureDetector(
                 key: Key('customize-widget-eye-${type.id}'),
-                onTap: () => setState(() => isHidden ? draft.hidden.remove(type) : draft.hidden.add(type)),
+                onTap: () => setState(() => draft.toggle(type)),
                 child: Padding(
                   padding: const EdgeInsets.all(8),
                   child: Icon(isHidden ? LucideIcons.eyeOff : LucideIcons.eye, size: 18, color: isHidden ? faded : cs.onSurfaceVariant),

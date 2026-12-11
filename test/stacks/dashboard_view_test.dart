@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:absorb/stacks/home/dashboard_prefs.dart';
 import 'package:absorb/stacks/home/dashboard_tiles.dart';
 import 'package:absorb/stacks/home/dashboard_view.dart';
@@ -119,6 +121,35 @@ void main() {
     await tester.pumpWidget(at(first));
     await tester.pumpAndSettle();
     expect(server.asked, hasLength(1));
+  });
+
+  testWidgets('a first open asks once, and a refresh waits out a pending or recent load', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final server = FakeServer();
+    final prefs = DashboardPrefs();
+    Widget at(Object signal) => host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs, refreshSignal: signal));
+    await tester.pumpWidget(at(Object()));
+    await tester.pumpAndSettle();
+    expect(server.asked, hasLength(1));
+
+    await tester.pumpWidget(at(Object()));
+    await tester.pumpAndSettle();
+    expect(server.asked, hasLength(1));
+  });
+
+  testWidgets('a refresh after a failed load tries again at once', (tester) async {
+    final server = FakeServer()..error = Exception('offline');
+    final prefs = await prefsShowing([DashboardWidgetType.readingStreak]);
+    Widget at(Object signal) => host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs, refreshSignal: signal));
+    await tester.pumpWidget(at(Object()));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load'), findsOneWidget);
+
+    server.error = null;
+    await tester.pumpWidget(at(Object()));
+    await tester.pumpAndSettle();
+    expect(server.asked, hasLength(2));
+    expect(tester.widget<Text>(find.byKey(const Key('dashboard-streak-count'))).data, '23');
   });
 
   testWidgets('without New Releases access the Out Tuesday tile stays away', (tester) async {
@@ -281,8 +312,8 @@ void main() {
     await tester.pump();
     expect(draft.hidden, isNot(contains(DashboardWidgetType.readingDna)));
 
-    draft.order.insert(0, draft.order.removeAt(2));
-    draft.hidden.add(DashboardWidgetType.readingStreak);
+    draft.move(2, 0);
+    draft.toggle(DashboardWidgetType.readingStreak);
     await draft.save();
     expect(prefs.order.first, DashboardWidgetType.readingGoal);
     expect(prefs.visible, isNot(contains(DashboardWidgetType.readingStreak)));
@@ -295,6 +326,58 @@ void main() {
     await tester.tap(find.byKey(const Key('customize-tab-1')));
     await tester.pump();
     expect(find.text('shelves here'), findsOneWidget);
+  });
+
+  testWidgets('an untouched Widgets tab follows choices read after it opened and saves nothing over them', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'stacks_dashboard_widgets_test|ann': '{"order":["long-wait","reading-streak"],"hidden":["reading-streak"]}',
+    });
+    final prefs = DashboardPrefs();
+    final draft = StacksWidgetDraft(prefs);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: StacksWidgetCustomizeList(draft: draft))));
+    expect(draft.order.first, DashboardWidgetType.readingStreak);
+
+    await tester.runAsync(() => prefs.load('test|ann'));
+    await tester.pump();
+    expect(draft.order.first, DashboardWidgetType.longWait);
+    expect(tester.getTopLeft(find.text('The Long Wait')).dy, lessThan(tester.getTopLeft(find.text('Reading Streak')).dy));
+
+    await draft.save();
+    expect(draft.changed, isFalse);
+    expect(prefs.order.first, DashboardWidgetType.longWait);
+    expect(prefs.hidden, {DashboardWidgetType.readingStreak});
+  });
+
+  testWidgets('a second goal save is ignored while the first is still going', (tester) async {
+    final saves = <int>[];
+    final gate = Completer<void>();
+    final server = FakeServer()..answer = () => dashboardBatch(goal: null);
+    final source = DashboardSource(
+      load: server.source.load,
+      coverUrl: (_) => null,
+      saveGoal: (books) {
+        saves.add(books);
+        return gate.future;
+      },
+      openBook: (_, _) {},
+      openNewReleases: (_) {},
+    );
+    final prefs = await prefsShowing([DashboardWidgetType.readingGoal]);
+    await tester.pumpWidget(host(StacksDashboard(source: source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+    await tester.tap(tile(DashboardWidgetType.readingGoal));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('dashboard-goal-field')), '60');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('dashboard-goal-field')), '70');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(saves, [60]);
+
+    gate.complete();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a shelf heading shows the website icon, the count and a way in', (tester) async {

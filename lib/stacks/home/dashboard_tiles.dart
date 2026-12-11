@@ -762,6 +762,7 @@ class _GoalEditorState extends State<_GoalEditor> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final books = int.tryParse(_text.text.trim());
     if (books == null || books < 1 || books > 999) {
       setState(() => _error = 'Enter a number from 1 to 999');
