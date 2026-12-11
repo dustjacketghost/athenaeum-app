@@ -1703,8 +1703,7 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
                       if (sequence != null && sequence.isNotEmpty)
                         Text(l.bookNumber(sequence), style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
-                      Text.rich(explicitTitleSpan(bookTitle, explicit: isExplicit, label: l.seriesBooksExplicitBadge),
-                        maxLines: 2, overflow: TextOverflow.ellipsis,
+                      Text.rich(explicitTitleSpan(bookTitle, explicit: isExplicit, label: l.seriesBooksExplicitBadge), maxLines: 2, overflow: TextOverflow.ellipsis,
                         style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
                       if (authorName.isNotEmpty) ...[
                         const SizedBox(height: 2),

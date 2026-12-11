@@ -1,20 +1,47 @@
 import 'dart:convert';
 
+import 'package:absorb/l10n/app_localizations.dart';
+import 'package:absorb/providers/auth_provider.dart';
+import 'package:absorb/providers/library_provider.dart';
 import 'package:absorb/screens/library_screen.dart';
 import 'package:absorb/services/api_service.dart';
 import 'package:absorb/services/bookorbit_mapper.dart';
 import 'package:absorb/services/player_settings.dart';
 import 'package:absorb/services/server_backend.dart';
 import 'package:absorb/stacks/explicit/explicit_title.dart';
+import 'package:absorb/widgets/book_card.dart';
+import 'package:absorb/widgets/library_search_results.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Map<String, dynamic> _book(bool explicit) => {
+      'id': '7',
+      'media': {
+        'metadata': {'title': 'Velvet Nights', 'authorName': 'Iris Hollow', 'explicit': explicit},
+      },
+    };
+
+Widget _app(Widget child) => MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AuthProvider>(create: (_) => AuthProvider()),
+        ChangeNotifierProvider<LibraryProvider>(create: (_) => LibraryProvider()),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: Center(child: SizedBox(width: 360, child: child))),
+      ),
+    );
 
 Map<String, dynamic> _metadata(Map<String, dynamic> item) =>
     (item['media'] as Map)['metadata'] as Map<String, dynamic>;
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   tearDown(() {
     ServerBackend.active = ServerBackend.audiobookshelf;
     PlayerSettings.showExplicitBadge = true;
@@ -25,6 +52,8 @@ void main() {
       expect(_metadata(BookOrbitMapper.item(card: {'id': 1, 'title': 'A', 'explicit': true}))['explicit'], isTrue);
       expect(_metadata(BookOrbitMapper.item(detail: {'id': 1, 'title': 'A', 'explicit': true}))['explicit'], isTrue);
       expect(_metadata(BookOrbitMapper.item(card: {'id': 1, 'title': 'A'}))['explicit'], isFalse);
+      final dock = BookOrbitMapper.dockItem({'id': 3, 'fileName': 'a.epub', 'selectedMetadata': {'title': 'A', 'explicit': true}});
+      expect(_metadata(dock)['explicit'], isTrue);
     });
 
     test('people with explicit content blocked lose the Explicit filter; superusers keep it', () {
@@ -113,6 +142,25 @@ void main() {
       expect(showsExplicitMark(null), isFalse);
       PlayerSettings.showExplicitBadge = false;
       expect(showsExplicitMark({'explicit': true}), isFalse);
+    });
+  });
+
+  group('book rows put the E before the title, not on the cover', () {
+    for (final wide in [false, true]) {
+      testWidgets(wide ? 'wide home card' : 'compact home card', (tester) async {
+        await tester.pumpWidget(_app(SizedBox(height: wide ? 160 : 420, child: BookCard(item: _book(true), isWide: wide))));
+        await tester.pump();
+        expect(find.byType(ExplicitMark), findsOneWidget);
+        await tester.pumpWidget(_app(SizedBox(height: wide ? 160 : 420, child: BookCard(item: _book(false), isWide: wide))));
+        await tester.pump();
+        expect(find.byType(ExplicitMark), findsNothing);
+      });
+    }
+
+    testWidgets('search result row', (tester) async {
+      await tester.pumpWidget(_app(BookResultTile(item: _book(true), serverUrl: null, token: null)));
+      await tester.pump();
+      expect(find.byType(ExplicitMark), findsOneWidget);
     });
   });
 }

@@ -134,10 +134,7 @@ class BookResultTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text.rich(
-                          explicitTitleSpan(title,
-                              explicit: isExplicit,
-                              label: l.librarySearchResultsExplicitBadge),
+                      Text.rich(explicitTitleSpan(title, explicit: isExplicit, label: l.librarySearchResultsExplicitBadge),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: tt.bodyMedium?.copyWith(

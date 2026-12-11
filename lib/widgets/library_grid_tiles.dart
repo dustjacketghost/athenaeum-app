@@ -319,10 +319,7 @@ class _GridBookTileState extends State<GridBookTile> {
           const SizedBox(height: 5),
           // Title
           Text.rich(
-            explicitTitleSpan(title,
-                explicit: isExplicit,
-                label: l.libraryGridTilesExplicitBadge,
-                fontSize: 8 * coverGridTextScale(context)),
+            explicitTitleSpan(title, explicit: isExplicit, label: l.libraryGridTilesExplicitBadge, fontSize: 8 * coverGridTextScale(context)),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: tt.labelSmall?.copyWith(

@@ -285,8 +285,7 @@ class BookCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text.rich(
-                      explicitTitleSpan(title, explicit: isExplicit, label: l.bookCardExplicitBadge),
+                    Text.rich(explicitTitleSpan(title, explicit: isExplicit, label: l.bookCardExplicitBadge),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: tt.titleSmall?.copyWith(
@@ -450,8 +449,7 @@ class BookCard extends StatelessWidget {
         // Title
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: Text.rich(
-            explicitTitleSpan(title, explicit: isExplicit, label: l.bookCardExplicitBadge),
+          child: Text.rich(explicitTitleSpan(title, explicit: isExplicit, label: l.bookCardExplicitBadge),
             maxLines: coverAspectRatio < 1.0 ? 1 : 2,
             overflow: TextOverflow.ellipsis,
             style: tt.labelMedium?.copyWith(

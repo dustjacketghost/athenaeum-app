@@ -644,8 +644,7 @@ class _CollectionDetailSheetState extends State<CollectionDetailSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text.rich(explicitTitleSpan(title, explicit: isExplicit, label: l.bookCardExplicitBadge),
-                            maxLines: 2, overflow: TextOverflow.ellipsis,
+                          Text.rich(explicitTitleSpan(title, explicit: isExplicit, label: l.bookCardExplicitBadge), maxLines: 2, overflow: TextOverflow.ellipsis,
                             style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
                           const SizedBox(height: 4),
                           Text(author,
@@ -764,8 +763,7 @@ class _CollectionDetailSheetState extends State<CollectionDetailSheet> {
                 ),
               ),
               const SizedBox(height: 6),
-              Text.rich(explicitTitleSpan(title, explicit: isExplicit, label: l.bookCardExplicitBadge, fontSize: 8),
-                  maxLines: 2, overflow: TextOverflow.ellipsis,
+              Text.rich(explicitTitleSpan(title, explicit: isExplicit, label: l.bookCardExplicitBadge, fontSize: 8), maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: tt.labelSmall?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
               if (author.isNotEmpty)
                 Text(author, maxLines: 1, overflow: TextOverflow.ellipsis,

@@ -837,8 +837,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
                 ),
               ),
               const SizedBox(height: 6),
-              Text.rich(explicitTitleSpan(episodeTitle ?? title, explicit: isExplicit, label: l.bookCardExplicitBadge, fontSize: 8),
-                  maxLines: 2, overflow: TextOverflow.ellipsis,
+              Text.rich(explicitTitleSpan(episodeTitle ?? title, explicit: isExplicit, label: l.bookCardExplicitBadge, fontSize: 8), maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: tt.labelSmall?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
               if ((episodeTitle != null ? title : author).isNotEmpty)
                 Text(episodeTitle != null ? title : author, maxLines: 1, overflow: TextOverflow.ellipsis,

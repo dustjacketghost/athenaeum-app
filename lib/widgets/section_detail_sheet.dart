@@ -201,10 +201,7 @@ class _SectionDetailSheetState extends State<SectionDetailSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text.rich(
-                              explicitTitleSpan(title,
-                                  explicit: isExplicit,
-                                  label: l.bookCardExplicitBadge),
+                          Text.rich(explicitTitleSpan(title, explicit: isExplicit, label: l.bookCardExplicitBadge),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: tt.bodyMedium?.copyWith(
@@ -309,11 +306,7 @@ class _SectionDetailSheetState extends State<SectionDetailSheet> {
                 ),
               ),
               const SizedBox(height: 6),
-              Text.rich(
-                  explicitTitleSpan(title,
-                      explicit: isExplicit,
-                      label: l.bookCardExplicitBadge,
-                      fontSize: 8),
+              Text.rich(explicitTitleSpan(title, explicit: isExplicit, label: l.bookCardExplicitBadge, fontSize: 8),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: tt.labelSmall?.copyWith(
