@@ -4,12 +4,16 @@
 # The signing key lives in the repo only in encrypted form, at
 # android/stacks-signing/stacks-release.jks.enc, locked with the
 # STACKS_SIGNING_PASSPHRASE repository secret (also the keystore password).
-# The first build on main makes the key if it is missing and commits the
-# encrypted file. Pull request builds without the key or the secret are signed
-# with a throwaway key, which proves the build works but can't update an
-# installed copy.
 #
-# Needs: PASSPHRASE, EVENT (the GitHub event name), RUNNER_TEMP.
+# Test builds (pull requests, and builds started by hand from a branch other
+# than main) are signed with a throwaway key: that proves the build works, but
+# the result can't install over the real app. They never see the passphrase.
+#
+# A release build (RELEASE=true, a build of main) unlocks the real key. If the
+# encrypted key is missing, it makes one and leaves the encrypted file in
+# dist/ for the publish job to commit, since this job can only read the repo.
+#
+# Needs: RELEASE, PASSPHRASE (release builds only), RUNNER_TEMP, GITHUB_OUTPUT.
 set -euo pipefail
 
 KEY_ENC="android/stacks-signing/stacks-release.jks.enc"
@@ -35,28 +39,26 @@ make_key() {
     -dname "CN=Athenaeum, O=Personal" >/dev/null 2>&1
 }
 
-if [ -z "${PASSPHRASE:-}" ] || [ ! -f "$KEY_ENC" ]; then
-  if [ "$EVENT" = "pull_request" ]; then
-    echo "::notice::Signing this test build with a throwaway key (the real key or its secret isn't set up yet)."
-    TEMP_PASSWORD=$(openssl rand -hex 24)
-    make_key "$TEMP_PASSWORD"
-    write_properties "$TEMP_PASSWORD"
-    exit 0
-  fi
-  if [ -z "${PASSPHRASE:-}" ]; then
-    echo "::error::Add the STACKS_SIGNING_PASSPHRASE repository secret first. See STACKS.md."
-    exit 1
-  fi
-  echo "No signing key yet: making one and saving it encrypted."
+if [ "${RELEASE:-false}" != "true" ]; then
+  echo "::notice::Signing this test build with a throwaway key. It can't install over the real app."
+  TEMP_PASSWORD=$(openssl rand -hex 24)
+  make_key "$TEMP_PASSWORD"
+  write_properties "$TEMP_PASSWORD"
+  exit 0
+fi
+
+if [ -z "${PASSPHRASE:-}" ]; then
+  echo "::error::Add the STACKS_SIGNING_PASSPHRASE repository secret first. See STACKS.md."
+  exit 1
+fi
+
+if [ ! -f "$KEY_ENC" ]; then
+  echo "::warning::No signing key in the repo: making a new one. Copies signed with an older key have to be uninstalled once."
   make_key "$PASSPHRASE"
-  mkdir -p "$(dirname "$KEY_ENC")"
+  mkdir -p dist
   openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
-    -in "$KEY_FILE" -out "$KEY_ENC" -pass env:PASSPHRASE
-  git config user.name "github-actions[bot]"
-  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-  git add "$KEY_ENC"
-  git commit -m "chore: add the encrypted app signing key [skip ci]"
-  git push origin "HEAD:${GITHUB_REF_NAME}"
+    -in "$KEY_FILE" -out "dist/$(basename "$KEY_ENC")" -pass env:PASSPHRASE
+  echo "new_key=true" >> "$GITHUB_OUTPUT"
 else
   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
     -in "$KEY_ENC" -out "$KEY_FILE" -pass env:PASSPHRASE

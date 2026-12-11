@@ -1,9 +1,14 @@
 name: Athenaeum build
 
 # Pull requests: build the app to prove the change compiles, and attach the
-# install file to the run for testing.
-# Pushes to main: build, sign and publish a GitHub release. The in-app updater
-# and Obtainium both read these releases.
+# install files to the run for testing. Test builds are signed with a throwaway
+# key, so they can't install over the real app.
+# Pushes to main: build, sign with the real key and publish a GitHub release.
+# The in-app updater and Obtainium both read these releases.
+#
+# The build job runs the packages' and build tools' own code, so it only gets
+# to read the repository, and only sees the signing passphrase when it builds
+# main. Publishing is a separate job that runs none of that code.
 
 on:
   pull_request:
@@ -17,15 +22,29 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
-  contents: write
+  contents: read
+
+# Only a build of main is a release. A build started by hand from another
+# branch is a test build, like a pull request's. The steps below read that from
+# the github context each time, not from a shared variable: a variable can be
+# rewritten by any earlier step (through GITHUB_ENV), the context cannot.
 
 jobs:
   build:
     name: Build Android app
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+      build: ${{ steps.version.outputs.build }}
+      tag: ${{ steps.version.outputs.tag }}
+      file: ${{ steps.version.outputs.file }}
+      arm: ${{ steps.version.outputs.arm }}
+      new_key: ${{ steps.signing.outputs.new_key }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -60,13 +79,17 @@ jobs:
           flutter pub get
           flutter gen-l10n
 
+      - name: Check the fork's code for mistakes
+        run: flutter analyze --no-fatal-infos lib/stacks test/stacks lib/services/stacks_*.dart
+
       - name: Test the Dawson's Stacks code
         run: flutter test test/stacks
 
       - name: Set up Android signing
+        id: signing
         env:
-          PASSPHRASE: ${{ secrets.STACKS_SIGNING_PASSPHRASE }}
-          EVENT: ${{ github.event_name }}
+          RELEASE: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+          PASSPHRASE: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.STACKS_SIGNING_PASSPHRASE || '' }}
         run: bash scripts/stacks/setup-signing
 
       - name: Build the install files
@@ -112,31 +135,80 @@ jobs:
             grep -E "certificate (DN|SHA-256)" <<<"$CERTS" || echo "$CERTS"
           done
 
-      - name: Attach the install file to this run
-        if: github.event_name == 'pull_request'
+      - name: Attach the install files to this run
+        if: ${{ !(github.event_name != 'pull_request' && github.ref == 'refs/heads/main') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.version.outputs.file }}
           path: dist/*.apk
           retention-days: 14
 
+      - name: Hand the install files to the publish job
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: |
+            dist/*.apk
+            dist/stacks-release.jks.enc
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish release
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.build.outputs.tag }}
+      NAME: ${{ needs.build.outputs.name }}
+      BUILD: ${{ needs.build.outputs.build }}
+      FILE: ${{ needs.build.outputs.file }}
+      ARM: ${{ needs.build.outputs.arm }}
+      # Releases kept on the releases page; older ones are deleted. Phones
+      # only ever need the newest.
+      KEEP: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fetch the install files
+        run: gh run download "$GITHUB_RUN_ID" --name release-files --dir dist
+
+      - name: Save a newly made signing key
+        if: needs.build.outputs.new_key == 'true'
+        run: |
+          mkdir -p android/stacks-signing
+          mv dist/stacks-release.jks.enc android/stacks-signing/stacks-release.jks.enc
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/stacks-signing/stacks-release.jks.enc
+          git commit -m "chore: add the encrypted app signing key [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
       - name: Publish a release
-        if: github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.version.outputs.tag }}
-          NAME: ${{ steps.version.outputs.name }}
-          BUILD: ${{ steps.version.outputs.build }}
-          FILE: ${{ steps.version.outputs.file }}
-          ARM: ${{ steps.version.outputs.arm }}
         run: |
           {
             echo "Athenaeum $NAME, build $BUILD."
             echo
-            echo "Built from $(git log -1 --format='%h: %s')."
+            echo "Built from $(git log -1 --format='%h: %s' "$GITHUB_SHA")."
           } > notes.md
           gh release create "$TAG" "dist/$ARM" "dist/$FILE" \
             --title "Athenaeum $NAME (build $BUILD)" \
             --notes-file notes.md \
             --target "$GITHUB_SHA" \
             --latest
+
+      - name: Delete old releases
+        run: |
+          # Only this workflow's own releases (v<version>-<build number from 100001 up>).
+          OLD=$(gh release list --limit 1000 --json tagName,createdAt \
+            --jq "[.[] | select(.tagName | test(\"^v.+-1[0-9]{5,}\$\"))] | sort_by(.createdAt) | reverse | .[$KEEP:] | .[].tagName")
+          for OLD_TAG in $OLD; do
+            echo "Deleting $OLD_TAG"
+            gh release delete "$OLD_TAG" --yes --cleanup-tag || echo "::warning::Could not delete release $OLD_TAG"
+          done

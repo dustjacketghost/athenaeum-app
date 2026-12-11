@@ -15,6 +15,7 @@ import '../utils/desktop_workspace.dart';
 import '../utils/app_platform.dart';
 import '../utils/media_card_gesture_policy.dart';
 import '../utils/up_next.dart';
+import '../stacks/home/shelf_panel.dart';
 
 class HomeSection extends StatelessWidget {
   final String title;
@@ -48,7 +49,6 @@ class HomeSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
 
     final isContinueListening = sectionId == 'continue-listening';
@@ -145,38 +145,12 @@ class HomeSection extends StatelessWidget {
                 : HitTestBehavior.deferToChild,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                children: [
-                  Icon(
-                    icon,
-                    size: 16,
-                    color: cs.primary.withValues(alpha: 0.7),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    title,
-                    style: tt.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: cs.onSurface.withValues(alpha: 0.8),
-                      letterSpacing: 0.3,
-                    ),
-                  ),
-                  if (onTitleTap != null) ...[
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 16,
-                      color: cs.onSurfaceVariant.withValues(alpha: 0.4),
-                    ),
-                  ],
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Container(
-                      height: 0.5,
-                      color: cs.outlineVariant.withValues(alpha: 0.2),
-                    ),
-                  ),
-                ],
+              child: StacksShelfHeading(
+                icon: icon,
+                title: title,
+                count: entities.length,
+                sectionId: sectionId,
+                tappable: onTitleTap != null,
               ),
             ),
           ),

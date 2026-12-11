@@ -114,6 +114,17 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   personality, months, habits, top books, authors and genres, a highlight and
   every finished book with its rating (`lib/stacks/year_review/`). It reads the
   fork server's `GET /year-review/:year` (needs website PR #196).
+- **Home looks like the website's dashboard** (2026-12-11). Home greets you by
+  name ("Good afternoon, Hads") and shows the website's dashboard widgets: the
+  Reading Streak as a banner, the others as small tiles two to a row. Tapping a
+  tile opens its fuller card, where the yearly reading goal can be set, books
+  open their details and Out Tuesday opens New Releases. Shelves sit in the
+  website's bordered panels with its icons and a count. Customize Home has a
+  Widgets tab beside Shelves to show, hide and reorder them; the choices stay
+  on the phone per account, apart from the website's. The numbers come from the
+  server's `POST /dashboard/widgets/batch`, so they match the website
+  (`lib/stacks/home/`, hooks in `home_screen.dart`, `home_section.dart`,
+  `home_customize_sheet.dart` and `absorb_page_header.dart`).
 - **"Previously..." before later books** (2026-12-10). Starting book 2 or later of
   a series from the beginning pauses it and reads the series recap aloud (the
   story so far, else the nearest earlier book's recap), then carries on. Skip
@@ -137,7 +148,10 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
 - **Updates come from this repo.** The in-app updater and the "what's new"
   link read this repo's GitHub releases.
 - **Build and release.** `.github/workflows/stacks.yml` builds every pull
-  request and publishes a signed release for every push to `main`.
+  request and publishes a signed release for every push to `main`, keeping the
+  newest 10 releases and deleting older ones (2026-12-11).
+- **Front page.** `.github/README.md` is what the repository's front page
+  shows, so Absorb's own `README.md` stays untouched (2026-12-11).
 - **Listening help.** A "Listening help" player button (`lib/stacks/listening/`)
   asks the server's reading help "What just happened?" or "Who is...?" about an
   audiobook with a companion EPUB, using only the ebook text before the spot
@@ -188,8 +202,11 @@ Updates only install over the app if they are signed with the same key.
   `android/stacks-signing/stacks-release.jks.enc`.
 - It is locked with the `STACKS_SIGNING_PASSPHRASE` repository secret, which is
   also the keystore and key password (alias `stacks`).
-- The first build on `main` makes the key if it is missing and commits the
-  encrypted file. See `scripts/stacks/setup-signing`.
+- Only a build of `main` unlocks it. Pull request builds, and builds started
+  by hand from another branch, are signed with a throwaway key, so they prove
+  the build works but can't install over the real app.
+- A build of `main` makes the key if it is missing, and the publish job commits
+  the encrypted file. See `scripts/stacks/setup-signing`.
 - Keep a copy of the passphrase somewhere safe. Without it, a new key has to be
   made, and the app has to be uninstalled and reinstalled once.
 
@@ -218,6 +235,10 @@ Keep fork changes in new files where possible (`scripts/stacks/`,
 
 `stacks.yml` pins every borrowed GitHub Action to an exact commit (the version
 is in the comment), so a moved tag can't change what builds the app.
+Its build job, which runs the packages' and build tools' own code, can only
+read the repository and only sees the signing passphrase when it builds `main`.
+Publishing the release is a separate job that runs none of that code. The build
+also runs `flutter analyze` on the fork's code and its tests.
 Dependabot (`.github/dependabot.yml`) opens one grouped PR when those tools
 have a new version, and security-fix PRs for the Flutter packages. Routine
 package updates still come from Absorb. Absorb's own release workflows only

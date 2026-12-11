@@ -1,0 +1,473 @@
+import 'dart:async';
+
+import 'package:absorb/stacks/home/dashboard_prefs.dart';
+import 'package:absorb/stacks/home/dashboard_tiles.dart';
+import 'package:absorb/stacks/home/dashboard_view.dart';
+import 'package:absorb/stacks/home/dashboard_widgets.dart';
+import 'package:absorb/stacks/home/shelf_panel.dart';
+import 'package:absorb/stacks/home/widget_customize.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'dashboard_fixture.dart';
+
+Widget host(Widget child) => MaterialApp(
+      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF7C6FBF), brightness: Brightness.dark)),
+      home: Scaffold(body: SingleChildScrollView(child: child)),
+    );
+
+class FakeServer {
+  final asked = <List<String>>[];
+  final opened = <int>[];
+  final goals = <int>[];
+  var releasesOpened = 0;
+  Map<String, dynamic> Function() answer = dashboardBatch;
+  Object? error;
+
+  DashboardSource get source => DashboardSource(
+        load: (ids) async {
+          asked.add(ids.toList());
+          if (error != null) throw error!;
+          final all = answer();
+          return {
+            'items': [
+              for (final item in all['items'] as List)
+                if (ids.contains((item as Map)['type'])) item,
+            ],
+          };
+        },
+        coverUrl: (_) => null,
+        saveGoal: (books) async => goals.add(books),
+        openBook: (_, id) => opened.add(id),
+        openNewReleases: (_) => releasesOpened++,
+      );
+}
+
+Future<DashboardPrefs> prefsShowing(Iterable<DashboardWidgetType> shown) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = DashboardPrefs();
+  await prefs.load('test|ann');
+  await prefs.save([...shown], DashboardWidgetType.values.toSet().difference(shown.toSet()));
+  return prefs;
+}
+
+Finder tile(DashboardWidgetType type) => find.byKey(Key('dashboard-tile-${type.id}'));
+
+void main() {
+  testWidgets('the streak is a banner and the rest are tiles two to a row', (tester) async {
+    final server = FakeServer();
+    final prefs = await prefsShowing([
+      DashboardWidgetType.readingStreak,
+      DashboardWidgetType.readingGoal,
+      DashboardWidgetType.monthlyChallenge,
+      DashboardWidgetType.readingDna,
+    ]);
+    await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+
+    expect(server.asked.single, ['reading-streak', 'reading-goal', 'monthly-challenge', 'reading-dna']);
+    expect(tester.widget<Text>(find.byKey(const Key('dashboard-streak-count'))).data, '23');
+    expect(find.text('days streak'), findsOneWidget);
+    expect(find.text('Best: 41 days'), findsOneWidget);
+    final off = tester.widget<Container>(find.byKey(const Key('dashboard-streak-day-3'))).decoration as BoxDecoration;
+    final on = tester.widget<Container>(find.byKey(const Key('dashboard-streak-day-4'))).decoration as BoxDecoration;
+    expect(off.color, isNot(on.color));
+
+    expect(find.text('Reading Goal 2026'), findsOneWidget);
+    expect(find.text('of 60'), findsOneWidget);
+    expect(find.text('Genre Hopper'), findsOneWidget);
+    expect(find.text('"Night Owl Epic Specialist"'), findsOneWidget);
+
+    final streak = tester.getRect(tile(DashboardWidgetType.readingStreak));
+    final goal = tester.getRect(tile(DashboardWidgetType.readingGoal));
+    final challenge = tester.getRect(tile(DashboardWidgetType.monthlyChallenge));
+    final dna = tester.getRect(tile(DashboardWidgetType.readingDna));
+    expect(goal.top, greaterThan(streak.bottom));
+    expect(goal.top, challenge.top);
+    expect(goal.height, challenge.height);
+    expect(goal.width, lessThan(streak.width / 2));
+    // The odd one out fills its row.
+    expect(dna.width, streak.width);
+  });
+
+  testWidgets('hidden widgets are not asked for, and showing one loads it', (tester) async {
+    final server = FakeServer();
+    final prefs = await prefsShowing([DashboardWidgetType.readingStreak]);
+    await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+    expect(server.asked.single, ['reading-streak']);
+    expect(tile(DashboardWidgetType.readingGoal), findsNothing);
+
+    await prefs.save([DashboardWidgetType.readingStreak, DashboardWidgetType.longWait], DashboardWidgetType.values.toSet()
+      ..removeAll([DashboardWidgetType.readingStreak, DashboardWidgetType.longWait]));
+    await tester.pumpAndSettle();
+    expect(server.asked.last, ['reading-streak', 'long-wait']);
+    expect(find.text('498'), findsOneWidget);
+
+    await prefs.save(prefs.order, DashboardWidgetType.values.toSet());
+    await tester.pumpAndSettle();
+    expect(find.byType(DashboardTile), findsNothing);
+  });
+
+  testWidgets('a widget switched back on during a load keeps its numbers', (tester) async {
+    final server = FakeServer();
+    Completer<void>? gate;
+    final source = DashboardSource(
+      load: (ids) async {
+        final answer = await server.source.load(ids);
+        await gate?.future;
+        return answer;
+      },
+      coverUrl: (_) => null,
+    );
+    final prefs = await prefsShowing([DashboardWidgetType.readingStreak]);
+    await tester.pumpWidget(host(StacksDashboard(source: source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+
+    final all = DashboardWidgetType.values.toSet();
+    gate = Completer<void>();
+    await prefs.save(prefs.order, all.difference({DashboardWidgetType.readingGoal}));
+    await tester.pump();
+    await prefs.save(prefs.order, all.difference({DashboardWidgetType.readingStreak}));
+    await tester.pump();
+    expect(server.asked, [
+      ['reading-streak'],
+      ['reading-goal'],
+    ]);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('dashboard-streak-count'))).data, '23');
+  });
+
+  testWidgets('a widget hidden through a reload loads afresh when shown again', (tester) async {
+    final server = FakeServer();
+    final all = DashboardWidgetType.values.toSet();
+    final prefs = await prefsShowing([DashboardWidgetType.readingStreak, DashboardWidgetType.readingGoal]);
+    await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+    expect(find.text('of 60'), findsOneWidget);
+
+    server.answer = () => dashboardBatch(goal: 100);
+    await prefs.save(prefs.order, all.difference({DashboardWidgetType.readingStreak, DashboardWidgetType.longWait}));
+    await tester.pumpAndSettle();
+    expect(server.asked.last, ['reading-streak', 'long-wait']);
+
+    await prefs.save(prefs.order, all.difference({DashboardWidgetType.readingStreak, DashboardWidgetType.readingGoal}));
+    await tester.pumpAndSettle();
+    expect(server.asked.last, ['reading-streak', 'reading-goal']);
+    expect(find.text('of 100'), findsOneWidget);
+  });
+
+  testWidgets('a refreshed library reloads the widgets', (tester) async {
+    final server = FakeServer();
+    final prefs = await prefsShowing([DashboardWidgetType.readingStreak]);
+    Widget at(Object signal) => host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs, refreshSignal: signal));
+    final first = Object();
+    await tester.pumpWidget(at(first));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(at(first));
+    await tester.pumpAndSettle();
+    expect(server.asked, hasLength(1));
+  });
+
+  testWidgets('a first open asks once, and a refresh waits out a pending or recent load', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final server = FakeServer();
+    final prefs = DashboardPrefs();
+    Widget at(Object signal) => host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs, refreshSignal: signal));
+    await tester.pumpWidget(at(Object()));
+    await tester.pumpAndSettle();
+    expect(server.asked, hasLength(1));
+
+    await tester.pumpWidget(at(Object()));
+    await tester.pumpAndSettle();
+    expect(server.asked, hasLength(1));
+  });
+
+  testWidgets('a refresh after a failed load tries again at once', (tester) async {
+    final server = FakeServer()..error = Exception('offline');
+    final prefs = await prefsShowing([DashboardWidgetType.readingStreak]);
+    Widget at(Object signal) => host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs, refreshSignal: signal));
+    await tester.pumpWidget(at(Object()));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load'), findsOneWidget);
+
+    server.error = null;
+    await tester.pumpWidget(at(Object()));
+    await tester.pumpAndSettle();
+    expect(server.asked, hasLength(2));
+    expect(tester.widget<Text>(find.byKey(const Key('dashboard-streak-count'))).data, '23');
+  });
+
+  testWidgets('without New Releases access the Out Tuesday tile stays away', (tester) async {
+    final server = FakeServer()..answer = () => dashboardBatch(releases: false);
+    final prefs = await prefsShowing([DashboardWidgetType.readingStreak, DashboardWidgetType.upcomingReleases]);
+    await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+    expect(tile(DashboardWidgetType.readingStreak), findsOneWidget);
+    expect(tile(DashboardWidgetType.upcomingReleases), findsNothing);
+  });
+
+  testWidgets('a failed load and a failed widget say so', (tester) async {
+    final server = FakeServer()..error = Exception('offline');
+    final prefs = await prefsShowing([DashboardWidgetType.readingStreak, DashboardWidgetType.readingGoal]);
+    await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load'), findsNWidgets(2));
+
+    final one = FakeServer()
+      ..answer = () => {
+            'items': [
+              {'type': 'reading-streak', 'failed': true, 'data': null},
+              {'type': 'reading-goal', 'failed': false, 'data': {'goalBooks': null, 'completedBooks': 0, 'year': 2026}},
+            ],
+          };
+    await tester.pumpWidget(host(StacksDashboard(key: UniqueKey(), source: one.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load'), findsOneWidget);
+    expect(find.text('Set a reading goal to track your progress'), findsOneWidget);
+  });
+
+  testWidgets('empty widgets use the website wording', (tester) async {
+    final server = FakeServer()
+      ..answer = () => {
+            'items': [
+              {'type': 'reading-streak', 'failed': false, 'data': {'currentStreak': 0, 'longestStreak': 0, 'lastSevenDays': []}},
+              {'type': 'currently-reading', 'failed': false, 'data': {'books': []}},
+              {'type': 'highlight-of-the-day', 'failed': false, 'data': null},
+              {'type': 'long-wait', 'failed': false, 'data': null},
+            ],
+          };
+    final prefs = await prefsShowing([
+      DashboardWidgetType.readingStreak,
+      DashboardWidgetType.currentlyReading,
+      DashboardWidgetType.highlightOfTheDay,
+      DashboardWidgetType.longWait,
+    ]);
+    await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+    expect(find.text('Read today to start your streak'), findsOneWidget);
+    expect(find.text('No books in progress. Start reading one to see it here.'), findsOneWidget);
+    expect(find.text('Highlight passages while reading to see them here'), findsOneWidget);
+    expect(find.text("No books waiting. You've started everything!"), findsOneWidget);
+  });
+
+  testWidgets('every tile opens its fuller card', (tester) async {
+    tester.view.physicalSize = const Size(1080, 6000);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final server = FakeServer();
+    final prefs = await prefsShowing(DashboardWidgetType.values);
+    await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+    expect(find.byType(DashboardTile), findsNWidgets(DashboardWidgetType.values.length));
+
+    for (final type in DashboardWidgetType.values) {
+      if (type == DashboardWidgetType.readingStreak) continue;
+      await tester.tap(tile(type));
+      await tester.pumpAndSettle();
+      expect(find.byKey(Key('dashboard-detail-${type.id}')), findsOneWidget, reason: type.id);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('a book in a card opens its details, and Out Tuesday opens New Releases', (tester) async {
+    final server = FakeServer();
+    final prefs = await prefsShowing([DashboardWidgetType.currentlyReading, DashboardWidgetType.upcomingReleases]);
+    await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('+1 more'), findsOneWidget);
+    await tester.tap(tile(DashboardWidgetType.currentlyReading));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wolf Hall'));
+    await tester.pumpAndSettle();
+    expect(server.opened, [2]);
+
+    await tester.tap(tile(DashboardWidgetType.upcomingReleases));
+    await tester.pumpAndSettle();
+    expect(find.text('Requested'), findsOneWidget);
+    await tester.tap(find.text('2 more on New Releases'));
+    await tester.pumpAndSettle();
+    expect(server.releasesOpened, 1);
+  });
+
+  testWidgets('the reading goal is set from its card and the numbers reload', (tester) async {
+    final server = FakeServer()..answer = () => dashboardBatch(goal: null);
+    final prefs = await prefsShowing([DashboardWidgetType.readingGoal]);
+    await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(tile(DashboardWidgetType.readingGoal));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('dashboard-goal-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a number from 1 to 999'), findsOneWidget);
+    expect(server.goals, isEmpty);
+
+    server.answer = dashboardBatch;
+    await tester.enterText(find.byKey(const Key('dashboard-goal-field')), '60');
+    await tester.tap(find.byKey(const Key('dashboard-goal-save')));
+    await tester.pumpAndSettle();
+    expect(server.goals, [60]);
+    expect(server.asked, hasLength(2));
+    expect(find.text('of 60'), findsOneWidget);
+  });
+
+  testWidgets('the greeting uses the first name and the time of day', (tester) async {
+    await tester.pumpWidget(host(StacksGreeting(
+      names: () async => (name: 'Hads Dawson', username: 'hads'),
+      fallbackName: 'hads',
+      now: () => DateTime(2026, 12, 11, 14),
+    )));
+    expect(tester.widget<Text>(find.byKey(const Key('dashboard-greeting'))).textSpan!.toPlainText(), 'Good afternoon, hads');
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('dashboard-greeting'))).textSpan!.toPlainText(), 'Good afternoon, Hads');
+    expect(find.text('DASHBOARD'), findsOneWidget);
+
+    await tester.pumpWidget(host(StacksGreeting(key: UniqueKey(), names: () async => throw Exception('offline'), now: () => DateTime(2026, 12, 11, 6))));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('dashboard-greeting'))).textSpan!.toPlainText(), 'Good morning, there');
+  });
+
+  testWidgets('the Widgets tab hides, reorders and resets, and keeps nothing until saved', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = DashboardPrefs();
+    await prefs.load('test|ann');
+    final draft = StacksWidgetDraft(prefs);
+    var tab = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: StatefulBuilder(
+          builder: (context, setState) => Column(children: [
+            StacksCustomizeTabs(tab: tab, onChanged: (t) => setState(() => tab = t)),
+            Expanded(child: tab == 0 ? StacksWidgetCustomizeList(draft: draft) : const Text('shelves here')),
+          ]),
+        ),
+      ),
+    ));
+    expect(find.text('Reading Streak'), findsOneWidget);
+    expect(find.text('Out Tuesday'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('customize-widget-eye-reading-dna')));
+    await tester.pump();
+    expect(draft.hidden, contains(DashboardWidgetType.readingDna));
+    expect(prefs.hidden, isNot(contains(DashboardWidgetType.readingDna)));
+
+    await tester.tap(find.byKey(const Key('customize-widget-eye-reading-dna')));
+    await tester.pump();
+    expect(draft.hidden, isNot(contains(DashboardWidgetType.readingDna)));
+
+    draft.move(2, 0);
+    draft.toggle(DashboardWidgetType.readingStreak);
+    await draft.save();
+    expect(prefs.order.first, DashboardWidgetType.readingGoal);
+    expect(prefs.visible, isNot(contains(DashboardWidgetType.readingStreak)));
+
+    draft.reset();
+    await draft.save();
+    expect(prefs.order, dashboardDefaultOrder);
+    expect(prefs.hidden, dashboardDefaultHidden);
+
+    await tester.tap(find.byKey(const Key('customize-tab-1')));
+    await tester.pump();
+    expect(find.text('shelves here'), findsOneWidget);
+  });
+
+  testWidgets('an untouched Widgets tab follows choices read after it opened and saves nothing over them', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'stacks_dashboard_widgets_test|ann': '{"order":["long-wait","reading-streak"],"hidden":["reading-streak"]}',
+    });
+    final prefs = DashboardPrefs();
+    final draft = StacksWidgetDraft(prefs);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: StacksWidgetCustomizeList(draft: draft))));
+    expect(draft.order.first, DashboardWidgetType.readingStreak);
+
+    await tester.runAsync(() => prefs.load('test|ann'));
+    await tester.pump();
+    expect(draft.order.first, DashboardWidgetType.longWait);
+    expect(tester.getTopLeft(find.text('The Long Wait')).dy, lessThan(tester.getTopLeft(find.text('Reading Streak')).dy));
+
+    await draft.save();
+    expect(draft.changed, isFalse);
+    expect(prefs.order.first, DashboardWidgetType.longWait);
+    expect(prefs.hidden, {DashboardWidgetType.readingStreak});
+  });
+
+  testWidgets('a second goal save is ignored while the first is still going', (tester) async {
+    final saves = <int>[];
+    final gate = Completer<void>();
+    final server = FakeServer()..answer = () => dashboardBatch(goal: null);
+    final source = DashboardSource(
+      load: server.source.load,
+      coverUrl: (_) => null,
+      saveGoal: (books) {
+        saves.add(books);
+        return gate.future;
+      },
+      openBook: (_, _) {},
+      openNewReleases: (_) {},
+    );
+    final prefs = await prefsShowing([DashboardWidgetType.readingGoal]);
+    await tester.pumpWidget(host(StacksDashboard(source: source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+    await tester.tap(tile(DashboardWidgetType.readingGoal));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('dashboard-goal-field')), '60');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('dashboard-goal-field')), '70');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(saves, [60]);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a shelf heading shows the website icon, the count and a way in', (tester) async {
+    await tester.pumpWidget(host(const StacksShelfHeading(
+      icon: Icons.album_outlined,
+      title: 'Recently Added',
+      count: 20,
+      sectionId: 'recently-added',
+      tappable: true,
+    )));
+    expect(find.text('Recently Added'), findsOneWidget);
+    expect(find.text('20'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.sparkles), findsOneWidget);
+    expect(find.byIcon(LucideIcons.chevronRight), findsOneWidget);
+
+    expect(stacksShelfIcon('genre:Fantasy', Icons.album_outlined), LucideIcons.tag);
+    expect(stacksShelfIcon('continue-listening', Icons.album_outlined), LucideIcons.headphones);
+    expect(stacksShelfIcon('collection:9', Icons.collections_bookmark_rounded), Icons.collections_bookmark_rounded);
+    expect(stacksShelfIcon(null, Icons.album_outlined), Icons.album_outlined);
+  });
+
+  testWidgets('a shelf sits in a bordered panel, and an empty shelf adds nothing', (tester) async {
+    late List<Widget> empty;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(builder: (context) {
+          empty = stacksShelfPanel(context, const []);
+          return CustomScrollView(slivers: [
+            ...stacksShelfPanel(context, const [
+              SliverToBoxAdapter(child: Text('heading')),
+              SliverToBoxAdapter(child: SizedBox(height: 100, child: Text('covers'))),
+            ]),
+          ]);
+        }),
+      ),
+    ));
+    expect(empty, isEmpty);
+    expect(find.text('heading'), findsOneWidget);
+    expect(find.text('covers'), findsOneWidget);
+    expect(find.byType(DecoratedSliver), findsNWidgets(2));
+    expect(tester.getTopLeft(find.text('heading')).dx, 12);
+  });
+}
