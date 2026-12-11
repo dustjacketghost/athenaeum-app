@@ -14,6 +14,7 @@ import 'book_detail_sheet.dart';
 import 'episode_list_sheet.dart';
 import 'narrator_books_sheet.dart';
 import 'series_books_sheet.dart';
+import '../stacks/explicit/explicit_title.dart';
 
 class BookResultTile extends StatelessWidget {
   final Map<String, dynamic> item;
@@ -111,18 +112,6 @@ class BookResultTile extends StatelessWidget {
                             style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w600)),
                         ),
                       ),
-                    if (isExplicit)
-                      Positioned(
-                        top: 3, right: 3,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: Colors.red.withValues(alpha: 0.85),
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                          child: Text(l.librarySearchResultsExplicitBadge, style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w800)),
-                        ),
-                      ),
                     if (isFinished || isDownloaded)
                       Positioned(
                         left: 0, right: 0, bottom: 0,
@@ -145,7 +134,10 @@ class BookResultTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(title,
+                      Text.rich(
+                          explicitTitleSpan(title,
+                              explicit: isExplicit,
+                              label: l.librarySearchResultsExplicitBadge),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: tt.bodyMedium?.copyWith(

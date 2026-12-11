@@ -29,6 +29,7 @@ import 'stackable_sheet.dart';
 import 'swipe_action.dart';
 import '../stacks/status/reading_status.dart';
 import '../stacks/status/cover_status_badge.dart' show rememberUnfinished;
+import '../stacks/explicit/explicit_title.dart';
 
 class PlaylistDetailSheet extends StatefulWidget {
   final String playlistId;
@@ -817,18 +818,6 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
                                 ))
                           : _placeholder(cs),
                     ),
-                    if (isExplicit)
-                      Positioned(
-                        top: 4, right: 4,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: Colors.red.withValues(alpha: 0.85),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(l.bookCardExplicitBadge, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
-                        ),
-                      ),
                     if (progress > 0 && !isFinished)
                       Positioned(
                         left: 0, right: 0, bottom: 0,
@@ -848,7 +837,8 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(episodeTitle ?? title, maxLines: 2, overflow: TextOverflow.ellipsis,
+              Text.rich(explicitTitleSpan(episodeTitle ?? title, explicit: isExplicit, label: l.bookCardExplicitBadge, fontSize: 8),
+                  maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: tt.labelSmall?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
               if ((episodeTitle != null ? title : author).isNotEmpty)
                 Text(episodeTitle != null ? title : author, maxLines: 1, overflow: TextOverflow.ellipsis,

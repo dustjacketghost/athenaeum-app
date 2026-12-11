@@ -86,6 +86,7 @@ import 'ebook_router.dart';
 import '../utils/duration_format.dart';
 import '../utils/url_file_download.dart';
 import '../utils/share_origin.dart';
+import '../stacks/explicit/explicit_title.dart';
 
 // ─── BOOK DETAIL BOTTOM SHEET ───────────────────────────────
 
@@ -912,7 +913,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         ])),
         const SizedBox(height: 16),
       ],
-      Text(title, textAlign: TextAlign.center, style: tt.headlineSmall?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface)),
+      Text.rich(explicitTitleSpan(title, explicit: showsExplicitMark(metadata), label: l.bookCardExplicitBadge, fontSize: 13),
+          textAlign: TextAlign.center, style: tt.headlineSmall?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface)),
       if (subtitle.isNotEmpty) ...[
         const SizedBox(height: 4),
         Text(subtitle, textAlign: TextAlign.center,
@@ -2068,7 +2070,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           _quickThumb(56, lib.mediaHeaders, cs),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+            Text.rich(explicitTitleSpan(title, explicit: showsExplicitMark(metadata), label: l.bookCardExplicitBadge, fontSize: 10),
+              maxLines: 2, overflow: TextOverflow.ellipsis,
               style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface)),
             if (authorName.isNotEmpty) ...[
               const SizedBox(height: 2),

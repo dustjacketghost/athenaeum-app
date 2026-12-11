@@ -28,6 +28,7 @@ import 'author_books_sheet.dart';
 import '../utils/app_platform.dart';
 import '../utils/media_card_gesture_policy.dart';
 import '../utils/desktop_workspace.dart';
+import '../stacks/explicit/explicit_title.dart';
 
 // ═══════════════════════════════════════════════════════════════
 // Grid book tile (cover + title + author)
@@ -220,21 +221,11 @@ class _GridBookTileState extends State<GridBookTile> {
                       ),
                     ),
 
-                  // Reading status, with the explicit badge under it
+                  // Reading status. Fork: the explicit badge sits before the title.
                   Positioned(
                     top: (unfinishedCount > 0 ? 26 : 4) + (isSubscribed ? 22 : 0),
                     right: 4,
-                    child: CoverStatusBadge(
-                      item: widget.item,
-                      below: !isExplicit ? null : Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: Colors.red.withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(l.libraryGridTilesExplicitBadge, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
-                      ),
-                    ),
+                    child: CoverStatusBadge(item: widget.item),
                   ),
 
                   if (hasEbook && !widget.selectionMode)
@@ -327,8 +318,11 @@ class _GridBookTileState extends State<GridBookTile> {
           ),
           const SizedBox(height: 5),
           // Title
-          Text(
-            title,
+          Text.rich(
+            explicitTitleSpan(title,
+                explicit: isExplicit,
+                label: l.libraryGridTilesExplicitBadge,
+                fontSize: 8 * coverGridTextScale(context)),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: tt.labelSmall?.copyWith(

@@ -1736,6 +1736,8 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         }
       case 'issues':
         rules.add(_rule('fileAvailability', 'isMissing'));
+      case 'explicit':
+        rules.add(_rule('explicit', 'isPresent'));
       case 'missing':
         final field = switch (value) {
           'isbn' => 'isbn',
@@ -3031,8 +3033,12 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
       current: current,
       hasAudio: _detailHasAudio(detail),
     );
-    if (changes.isEmpty) return {'updated': false, 'libraryItem': await _afterEdit(bookId)};
-    await _boPatch('/books/$bookId/metadata', changes);
+    // Fork: the Explicit switch has an endpoint of its own.
+    final explicit = (body['metadata'] as Map?)?['explicit'];
+    final explicitChanged = explicit is bool && explicit != (detail['explicit'] == true);
+    if (changes.isEmpty && !explicitChanged) return {'updated': false, 'libraryItem': await _afterEdit(bookId)};
+    if (changes.isNotEmpty) await _boPatch('/books/$bookId/metadata', changes);
+    if (explicitChanged) await _boPut('/books/$bookId/explicit', {'explicit': explicit});
     return {'updated': true, 'libraryItem': await _afterEdit(bookId)};
   }
 

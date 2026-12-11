@@ -403,8 +403,8 @@ bool libraryFilterSupportedOnServer(LibraryFilter filter) {
     LibraryFilter.singleTrack ||
     LibraryFilter.multipleTracks ||
     LibraryFilter.abridged ||
-    LibraryFilter.feedOpen ||
-    LibraryFilter.explicit => false,
+    LibraryFilter.feedOpen => false,
+    // Fork: the server's `explicit` filter field.
     _ => true,
   };
 }
