@@ -1,0 +1,172 @@
+// Athenaeum: the Widgets tab of Home's Customize sheet. The same drag and eye
+// rows as the shelves list, for the dashboard widgets.
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
+
+import '../../providers/auth_provider.dart';
+import 'dashboard_prefs.dart';
+import 'dashboard_tiles.dart';
+import 'dashboard_view.dart' show stacksHomeScope;
+import 'dashboard_widgets.dart';
+
+/// The choices while the sheet is open; nothing is kept until [save].
+/// Until the first change it follows the saved choices, so a sheet opened
+/// before they were read cannot write stale ones back over them.
+class StacksWidgetDraft {
+  final DashboardPrefs prefs;
+  List<DashboardWidgetType>? _order;
+  Set<DashboardWidgetType>? _hidden;
+
+  StacksWidgetDraft([DashboardPrefs? prefs]) : prefs = prefs ?? DashboardPrefs.instance;
+
+  bool get changed => _order != null;
+  List<DashboardWidgetType> get order => List.unmodifiable(_order ?? prefs.order);
+  Set<DashboardWidgetType> get hidden => Set.unmodifiable(_hidden ?? prefs.hidden);
+
+  void _begin() {
+    _order ??= [...prefs.order];
+    _hidden ??= {...prefs.hidden};
+  }
+
+  void move(int from, int to) {
+    _begin();
+    _order!.insert(to, _order!.removeAt(from));
+  }
+
+  void toggle(DashboardWidgetType type) {
+    _begin();
+    if (!_hidden!.remove(type)) _hidden!.add(type);
+  }
+
+  void reset() {
+    _order = [...dashboardDefaultOrder];
+    _hidden = {...dashboardDefaultHidden};
+  }
+
+  Future<void> save() async {
+    if (changed) await prefs.save(_order!, _hidden!);
+  }
+}
+
+class StacksCustomizeTabs extends StatelessWidget {
+  /// 0 is Widgets, 1 is Shelves.
+  final int tab;
+  final ValueChanged<int> onChanged;
+  const StacksCustomizeTabs({super.key, required this.tab, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    Widget button(int index, String label) => Expanded(
+          child: GestureDetector(
+            key: Key('customize-tab-$index'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onChanged(index),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: tab == index ? cs.primary.withValues(alpha: 0.2) : null, borderRadius: BorderRadius.circular(8)),
+              child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: tab == index ? cs.primary : cs.onSurfaceVariant)),
+            ),
+          ),
+        );
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(10)),
+      child: Row(children: [button(0, 'Widgets'), button(1, 'Shelves')]),
+    );
+  }
+}
+
+class StacksWidgetCustomizeList extends StatefulWidget {
+  final StacksWidgetDraft draft;
+  final ScrollController? scrollController;
+  const StacksWidgetCustomizeList({super.key, required this.draft, this.scrollController});
+
+  @override
+  State<StacksWidgetCustomizeList> createState() => _StacksWidgetCustomizeListState();
+}
+
+class _StacksWidgetCustomizeListState extends State<StacksWidgetCustomizeList> {
+  @override
+  void initState() {
+    super.initState();
+    final prefs = widget.draft.prefs;
+    prefs.addListener(_onPrefs);
+    // Home reads the choices only once its shelves have loaded; the sheet can open sooner.
+    final auth = context.read<AuthProvider?>();
+    final scope = auth == null ? null : stacksHomeScope(auth);
+    if (scope != null) unawaited(prefs.load(scope));
+  }
+
+  @override
+  void dispose() {
+    widget.draft.prefs.removeListener(_onPrefs);
+    super.dispose();
+  }
+
+  void _onPrefs() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final draft = widget.draft;
+    return ReorderableListView.builder(
+      scrollController: widget.scrollController,
+      buildDefaultDragHandles: false,
+      padding: EdgeInsets.only(top: 8, bottom: MediaQuery.of(context).padding.bottom + 8),
+      itemCount: draft.order.length,
+      onReorderStart: (_) => HapticFeedback.mediumImpact(),
+      onReorder: (oldIndex, newIndex) => setState(() {
+        if (newIndex > oldIndex) newIndex--;
+        draft.move(oldIndex, newIndex);
+      }),
+      itemBuilder: (context, index) {
+        final type = draft.order[index];
+        final meta = dashboardWidgetMeta(type);
+        final isHidden = draft.hidden.contains(type);
+        final faded = cs.onSurfaceVariant.withValues(alpha: 0.3);
+        return Container(
+          key: ValueKey(type.id),
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+          decoration: BoxDecoration(
+            color: cs.onSurface.withValues(alpha: isHidden ? 0.02 : 0.05),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: cs.onSurface.withValues(alpha: 0.08)),
+          ),
+          child: ListTile(
+            dense: true,
+            leading: Icon(meta.icon, size: 18, color: isHidden ? faded : cs.onSurfaceVariant),
+            title: Text(meta.name,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: isHidden ? cs.onSurface.withValues(alpha: 0.35) : cs.onSurface)),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              GestureDetector(
+                key: Key('customize-widget-eye-${type.id}'),
+                onTap: () => setState(() => draft.toggle(type)),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Icon(isHidden ? LucideIcons.eyeOff : LucideIcons.eye, size: 18, color: isHidden ? faded : cs.onSurfaceVariant),
+                ),
+              ),
+              ReorderableDragStartListener(
+                index: index,
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Icon(LucideIcons.gripVertical, size: 18, color: cs.onSurfaceVariant.withValues(alpha: 0.5)),
+                ),
+              ),
+            ]),
+          ),
+        );
+      },
+    );
+  }
+}

@@ -30,6 +30,8 @@ import '../widgets/card_buttons.dart';
 import '../widgets/episode_list_sheet.dart';
 import '../main.dart' show flatNotifier;
 import '../widgets/home_customize_sheet.dart';
+import '../stacks/home/dashboard_view.dart';
+import '../stacks/home/shelf_panel.dart';
 import '../widgets/playlist_detail_sheet.dart';
 import '../widgets/collection_detail_sheet.dart';
 import '../widgets/section_detail_sheet.dart';
@@ -379,8 +381,6 @@ class HomeScreenState extends State<HomeScreen>
     required bool selectionAvailable,
   }) {
     if (items.isEmpty) return const <Widget>[];
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
     final desktop = isDesktopWorkspace(context);
     final desktopCardWidth = 180 * (_bookshelfCoverSize / 120);
     Widget card(Map<String, dynamic> item) => RepaintBoundary(
@@ -417,32 +417,12 @@ class HomeScreenState extends State<HomeScreen>
           behavior: HitTestBehavior.opaque,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-            child: Row(
-              children: [
-                Icon(icon, size: 16, color: cs.onSurfaceVariant),
-                const SizedBox(width: 8),
-                Text(
-                  title,
-                  style: tt.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w500,
-                    color: cs.onSurface.withValues(alpha: 0.8),
-                    letterSpacing: 0.3,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 16,
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.4),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Container(
-                    height: 0.5,
-                    color: cs.outlineVariant.withValues(alpha: 0.2),
-                  ),
-                ),
-              ],
+            child: StacksShelfHeading(
+              icon: icon,
+              title: title,
+              count: items.length,
+              sectionId: reading ? 'continue-reading' : 'continue-listening',
+              tappable: true,
             ),
           ),
         ),
@@ -588,6 +568,7 @@ class HomeScreenState extends State<HomeScreen>
                   SliverToBoxAdapter(
                     child: AbsorbPageHeader(
                       title: l.homeTitle,
+                      titleWidget: StacksHomeGreeting(fallbackTitle: l.homeTitle),
                       showBranding: !desktop,
                       trailing: OfflineStatusIcon(
                         onTapWhenOnline: () {
@@ -742,6 +723,9 @@ class HomeScreenState extends State<HomeScreen>
 
                   // (Continue Listening is now rendered in the generic sections loop below)
 
+                  if (!lib.isLoading && !lib.isOffline)
+                    const SliverToBoxAdapter(child: StacksHomeDashboard()),
+
                   // ── Loading shimmer ──
                   if (lib.isLoading) ...[
                     const SliverToBoxAdapter(child: SizedBox(height: 16)),
@@ -825,7 +809,7 @@ class HomeScreenState extends State<HomeScreen>
 
                   // ── All sections (including Continue Listening) ──
                   if (!lib.isLoading)
-                    ...(_cachedSections ?? []).expand((section) {
+                    ...(_cachedSections ?? []).expand((section) => stacksShelfPanel(context, () {
                       final id = section['id'] as String? ?? '';
                       final isPlaylist = id.startsWith('playlist:');
                       final isCollection = id.startsWith('collection:');
@@ -942,7 +926,7 @@ class HomeScreenState extends State<HomeScreen>
                           ),
                         ),
                       ];
-                    }),
+                    }())),
 
                   SliverPadding(
                     padding: EdgeInsets.only(

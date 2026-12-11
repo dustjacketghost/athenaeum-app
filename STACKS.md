@@ -94,6 +94,17 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   personality, months, habits, top books, authors and genres, a highlight and
   every finished book with its rating (`lib/stacks/year_review/`). It reads the
   fork server's `GET /year-review/:year` (needs website PR #196).
+- **Home looks like the website's dashboard** (2026-12-11). Home greets you by
+  name ("Good afternoon, Hads") and shows the website's dashboard widgets: the
+  Reading Streak as a banner, the others as small tiles two to a row. Tapping a
+  tile opens its fuller card, where the yearly reading goal can be set, books
+  open their details and Out Tuesday opens New Releases. Shelves sit in the
+  website's bordered panels with its icons and a count. Customize Home has a
+  Widgets tab beside Shelves to show, hide and reorder them; the choices stay
+  on the phone per account, apart from the website's. The numbers come from the
+  server's `POST /dashboard/widgets/batch`, so they match the website
+  (`lib/stacks/home/`, hooks in `home_screen.dart`, `home_section.dart`,
+  `home_customize_sheet.dart` and `absorb_page_header.dart`).
 - **"Previously..." before later books** (2026-12-10). Starting book 2 or later of
   a series from the beginning pauses it and reads the series recap aloud (the
   story so far, else the nearest earlier book's recap), then carries on. Skip
