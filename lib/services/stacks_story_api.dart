@@ -132,4 +132,12 @@ extension StacksReadingHelpApi on BookOrbitApiService {
         if (r.statusCode != 200 || r.bodyBytes.isEmpty) throw _BoHttpError(r.statusCode, r.body);
         return r.bodyBytes;
       });
+
+  /// Athenaeum: the scenes to skip in the audiobook, found in the book's EPUB.
+  Future<Map<String, dynamic>> stacksSceneSkip(int bookId, {int? fileId}) => _stacks(() async =>
+      await _boGet('/books/$bookId/scene-skip', fileId == null ? null : {'fileId': fileId}) as Map<String, dynamic>);
+
+  /// Starts the server's scan of the EPUB for scenes to skip. Answers with the status.
+  Future<Map<String, dynamic>> stacksSceneSkipScan(int bookId, {int? fileId}) => _stacks(() async =>
+      await _boPost('/books/$bookId/scene-skip', {if (fileId != null) 'fileId': fileId}) as Map<String, dynamic>);
 }
