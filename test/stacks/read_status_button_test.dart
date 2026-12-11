@@ -411,6 +411,18 @@ void main() {
       expect(steps, ['fetch 7 e1', 'keep 7 7', 'drop 7'], reason: 'switched while keeping: taken off again');
     });
 
+    test('an ebook is not kept for a book marked Abandoned again meanwhile', () async {
+      ReadStatusMemory.remember('7', 'reading');
+      expect(await restoreEbook(item, onFetch: () => ReadStatusMemory.remember('7', 'abandoned')), isFalse);
+      expect(steps, ['fetch 7 e1'], reason: 'abandoned while fetching: not kept');
+
+      steps.clear();
+      ReadStatusMemory.remember('7', 'reading');
+      expect(await restoreEbook(item, onKeep: () => ReadStatusMemory.remember('7', 'abandoned')), isFalse);
+      expect(steps, ['fetch 7 e1', 'keep 7 7', 'drop 7'], reason: 'abandoned while keeping: taken off again');
+      ReadStatusMemory.remember('7', 'reading');
+    });
+
     test('where the phone cannot download, nothing is called downloading by mistake', () async {
       expect(await restoreDownload(ItemApi(null), audio), isFalse);
     });

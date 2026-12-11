@@ -70,6 +70,7 @@ void main() {
         'Story.\nWhere things stand:\nAda is home.\nVance left.');
     expect(spokenRecap('**Ada** left\n\n* Bo waits'), 'Ada left.\nBo waits.');
     expect(spokenRecap('Ada left', seriesName: 'S'), 'Previously in S.\nAda left.');
+    expect(spokenRecap('Ada left', seriesName: ''), 'Ada left.', reason: 'no series name, no "Previously in ."');
   });
 
   test('Where was I is offered only after a few days away and past the start', () {

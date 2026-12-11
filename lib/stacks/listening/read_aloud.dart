@@ -95,7 +95,7 @@ String spokenRecap(String text, {String? seriesName}) {
           case final String line when line.isNotEmpty)
         RegExp(r'''[.!?:"')\]]$''').hasMatch(line) ? line : '$line.',
   ];
-  return [if (seriesName != null) 'Previously in $seriesName.', ...lines].join('\n');
+  return [if (seriesName != null && seriesName.isNotEmpty) 'Previously in $seriesName.', ...lines].join('\n');
 }
 
 /// "Listen" / "Stop" for [text].

@@ -388,7 +388,8 @@ bool isEbookOnlyDownload(DownloadInfo info) => info.status == DownloadStatus.dow
 /// only, say), and an ebook-only book by keeping its ebook for offline again.
 /// The ebook is waited for, so a transfer that fails is not called a download.
 /// It is filed under whoever is signed in when it ends, so one that ends
-/// after another account signed in is taken off again.
+/// after another account signed in, or after the book was marked Abandoned
+/// again, is taken off again.
 Future<bool> restoreDownload(
   ApiService api,
   DownloadInfo info, {
@@ -399,7 +400,8 @@ Future<bool> restoreDownload(
 }) async {
   if (!isEbookOnlyDownload(info)) return await downloadAudio(api, info) == null;
   final account = ReadStatusMemory.accountKey();
-  bool switched() => ReadStatusMemory.accountKey() != account;
+  bool switched() =>
+      ReadStatusMemory.accountKey() != account || ReadStatusMemory.of(info.itemId, account: account) == 'abandoned';
   final item = await api.getLibraryItem(info.itemId);
   final ebook = resolveEbookFile(item);
   if (item == null || ebook == null || switched()) return false;
