@@ -49,6 +49,8 @@ import '../stacks/editions/book_editions.dart';
 import '../stacks/rating/personal_rating.dart';
 import '../stacks/rating/personal_rating_card.dart';
 import '../stacks/rating/my_rating_display.dart';
+import '../stacks/rating/cawpile.dart';
+import '../stacks/rating/cawpile_widgets.dart';
 import '../stacks/status/reading_status.dart';
 import '../stacks/story/constellations_screen.dart';
 import '../stacks/story/series_recap_card.dart';
@@ -390,6 +392,12 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     return _myRating ??= PersonalRatingController(client: BookOrbitRatingClient(api), bookId: id)..load();
   }
 
+  CawpileController? _cawpile;
+  CawpileController? _cawpileFor(PersonalRatingController? rating) {
+    if (rating == null) return null;
+    return _cawpile ??= cawpileFor(rating)?..load();
+  }
+
   @override void initState() {
     super.initState();
     // Quick-actions sheet seeds from the tile's item map so it paints instantly
@@ -433,6 +441,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     _dockPoll?.cancel();
     _preview?.removeListener(_onPreviewChanged);
     _preview?.dispose();
+    _cawpile?.dispose();
     _myRating?.dispose();
     super.dispose();
   }
@@ -969,6 +978,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         ),
       if (myRating != null) ...[
         MyRatingLine(controller: myRating),
+        if (_cawpileFor(myRating) case final cawpile?) CawpileLine(controller: cawpile, color: accent),
         const SizedBox(height: 4),
       ],
       if (providerBadges.isNotEmpty)
@@ -3973,7 +3983,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       await rating.ready;
       if (!mounted) return;
       final title = ((_item?['media'] as Map?)?['metadata'] as Map?)?['title'];
-      await askForRatingAfterFinish(context, rating, title is String ? title : '');
+      await askForRatingAfterFinish(context, rating, title is String ? title : '', cawpile: _cawpileFor(rating));
     } catch (e) {
       debugPrint('[Stacks] rating prompt: $e');
     }
