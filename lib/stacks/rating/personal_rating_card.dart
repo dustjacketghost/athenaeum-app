@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../site_icons.dart';
+import 'cawpile.dart';
+import 'cawpile_widgets.dart';
 import 'cover_rating_pill.dart';
 import 'personal_rating.dart';
 
@@ -85,6 +87,16 @@ class PersonalRatingController extends ChangeNotifier {
   }
 
   void clear() => commit(null);
+
+  /// Takes stars the server already holds, such as a CAWPILE save setting them.
+  void confirm(double? stars) {
+    _debounce?.cancel();
+    _acked = stars;
+    _wanted = stars;
+    shown = stars;
+    RatingMemory.remember('$bookId', stars, account: RatingMemory.accountSource());
+    _notify();
+  }
 
   Future<void> _flush() async {
     _debounce = null;
@@ -271,34 +283,78 @@ Future<void> showPersonalRatingSheet(BuildContext context, PersonalRatingControl
 }
 
 /// After a book is marked finished, asks for a rating when it has none yet.
-Future<void> askForRatingAfterFinish(BuildContext context, PersonalRatingController controller, String title) async {
+/// With CAWPILE turned on, the prompt also offers to score it that way.
+Future<void> askForRatingAfterFinish(BuildContext context, PersonalRatingController controller, String title,
+    {CawpileController? cawpile}) async {
   if (!controller.loaded || controller.failed || controller.shown != null) return;
+  final scores = cawpile ?? cawpileFor(controller);
+  final owned = cawpile == null;
+  if (owned) scores?.load();
+  var openCawpile = false;
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (context) => SafeArea(
+    builder: (sheet) => SafeArea(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 12, 8 + MediaQuery.viewInsetsOf(context).bottom),
-        child: _FinishedRatingPrompt(controller: controller, title: title),
+        padding: EdgeInsets.fromLTRB(20, 0, 12, 8 + MediaQuery.viewInsetsOf(sheet).bottom),
+        child: _FinishedRatingPrompt(
+          controller: controller,
+          title: title,
+          cawpile: scores,
+          onCawpile: () {
+            openCawpile = true;
+            Navigator.of(sheet).pop();
+          },
+        ),
       ),
     ),
   );
+  if (openCawpile && scores != null && context.mounted) await showCawpileSheet(context, scores);
+  if (owned) scores?.dispose();
 }
 
 class _FinishedRatingPrompt extends StatelessWidget {
   final PersonalRatingController controller;
   final String title;
-  const _FinishedRatingPrompt({required this.controller, required this.title});
+  final CawpileController? cawpile;
+  final VoidCallback onCawpile;
+  const _FinishedRatingPrompt({required this.controller, required this.title, required this.cawpile, required this.onCawpile});
 
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final scores = cawpile;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text(title.isEmpty ? 'Finished! How was it?' : 'Finished! How was $title?',
           style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
       PersonalRatingEditor(controller: controller, autofocus: true),
+      if (scores != null)
+        ListenableBuilder(
+          listenable: Listenable.merge([scores, controller]),
+          builder: (context, _) {
+            if (!scores.enabled || scores.locked || scores.saved != null || controller.shown != null) {
+              return const SizedBox.shrink();
+            }
+            return Padding(
+              padding: const EdgeInsets.only(top: 14, right: 8),
+              child: Column(children: [
+                Row(children: [
+                  Expanded(child: Divider(color: cs.outlineVariant)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Text('or', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                  ),
+                  Expanded(child: Divider(color: cs.outlineVariant)),
+                ]),
+                const SizedBox(height: 10),
+                CawpileEmptyChip(color: cs.primary, label: 'Rate with CAWPILE', onTap: onCawpile),
+              ]),
+            );
+          },
+        ),
       Align(
         alignment: Alignment.centerRight,
         child: ListenableBuilder(
