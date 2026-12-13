@@ -34,6 +34,7 @@ import '../services/ebook_cache.dart';
 import '../services/screen_wake.dart';
 import '../services/up_next_narration.dart';
 import '../services/narrated_books.dart';
+import '../stacks/rating/finished_rating_offer.dart';
 
 part '_lp_state.dart';
 part '_lp_core.dart';
@@ -72,13 +73,14 @@ class LibraryProvider extends ChangeNotifier
     // notify this provider on completion/playback events even when the
     // Flutter UI wasn't foregrounded yet (e.g. Android Auto cold-start,
     // where updateAuth may not run until much later).
-    AudioPlayerService.setOnBookFinishedCallback(markFinishedLocally);
+    AudioPlayerService.setOnBookFinishedCallback(_playedToEnd);
     AudioPlayerService.onAppPlay = (itemId) => unawaited(UpNextNarration.instance.checkOnPlay(this, itemId));
     AudioPlayerService.setOnAutoQueueAdvancedCallback((oldItemId) {
       // Pre-buffer auto-advance already loaded and started the next item.
       // Mark the old one finished WITHOUT triggering normal auto-advance
       // (which would call playItem again and rebuild the source).
       markFinishedLocally(oldItemId, skipAutoAdvance: true);
+      FinishedRatingOffer.instance.finished(oldItemId);
     });
     AudioPlayerService.setOnPeekNextItemCallback(peekNextQueueItemForPreBuffer);
     AudioPlayerService.setOnPlayStartedCallback((key, duration) async {
@@ -114,7 +116,7 @@ class LibraryProvider extends ChangeNotifier
         onPlaybackStopped();
       }
     });
-    ChromecastService.setOnBookFinishedCallback(markFinishedLocally);
+    ChromecastService.setOnBookFinishedCallback(_playedToEnd);
     ChromecastService.setOnPlaybackStateChangedCallback((playing) {
       if (playing) {
         onPlaybackStarted();
@@ -122,6 +124,12 @@ class LibraryProvider extends ChangeNotifier
         onPlaybackStopped();
       }
     });
+  }
+
+  /// Dawson's Stacks: a book that played to its end also asks for a rating.
+  void _playedToEnd(String key) {
+    markFinishedLocally(key);
+    FinishedRatingOffer.instance.finished(key);
   }
 
   void updateAuth(AuthProvider auth) {
