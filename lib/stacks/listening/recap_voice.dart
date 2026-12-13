@@ -1,10 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:just_audio/just_audio.dart' as ja;
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 import '../../main.dart' show rootNavigatorKey;
@@ -13,6 +10,7 @@ import '../../services/api_service.dart';
 import '../../services/scoped_prefs.dart';
 import '../../widgets/settings_tiles.dart';
 import '../site_icons.dart';
+import '../story/previously.dart' show FileRecapPlayer, RecapPlayer;
 import 'read_aloud.dart';
 
 /// Athenaeum: the voice that reads recaps and reading help aloud, and its own
@@ -38,82 +36,21 @@ class RecapSpeed {
 /// fastest, on Android and iOS alike.
 double phoneSpeechRate(double speed) => (speed * 0.5).clamp(0.0, 1.0);
 
-/// What plays the server's recording: a second player beside the book's.
-abstract class RecapPlayer {
-  Future<void> play(Uint8List mp3, {required void Function() onDone});
-  Future<void> stop();
-}
-
-class FileRecapPlayer implements RecapPlayer {
-  final Future<double> Function() speed;
-  FileRecapPlayer({Future<double> Function()? speed}) : speed = speed ?? RecapSpeed.get;
-
-  static int _files = 0;
-  late final String _name = 'athenaeum_voice_${_files++}.mp3';
-  ja.AudioPlayer? _player;
-  StreamSubscription<ja.PlayerState>? _sub;
-  int _generation = 0;
-
-  @override
-  Future<void> play(Uint8List mp3, {required void Function() onDone}) async {
-    await stop();
-    final mine = _generation;
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/$_name');
-    await file.writeAsBytes(mp3, flush: true);
-    if (mine != _generation) return;
-    final player = _player = ja.AudioPlayer();
-    var done = false;
-    void finish() {
-      if (done) return;
-      done = true;
-      onDone();
-    }
-
-    // play() only completes when playback ends, so wait for it to start or
-    // fail: a failure has to reach the caller, which then uses the phone voice.
-    final started = Completer<void>();
-    _sub = player.playerStateStream.listen((s) {
-      if (s.playing && !started.isCompleted) started.complete();
-      if (s.processingState == ja.ProcessingState.completed) finish();
-    }, onError: (_) => finish());
-    await player.setFilePath(file.path);
-    await player.setSpeed(await speed());
-    if (mine != _generation) return;
-    unawaited(
-      player.play().then(
-        (_) {},
-        onError: (Object e) {
-          if (!started.isCompleted) started.completeError(e);
-        },
-      ),
-    );
-    await started.future.timeout(const Duration(seconds: 10), onTimeout: () {});
-  }
-
-  @override
-  Future<void> stop() async {
-    _generation++;
-    await _sub?.cancel();
-    _sub = null;
-    final player = _player;
-    _player = null;
-    await player?.stop();
-    await player?.dispose();
-  }
-}
-
 /// The server's voice for any text, or null when this server can't have one.
 /// Throws when the server could not read it.
 typedef ServerVoiceFetch = Future<Uint8List?> Function(String text);
 
-Future<Uint8List?> appServerVoice(String text) async {
+Future<Uint8List?> appServerVoice(String text) => serverVoiceFrom(_appApi(), text);
+
+/// The signed-in server, or null before sign-in or for a server without the
+/// fork's routes.
+ApiService? _appApi() {
   final ctx = rootNavigatorKey.currentContext;
-  if (ctx == null) return null;
-  final api = ctx.read<AuthProvider>().apiService;
-  if (api is! BookOrbitApiService) return null;
-  return api.stacksSpeak(text);
+  return ctx?.read<AuthProvider>().apiService;
 }
+
+Future<Uint8List?> serverVoiceFrom(ApiService? api, String text) async =>
+    api is BookOrbitApiService ? api.stacksSpeak(text) : null;
 
 /// Reads with the server's voice, and with the phone's when the server has
 /// none or could not read the text.
@@ -179,13 +116,10 @@ class RecapVoiceInfo {
   }
 }
 
-Future<RecapVoiceInfo?> appRecapVoice() async {
-  final ctx = rootNavigatorKey.currentContext;
-  if (ctx == null) return null;
-  final api = ctx.read<AuthProvider>().apiService;
-  if (api is! BookOrbitApiService) return null;
-  return RecapVoiceInfo.fromJson(await api.stacksRecapVoice());
-}
+Future<RecapVoiceInfo?> appRecapVoice() => recapVoiceFrom(_appApi());
+
+Future<RecapVoiceInfo?> recapVoiceFrom(ApiService? api) async =>
+    api is BookOrbitApiService ? RecapVoiceInfo.fromJson(await api.stacksRecapVoice()) : null;
 
 const recapVoiceSample = 'This is how your recaps and reading help will sound.';
 

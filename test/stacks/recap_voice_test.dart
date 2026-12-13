@@ -1,10 +1,19 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'dart:convert';
+
+import 'package:absorb/main.dart' show rootNavigatorKey;
+import 'package:absorb/providers/auth_provider.dart';
+import 'package:absorb/services/api_service.dart';
 import 'package:absorb/stacks/listening/read_aloud.dart';
 import 'package:absorb/stacks/listening/recap_voice.dart';
+import 'package:absorb/stacks/story/previously.dart' show FileRecapPlayer, RecapPlayer;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class FakePlayer implements RecapPlayer {
@@ -114,6 +123,60 @@ void main() {
     });
   });
 
+  test('reads and speaks through the fork routes, and only on a BookOrbit server', () async {
+    final seen = <String>[];
+    final api = BookOrbitApiService(
+      baseUrl: 'http://orbit.test',
+      token: '',
+      httpClient: MockClient((req) async {
+        seen.add('${req.method} ${req.url.path} ${req.body}');
+        if (req.url.path.endsWith('/recap-audio/voice')) {
+          return http.Response('{"ready":true,"provider":"OpenAI","voice":"alloy"}', 200);
+        }
+        return http.Response.bytes([7, 8], 200, headers: {'content-type': 'audio/mpeg'});
+      }),
+    );
+    expect((await recapVoiceFrom(api))!.description, "Server's voice: OpenAI, alloy");
+    expect(await serverVoiceFrom(api, 'Hi.'), [7, 8]);
+    expect(seen, [
+      'GET /api/v1/recap-audio/voice ',
+      'POST /api/v1/recap-audio/speak ${jsonEncode({'text': 'Hi.'})}',
+    ]);
+    expect(await recapVoiceFrom(null), isNull);
+    expect(await serverVoiceFrom(null, 'Hi.'), isNull);
+  });
+
+  test("a server that can't read the text says why", () async {
+    final api = BookOrbitApiService(
+      baseUrl: 'http://orbit.test',
+      token: '',
+      httpClient: MockClient(
+        (req) async => http.Response('{"message":"No voice","errorCode":"PREVIOUSLY_NO_VOICE"}', 409),
+      ),
+    );
+    await expectLater(serverVoiceFrom(api, 'Hi.'), throwsA(isA<StacksApiException>()));
+  });
+
+  testWidgets('in the app, the signed-in server is asked, and nothing before sign-in', (tester) async {
+    expect(await appServerVoice('Hi.'), isNull, reason: 'no screen yet');
+    expect(await appRecapVoice(), isNull);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AuthProvider>(
+        create: (_) => AuthProvider(),
+        child: MaterialApp(navigatorKey: rootNavigatorKey, home: const SizedBox()),
+      ),
+    );
+    expect(await appServerVoice('Hi.'), isNull, reason: 'not signed in');
+    expect(await appRecapVoice(), isNull);
+  });
+
+  test('the app speaker starts with the server voice, the file player and the phone voice', () {
+    final speaker = ServerVoiceSpeaker();
+    expect(speaker.player, isA<FileRecapPlayer>());
+    expect(speaker.fallback, isA<PhoneSpeaker>());
+    expect(FileRecapPlayer().speed, RecapSpeed.get);
+  });
+
   test('describes which voice the app uses', () {
     expect(
       RecapVoiceInfo.fromJson({'ready': true, 'provider': 'OpenAI', 'voice': 'alloy'}).description,
@@ -148,6 +211,10 @@ void main() {
     await tester.pump();
     expect(phone.said, [recapVoiceSample]);
     expect(find.text('Stop'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('recap-voice-sample')));
+    await tester.pump();
+    expect(phone.stops, 1);
+    expect(find.text('Sample'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(ChoiceChip, '1.5x'));
     await tester.pumpAndSettle();
