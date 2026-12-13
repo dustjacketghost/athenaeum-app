@@ -105,7 +105,6 @@ class FileRecapPlayer implements RecapPlayer {
   FileRecapPlayer({Future<double> Function()? speed}) : speed = speed ?? RecapSpeed.get;
 
   static int _files = 0;
-  late final String _name = 'athenaeum_voice_${_files++}.mp3';
   ja.AudioPlayer? _player;
   StreamSubscription<ja.PlayerState>? _sub;
   File? _file;
@@ -116,9 +115,16 @@ class FileRecapPlayer implements RecapPlayer {
     await stop();
     final mine = _generation;
     final dir = await getTemporaryDirectory();
-    final file = _file = File('${dir.path}/$_name');
-    await file.writeAsBytes(mp3, flush: true);
+    // Each play has its own file, so a stop still finishing deletes only its own.
+    final file = File('${dir.path}/athenaeum_voice_${_files++}.mp3');
     if (mine != _generation) return;
+    _file = file;
+    await file.writeAsBytes(mp3, flush: true);
+    if (mine != _generation) {
+      // Stopped while writing: that stop found nothing to delete yet.
+      await _delete(file);
+      return;
+    }
     final player = _player = ja.AudioPlayer();
     var done = false;
     void finish() {
@@ -146,17 +152,20 @@ class FileRecapPlayer implements RecapPlayer {
   @override
   Future<void> stop() async {
     _generation++;
+    final file = _file;
+    _file = null;
     await _sub?.cancel();
     _sub = null;
     final player = _player;
     _player = null;
     await player?.stop();
     await player?.dispose();
-    // Each player has its own file, so none is left behind in the cache.
-    final file = _file;
-    _file = null;
+    if (file != null) await _delete(file);
+  }
+
+  static Future<void> _delete(File file) async {
     try {
-      await file?.delete();
+      await file.delete();
     } on FileSystemException catch (_) {}
   }
 }
