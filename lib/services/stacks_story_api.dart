@@ -133,6 +133,19 @@ extension StacksReadingHelpApi on BookOrbitApiService {
         return r.bodyBytes;
       });
 
+  /// Athenaeum: which server voice reads recaps and "Listen" answers aloud.
+  Future<Map<String, dynamic>> stacksRecapVoice() =>
+      _stacks(() async => await _boGet('/recap-audio/voice') as Map<String, dynamic>);
+
+  /// Any text read aloud by the server's voice, as MP3. Made on the first ask
+  /// and kept, so asking again costs nothing.
+  Future<Uint8List> stacksSpeak(String text) => _stacks(() async {
+        final r = await _authPost(_boUri('/recap-audio/speak'),
+            body: jsonEncode({'text': text}), timeout: const Duration(minutes: 3));
+        if (r.statusCode != 200 || r.bodyBytes.isEmpty) throw _BoHttpError(r.statusCode, r.body);
+        return r.bodyBytes;
+      });
+
   /// Athenaeum: the scenes to skip in the audiobook, found in the book's EPUB.
   Future<Map<String, dynamic>> stacksSceneSkip(int bookId, {int? fileId}) => _stacks(() async =>
       await _boGet('/books/$bookId/scene-skip', fileId == null ? null : {'fileId': fileId}) as Map<String, dynamic>);

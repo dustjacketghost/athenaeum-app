@@ -15,6 +15,7 @@ import '../../services/scoped_prefs.dart';
 import '../../widgets/overlay_toast.dart';
 import '../../widgets/settings_tiles.dart';
 import '../listening/read_aloud.dart' show PhoneSpeaker, Speaker, spokenRecap;
+import '../listening/recap_voice.dart' show RecapSpeed;
 import '../site_icons.dart';
 
 /// Athenaeum: "Previously..." reads the series recap aloud when a later book
@@ -100,8 +101,13 @@ abstract class RecapPlayer {
 }
 
 class FileRecapPlayer implements RecapPlayer {
+  final Future<double> Function() speed;
+  FileRecapPlayer({Future<double> Function()? speed}) : speed = speed ?? RecapSpeed.get;
+
+  static int _files = 0;
   ja.AudioPlayer? _player;
   StreamSubscription<ja.PlayerState>? _sub;
+  File? _file;
   int _generation = 0;
 
   @override
@@ -109,9 +115,16 @@ class FileRecapPlayer implements RecapPlayer {
     await stop();
     final mine = _generation;
     final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/athenaeum_previously.mp3');
-    await file.writeAsBytes(mp3, flush: true);
+    // Each play has its own file, so a stop still finishing deletes only its own.
+    final file = File('${dir.path}/athenaeum_voice_${_files++}.mp3');
     if (mine != _generation) return;
+    _file = file;
+    await file.writeAsBytes(mp3, flush: true);
+    if (mine != _generation) {
+      // Stopped while writing: that stop found nothing to delete yet.
+      await _delete(file);
+      return;
+    }
     final player = _player = ja.AudioPlayer();
     var done = false;
     void finish() {
@@ -128,6 +141,7 @@ class FileRecapPlayer implements RecapPlayer {
       if (s.processingState == ja.ProcessingState.completed) finish();
     }, onError: (_) => finish());
     await player.setFilePath(file.path);
+    await player.setSpeed(await speed());
     if (mine != _generation) return;
     unawaited(player.play().then((_) {}, onError: (Object e) {
       if (!started.isCompleted) started.completeError(e);
@@ -138,12 +152,21 @@ class FileRecapPlayer implements RecapPlayer {
   @override
   Future<void> stop() async {
     _generation++;
+    final file = _file;
+    _file = null;
     await _sub?.cancel();
     _sub = null;
     final player = _player;
     _player = null;
     await player?.stop();
     await player?.dispose();
+    if (file != null) await _delete(file);
+  }
+
+  static Future<void> _delete(File file) async {
+    try {
+      await file.delete();
+    } on FileSystemException catch (_) {}
   }
 }
 
@@ -477,7 +500,7 @@ class _PreviouslySheetState extends State<PreviouslySheet> {
     final status = switch (_stage) {
       _Stage.writing => 'Writing the recap...',
       _Stage.preparing => _info.audioReady || !_info.voiceReady ? 'Starting...' : 'Getting the voice ready...',
-      _Stage.playing => _phoneVoice ? "Read by the phone's voice" : 'Playing',
+      _Stage.playing => _phoneVoice ? "Read by the phone's voice" : "Read by your server's voice",
       _Stage.failed => _error ?? "Couldn't get the recap ready.",
     };
     final busy = _stage == _Stage.writing || _stage == _Stage.preparing;

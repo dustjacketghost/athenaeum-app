@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:absorb/stacks/listening/listening_help.dart';
 import 'package:absorb/stacks/listening/listening_help_sheet.dart';
 import 'package:absorb/stacks/listening/read_aloud.dart';
@@ -114,18 +116,21 @@ void main() {
   });
   testWidgets('the phone speaker hands the text to the phone and tells when it is done', (tester) async {
     final calls = <String>[];
+    Object? rate;
     const channel = MethodChannel('flutter_tts');
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call.method);
+      if (call.method == 'setSpeechRate') rate = call.arguments;
       return 1;
     });
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
 
-    final speaker = PhoneSpeaker();
+    final speaker = PhoneSpeaker(speed: () async => 1.25);
     await speaker.stop();
     var done = 0;
     await speaker.speak('Hello there', onDone: () => done++);
     expect(calls, contains('speak'));
+    expect(rate, 0.625, reason: 'the recap speed, on the phone voice scale where 0.5 is normal');
     for (final method in ['speak.onComplete', 'speak.onCancel']) {
       await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
         'flutter_tts',
@@ -141,5 +146,24 @@ void main() {
     expect(done, 3);
     await speaker.stop();
     expect(calls.where((c) => c == 'stop'), hasLength(1));
+  });
+
+  testWidgets('a stop while the phone voice is getting its speed says nothing', (tester) async {
+    final calls = <String>[];
+    const channel = MethodChannel('flutter_tts');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      return 1;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+
+    final speed = Completer<double>();
+    final speaker = PhoneSpeaker(speed: () => speed.future);
+    final speaking = speaker.speak('Hello there', onDone: () {});
+    await speaker.stop();
+    speed.complete(1.0);
+    await speaking;
+    expect(calls, isNot(contains('speak')));
+    expect(calls, isNot(contains('setSpeechRate')));
   });
 }
