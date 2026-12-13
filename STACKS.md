@@ -86,7 +86,10 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   that something is on. Not changed: the launcher icons and the pictures
   Android itself draws (notification, home screen widgets, Android Auto). The
   families and their licenses are in `scripts/stacks/icons/LICENSES.md`;
-  Settings credits Solar and Font Awesome in the "Built on Absorb" card. To
+  Settings credits Solar and Font Awesome in the "Built on Absorb" card, and
+  Settings > Licenses (under that card) shows every family's own license text
+  from `scripts/stacks/icons/NOTICES.txt` beside the licenses of the app's
+  other parts. To
   change an icon, edit `choices.json`, run `make_icon_outlines.py` (its first
   lines say how) and commit both files.
 - **Explicit books** (2026-12-11). Books the website flags Explicit show a small

@@ -2516,6 +2516,8 @@ class SettingsScreenState extends State<SettingsScreen> {
                               mode: LaunchMode.externalApplication),
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      const StacksLicensesCard(),
                     ],
                   ),
                 ),
