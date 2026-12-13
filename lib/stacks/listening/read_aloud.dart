@@ -3,6 +3,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 
 import '../../services/audio_player_service.dart';
 import '../site_icons.dart';
+import 'recap_voice.dart';
 
 /// What reads text aloud: the phone's own text-to-speech, or a stand-in in
 /// tests.
@@ -12,11 +13,15 @@ abstract class Speaker {
 }
 
 class PhoneSpeaker implements Speaker {
+  final Future<double> Function() speed;
+  PhoneSpeaker({Future<double> Function()? speed}) : speed = speed ?? RecapSpeed.get;
+
   FlutterTts? _tts;
 
   @override
   Future<void> speak(String text, {required void Function() onDone}) async {
     final tts = _tts ??= FlutterTts();
+    await tts.setSpeechRate(phoneSpeechRate(await speed()));
     tts.setCompletionHandler(onDone);
     tts.setCancelHandler(onDone);
     tts.setErrorHandler((_) => onDone());
@@ -27,11 +32,12 @@ class PhoneSpeaker implements Speaker {
   Future<void> stop() async => _tts?.stop();
 }
 
-/// Dawson's Stacks: reads a recap or an answer aloud with the phone's voice.
-/// A playing audiobook pauses meanwhile and carries on when the reading ends.
+/// Dawson's Stacks: reads a recap or an answer aloud with the server's voice,
+/// or the phone's when the server has none. A playing audiobook pauses
+/// meanwhile and carries on when the reading ends.
 class ReadAloud extends ChangeNotifier {
   ReadAloud({Speaker? speaker, bool Function()? audioPlaying, void Function(bool play)? setAudio})
-      : _speaker = speaker ?? PhoneSpeaker(),
+      : _speaker = speaker ?? ServerVoiceSpeaker(),
         _audioPlaying = audioPlaying ?? (() => AudioPlayerService().isPlaying),
         _setAudio = setAudio ??
             ((play) {

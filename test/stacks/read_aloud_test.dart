@@ -114,18 +114,21 @@ void main() {
   });
   testWidgets('the phone speaker hands the text to the phone and tells when it is done', (tester) async {
     final calls = <String>[];
+    Object? rate;
     const channel = MethodChannel('flutter_tts');
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call.method);
+      if (call.method == 'setSpeechRate') rate = call.arguments;
       return 1;
     });
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
 
-    final speaker = PhoneSpeaker();
+    final speaker = PhoneSpeaker(speed: () async => 1.25);
     await speaker.stop();
     var done = 0;
     await speaker.speak('Hello there', onDone: () => done++);
     expect(calls, contains('speak'));
+    expect(rate, 0.625, reason: 'the recap speed, on the phone voice scale where 0.5 is normal');
     for (final method in ['speak.onComplete', 'speak.onCancel']) {
       await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
         'flutter_tts',

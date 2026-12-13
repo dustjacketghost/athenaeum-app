@@ -1,10 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:just_audio/just_audio.dart' as ja;
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 import '../../main.dart' show rootNavigatorKey;
@@ -15,7 +12,10 @@ import '../../services/scoped_prefs.dart';
 import '../../widgets/overlay_toast.dart';
 import '../../widgets/settings_tiles.dart';
 import '../listening/read_aloud.dart' show PhoneSpeaker, Speaker, spokenRecap;
+import '../listening/recap_voice.dart' show FileRecapPlayer, RecapPlayer;
 import '../site_icons.dart';
+
+export '../listening/recap_voice.dart' show FileRecapPlayer, RecapPlayer;
 
 /// Athenaeum: "Previously..." reads the series recap aloud when a later book
 /// of a series starts from the beginning, with a button to skip to the book.
@@ -91,60 +91,6 @@ class BookOrbitPreviouslyClient implements PreviouslyClient {
 
   @override
   Future<void> writeRecap(int bookId) => api.stacksWriteRecap(bookId);
-}
-
-/// What plays the server's recording: a second player beside the book's.
-abstract class RecapPlayer {
-  Future<void> play(Uint8List mp3, {required void Function() onDone});
-  Future<void> stop();
-}
-
-class FileRecapPlayer implements RecapPlayer {
-  ja.AudioPlayer? _player;
-  StreamSubscription<ja.PlayerState>? _sub;
-  int _generation = 0;
-
-  @override
-  Future<void> play(Uint8List mp3, {required void Function() onDone}) async {
-    await stop();
-    final mine = _generation;
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/athenaeum_previously.mp3');
-    await file.writeAsBytes(mp3, flush: true);
-    if (mine != _generation) return;
-    final player = _player = ja.AudioPlayer();
-    var done = false;
-    void finish() {
-      if (done) return;
-      done = true;
-      onDone();
-    }
-
-    // play() only completes when playback ends, so wait for it to start or
-    // fail: a failure has to reach the caller, which then uses the phone voice.
-    final started = Completer<void>();
-    _sub = player.playerStateStream.listen((s) {
-      if (s.playing && !started.isCompleted) started.complete();
-      if (s.processingState == ja.ProcessingState.completed) finish();
-    }, onError: (_) => finish());
-    await player.setFilePath(file.path);
-    if (mine != _generation) return;
-    unawaited(player.play().then((_) {}, onError: (Object e) {
-      if (!started.isCompleted) started.completeError(e);
-    }));
-    await started.future.timeout(const Duration(seconds: 10), onTimeout: () {});
-  }
-
-  @override
-  Future<void> stop() async {
-    _generation++;
-    await _sub?.cancel();
-    _sub = null;
-    final player = _player;
-    _player = null;
-    await player?.stop();
-    await player?.dispose();
-  }
 }
 
 class PreviouslySettings {
@@ -477,7 +423,7 @@ class _PreviouslySheetState extends State<PreviouslySheet> {
     final status = switch (_stage) {
       _Stage.writing => 'Writing the recap...',
       _Stage.preparing => _info.audioReady || !_info.voiceReady ? 'Starting...' : 'Getting the voice ready...',
-      _Stage.playing => _phoneVoice ? "Read by the phone's voice" : 'Playing',
+      _Stage.playing => _phoneVoice ? "Read by the phone's voice" : "Read by your server's voice",
       _Stage.failed => _error ?? "Couldn't get the recap ready.",
     };
     final busy = _stage == _Stage.writing || _stage == _Stage.preparing;

@@ -194,9 +194,14 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   help button: "Who or what is ...?" for a short selection and "Explain this
   passage" for any, from the pages up to the selection only.
 - **Recaps you can hear.** "Listen" on "Previously in this series" and on
-  reading help answers reads them with the phone's voice (`flutter_tts`; the
-  stacks flavor's manifest declares the TTS service query), pausing the
-  audiobook meanwhile. "Where was I?": an audiobook played again after 3+ days
+  reading help answers reads them with the server's text-to-speech voice
+  (`POST /recap-audio/speak`, kept on the server so each text is paid once),
+  else the phone's voice (`flutter_tts`; the stacks flavor's manifest declares
+  the TTS service query), pausing the audiobook meanwhile. Settings > Playback >
+  Recap and reading help voice shows which voice is used (`GET
+  /recap-audio/voice`), plays a sample, and sets their own speed, 0.5x to 2x,
+  1.25x to start, apart from the book's (2026-12-13,
+  `lib/stacks/listening/recap_voice.dart`). "Where was I?": an audiobook played again after 3+ days
   away offers a toast that opens Listening help on a recap of where you stopped.
 - **Constellations follows the audiobook.** "Follow my audiobook" sets the
   chapter to the last one finished before the spot being heard (found as for

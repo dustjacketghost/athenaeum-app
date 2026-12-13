@@ -284,7 +284,7 @@ void main() {
       expect(find.text('Previously in The Saga'), findsOneWidget);
       expect(find.text('A recap of Book 1'), findsOneWidget);
       expect(player.played, isNotNull);
-      expect(find.text('Playing'), findsOneWidget);
+      expect(find.text("Read by your server's voice"), findsOneWidget);
 
       player.done!();
       await tester.pumpAndSettle();
