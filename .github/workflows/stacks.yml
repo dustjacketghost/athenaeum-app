@@ -92,6 +92,16 @@ jobs:
           PASSPHRASE: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.STACKS_SIGNING_PASSPHRASE || '' }}
         run: bash scripts/stacks/setup-signing
 
+      # Redraws the icon fonts the build packs into the app with the icons
+      # Hads chose (scripts/stacks/swap_icons.py). No Dart file changes. It
+      # runs after the tests, which measure the fonts as they come.
+      - name: Draw the chosen icons
+        run: |
+          python3 -m venv "$RUNNER_TEMP/icon-tools"
+          "$RUNNER_TEMP/icon-tools/bin/pip" install --quiet --only-binary :all: --require-hashes \
+            -r scripts/stacks/icons/requirements.txt
+          "$RUNNER_TEMP/icon-tools/bin/python" scripts/stacks/swap_icons.py
+
       - name: Build the install files
         env:
           BUILD: ${{ steps.version.outputs.build }}
@@ -118,6 +128,11 @@ jobs:
           [ "${#APKS[@]}" -eq 1 ] || { echo "Expected one arm64-v8a APK, found ${#APKS[@]}"; ls -R build/app/outputs/apk || true; exit 1; }
           mv "${APKS[0]}" "dist/$ARM"
           ls -la dist
+
+      # Flutter itself is cached between builds, so it gets its own icons back.
+      - name: Put the build tools' own icons back
+        if: always()
+        run: python3 scripts/stacks/swap_icons.py --restore
 
       - name: Check the app id and signature
         env:

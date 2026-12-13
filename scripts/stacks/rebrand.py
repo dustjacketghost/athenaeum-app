@@ -41,7 +41,9 @@ KEY_TEXT = {
     "welcomeFullyAbsorbBullet": "Mark Finished - mark a book as finished",
     # Credit to the app this one is built on (GPL v3), with its donation link.
     "supportTheDev": "Built on Absorb",
-    "buyMeACoffee": "Athenaeum is a modified copy of the Absorb app. Buy its developer a coffee",
+    # Also credits the icon families that ask for it (scripts/stacks/icons/LICENSES.md).
+    "buyMeACoffee": "Athenaeum is a modified copy of the Absorb app. Buy its developer a coffee. "
+    "Icons include Solar by 480 Design and Font Awesome Free (CC BY 4.0).",
     # Sign-in has no server picker to point at (lib/stacks/signin).
     "authServerIsAudiobookshelf": f"This is an Audiobookshelf server. This app only signs in to {SERVER_NAME} servers.",
     "smartScopeUnsupportedRule": f"This rule can only be changed on the {SERVER_NAME} website. It's kept as it is.",
