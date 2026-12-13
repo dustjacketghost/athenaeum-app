@@ -91,11 +91,12 @@ class FinishedRatingAsker {
       // Unreachable for now: kept for the next time the app comes back.
       if (rating.failed) return;
       final name = rating.shown == null ? await title(bookId) : '';
-      final shown = context();
-      if (shown == null || !shown.mounted || !onScreen()) return;
+      if (!(context()?.mounted ?? false) || !onScreen()) return;
       asked.add(bookId);
       await _save((await _waiting()).where((e) => e.id != bookId).toList());
       if (rating.shown != null) continue;
+      final shown = context();
+      if (shown == null || !shown.mounted) return;
       try {
         await ask(shown, rating, name);
       } catch (e) {
