@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'stacks/listening/where_was_i.dart';
+import 'stacks/rating/finished_rating_offer.dart';
 import 'dart:io';
 import 'dart:ui';
 // Flutter 3.44 moved CupertinoPageTransitionsBuilder from material.dart to
@@ -266,6 +267,7 @@ void main(List<String> args) async {
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
   ReadListenSync.instance.start();
   WhereWasI.instance.start();
+  FinishedRatingOffer.instance.start();
   Previously.instance.start();
   SceneSkip.instance.start();
   WindowsMediaControls.instance.start();
