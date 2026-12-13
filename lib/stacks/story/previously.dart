@@ -108,6 +108,7 @@ class FileRecapPlayer implements RecapPlayer {
   late final String _name = 'athenaeum_voice_${_files++}.mp3';
   ja.AudioPlayer? _player;
   StreamSubscription<ja.PlayerState>? _sub;
+  File? _file;
   int _generation = 0;
 
   @override
@@ -115,7 +116,7 @@ class FileRecapPlayer implements RecapPlayer {
     await stop();
     final mine = _generation;
     final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/$_name');
+    final file = _file = File('${dir.path}/$_name');
     await file.writeAsBytes(mp3, flush: true);
     if (mine != _generation) return;
     final player = _player = ja.AudioPlayer();
@@ -151,6 +152,12 @@ class FileRecapPlayer implements RecapPlayer {
     _player = null;
     await player?.stop();
     await player?.dispose();
+    // Each player has its own file, so none is left behind in the cache.
+    final file = _file;
+    _file = null;
+    try {
+      await file?.delete();
+    } on FileSystemException catch (_) {}
   }
 }
 

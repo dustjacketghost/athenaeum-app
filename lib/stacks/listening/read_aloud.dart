@@ -17,11 +17,17 @@ class PhoneSpeaker implements Speaker {
   PhoneSpeaker({Future<double> Function()? speed}) : speed = speed ?? RecapSpeed.get;
 
   FlutterTts? _tts;
+  int _generation = 0;
 
   @override
   Future<void> speak(String text, {required void Function() onDone}) async {
+    final mine = ++_generation;
     final tts = _tts ??= FlutterTts();
-    await tts.setSpeechRate(phoneSpeechRate(await speed()));
+    final rate = phoneSpeechRate(await speed());
+    if (mine != _generation) return;
+    await tts.setSpeechRate(rate);
+    // A stop while the speed was being set must not be followed by speech.
+    if (mine != _generation) return;
     tts.setCompletionHandler(onDone);
     tts.setCancelHandler(onDone);
     tts.setErrorHandler((_) => onDone());
@@ -29,7 +35,10 @@ class PhoneSpeaker implements Speaker {
   }
 
   @override
-  Future<void> stop() async => _tts?.stop();
+  Future<void> stop() async {
+    _generation++;
+    await _tts?.stop();
+  }
 }
 
 /// Dawson's Stacks: reads a recap or an answer aloud with the server's voice,

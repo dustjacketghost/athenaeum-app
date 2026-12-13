@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:absorb/stacks/listening/listening_help.dart';
 import 'package:absorb/stacks/listening/listening_help_sheet.dart';
 import 'package:absorb/stacks/listening/read_aloud.dart';
@@ -144,5 +146,24 @@ void main() {
     expect(done, 3);
     await speaker.stop();
     expect(calls.where((c) => c == 'stop'), hasLength(1));
+  });
+
+  testWidgets('a stop while the phone voice is getting its speed says nothing', (tester) async {
+    final calls = <String>[];
+    const channel = MethodChannel('flutter_tts');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      return 1;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+
+    final speed = Completer<double>();
+    final speaker = PhoneSpeaker(speed: () => speed.future);
+    final speaking = speaker.speak('Hello there', onDone: () {});
+    await speaker.stop();
+    speed.complete(1.0);
+    await speaking;
+    expect(calls, isNot(contains('speak')));
+    expect(calls, isNot(contains('setSpeechRate')));
   });
 }
