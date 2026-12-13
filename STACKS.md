@@ -68,6 +68,27 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   to add one, list it in `scripts/stacks/make_site_icons.py` and run it. Rating
   stars stay Material's filled star. Lucide is ISC licensed
   (https://lucide.dev/license).
+- **Chosen icons everywhere** (2026-12-12). Every icon the app draws is now
+  one Hads chose on the Icon picks page: an icon the website also has uses the
+  website's choice (Huge Icons as the base, with Solar, IconOven and others),
+  and the app-only icons use their own picks. No Dart file names a different
+  icon. Instead `scripts/stacks/swap_icons.py` runs in the build, just before
+  the app is built, and redraws the glyphs inside the three icon fonts the
+  build packs into the app: Flutter's Material icons, Lucide, and
+  `athenaeum_icons.ttf`. The first two belong to the build tools, so the build
+  puts them back afterwards. `scripts/stacks/icons/choices.json` lists which icon
+  name gets which drawing (540 names; one not listed stays as it is, so a new
+  icon from Absorb shows as Material until it gets a choice) and
+  `outlines.json` holds the drawings as filled outlines, made ahead of time by
+  `make_icon_outlines.py` so the build downloads no icons. Line icons are
+  drawn at one weight (1.5 on a 24 box) and at their natural size. The filled
+  star, heart, bookmark and dot stay solid, since the app uses them to show
+  that something is on. Not changed: the launcher icons and the pictures
+  Android itself draws (notification, home screen widgets, Android Auto). The
+  families and their licenses are in `scripts/stacks/icons/LICENSES.md`;
+  Settings credits Solar and Font Awesome in the "Built on Absorb" card. To
+  change an icon, edit `choices.json`, run `make_icon_outlines.py` (its first
+  lines say how) and commit both files.
 - **Explicit books** (2026-12-11). Books the website flags Explicit show a small
   red "E" just before their title (library, home, search, series, collections,
   playlists, book details) instead of on the cover; Settings > Library > "Show
