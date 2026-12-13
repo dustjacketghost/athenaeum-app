@@ -35,7 +35,7 @@ than 1.5 (on a 24 box) were thinned to 1.5.
 | Phosphor | Phosphor Icons | https://github.com/phosphor-icons/core | MIT |
 | Cuida Icons | Sysvale | https://github.com/Sysvale/cuida-icons | Apache 2.0 |
 | Carbon | IBM | https://github.com/carbon-design-system/carbon | Apache 2.0 |
-| css.gg | Astrit | https://github.com/astrit/css.gg | MIT |
+| css.gg | Astrit | https://github.com/astrit/css.gg | MIT (up to version 2.1.1) |
 | andrsrxn/icons | Andrés Raxón | https://github.com/andrsrxn/icons | MIT |
 | IconPark Outline | ByteDance | https://github.com/bytedance/IconPark | Apache 2.0 |
 | Reicon | REICON | https://github.com/dqev/reicon | MIT |
@@ -45,8 +45,16 @@ Solar and Font Awesome Free are licensed under Creative Commons Attribution 4.0
 International (https://creativecommons.org/licenses/by/4.0/). The app credits
 both in Settings, in the "Built on Absorb" card.
 
-The MIT, ISC and Apache 2.0 families are copyright their authors above and are
-used under those licenses (https://opensource.org/license/mit,
-https://opensource.org/license/isc-license-txt,
-https://www.apache.org/licenses/LICENSE-2.0). The WordPress icon is used under
-the GNU GPL, which this app is also licensed under (see LICENSE).
+`NOTICES.txt` holds each family's own copyright line and license text, taken
+from the family's own project (for css.gg, from version 2.1.1, the last one
+published under the MIT license, which has the same drawing). `pubspec.yaml`
+lists that file under `licenses:`, so the build packs it into the app, and
+Settings > Licenses shows it with the licenses of the app's other parts. The
+WordPress icon is used under the GNU GPL version 3, which this app is also
+licensed under (see LICENSE).
+
+When a new family is chosen, add its entry to `NOTICES.txt`. Entries are named
+`Icons: <family> (<Iconify prefix>)`, start with their names, then a blank
+line, then the text, and are separated by a line of 80 hyphens (the layout
+Flutter reads). `test/stacks/icon_notices_test.dart` fails until every family
+in `choices.json` has one.

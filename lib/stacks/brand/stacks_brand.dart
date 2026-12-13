@@ -52,3 +52,29 @@ class StacksLogo extends StatelessWidget {
         ),
       );
 }
+
+/// Opens Flutter's list of licenses for everything the app is built from.
+/// The icon families' own texts are in it: pubspec.yaml adds
+/// scripts/stacks/icons/NOTICES.txt to that list.
+class StacksLicensesCard extends StatelessWidget {
+  const StacksLicensesCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    return Card(
+      color: cs.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        leading: Icon(Icons.description_outlined, color: cs.onSurfaceVariant),
+        title: const Text('Licenses'),
+        subtitle: Text('The icons, fonts and code this app is built from',
+            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+        trailing: Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
+        onTap: () => showLicensePage(context: context, applicationName: stacksAppName),
+      ),
+    );
+  }
+}
