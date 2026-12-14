@@ -1,6 +1,7 @@
 // Athenaeum: the website dashboard on the app's Home screen. A greeting, the
-// Reading Streak as a banner, and the other widgets as small tiles two to a
-// row. Tapping a tile opens the website's full card in a sheet.
+// Reading Streak as a banner, and the other widgets as tiles: small ones two
+// to a row, wide and large ones across the whole row. Tapping a tile opens the
+// website's full card in a sheet; pressing and holding one changes its size.
 
 import 'dart:async';
 
@@ -285,6 +286,9 @@ class _StacksDashboardState extends State<StacksDashboard> {
           loadFailed: _failed,
           source: widget.source,
           onChanged: _load,
+          size: _prefs.sizeOf(type),
+          onSize: dashboardWidgetResizable(type) ? (size) => _prefs.setSize(type, size) : null,
+          onHide: () => _prefs.hide(type),
         );
 
     final rows = <Widget>[];
@@ -295,7 +299,7 @@ class _StacksDashboardState extends State<StacksDashboard> {
     }
 
     for (final type in visible) {
-      if (type == DashboardWidgetType.readingStreak) {
+      if (!dashboardWidgetResizable(type) || _prefs.sizeOf(type) != DashboardWidgetSize.small) {
         flush();
         rows.add(tile(type));
       } else if (waiting == null) {

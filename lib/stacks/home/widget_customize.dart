@@ -1,5 +1,5 @@
 // Athenaeum: the Widgets tab of Home's Customize sheet. The same drag and eye
-// rows as the shelves list, for the dashboard widgets.
+// rows as the shelves list, for the dashboard widgets, plus each one's size.
 
 import 'dart:async';
 
@@ -21,16 +21,25 @@ class StacksWidgetDraft {
   final DashboardPrefs prefs;
   List<DashboardWidgetType>? _order;
   Set<DashboardWidgetType>? _hidden;
+  Map<DashboardWidgetType, DashboardWidgetSize>? _sizes;
 
   StacksWidgetDraft([DashboardPrefs? prefs]) : prefs = prefs ?? DashboardPrefs.instance;
 
   bool get changed => _order != null;
   List<DashboardWidgetType> get order => List.unmodifiable(_order ?? prefs.order);
   Set<DashboardWidgetType> get hidden => Set.unmodifiable(_hidden ?? prefs.hidden);
+  DashboardWidgetSize sizeOf(DashboardWidgetType type) =>
+      _sizes == null ? prefs.sizeOf(type) : _sizes![type] ?? DashboardWidgetSize.small;
 
   void _begin() {
     _order ??= [...prefs.order];
     _hidden ??= {...prefs.hidden};
+    _sizes ??= {...prefs.sizes};
+  }
+
+  void resize(DashboardWidgetType type, DashboardWidgetSize size) {
+    _begin();
+    _sizes![type] = size;
   }
 
   void move(int from, int to) {
@@ -46,10 +55,11 @@ class StacksWidgetDraft {
   void reset() {
     _order = [...dashboardDefaultOrder];
     _hidden = {...dashboardDefaultHidden};
+    _sizes = {};
   }
 
   Future<void> save() async {
-    if (changed) await prefs.save(_order!, _hidden!);
+    if (changed) await prefs.save(_order!, _hidden!, sizes: _sizes);
   }
 }
 
@@ -148,6 +158,13 @@ class _StacksWidgetCustomizeListState extends State<StacksWidgetCustomizeList> {
             title: Text(meta.name,
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: isHidden ? cs.onSurface.withValues(alpha: 0.35) : cs.onSurface)),
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (dashboardWidgetResizable(type))
+                _SizeButton(
+                  key: Key('customize-widget-size-${type.id}'),
+                  size: draft.sizeOf(type),
+                  faded: isHidden,
+                  onChanged: (size) => setState(() => draft.resize(type, size)),
+                ),
               GestureDetector(
                 key: Key('customize-widget-eye-${type.id}'),
                 onTap: () => setState(() => draft.toggle(type)),
@@ -167,6 +184,45 @@ class _StacksWidgetCustomizeListState extends State<StacksWidgetCustomizeList> {
           ),
         );
       },
+    );
+  }
+}
+
+/// The row's size, as a small chip that opens the three choices.
+class _SizeButton extends StatelessWidget {
+  final DashboardWidgetSize size;
+  final bool faded;
+  final ValueChanged<DashboardWidgetSize> onChanged;
+  const _SizeButton({super.key, required this.size, required this.faded, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return PopupMenuButton<DashboardWidgetSize>(
+      tooltip: 'Widget size',
+      initialValue: size,
+      onSelected: onChanged,
+      itemBuilder: (_) => [
+        for (final s in DashboardWidgetSize.values)
+          PopupMenuItem(
+            key: Key('customize-size-option-${s.id}'),
+            value: s,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(s.label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+              Text(s.note, style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+            ]),
+          ),
+      ],
+      child: Container(
+        margin: const EdgeInsets.only(right: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: cs.primary.withValues(alpha: faded ? 0.05 : 0.12),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(size.label,
+            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: cs.primary.withValues(alpha: faded ? 0.4 : 1))),
+      ),
     );
   }
 }
