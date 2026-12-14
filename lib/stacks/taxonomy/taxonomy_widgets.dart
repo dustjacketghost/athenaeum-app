@@ -46,14 +46,28 @@ Color ageGroupColor(Color accent, int slot, Brightness brightness) {
 
 /// A book's age group as a coloured pill (book details). Shows nothing when
 /// the book has none or the list hasn't loaded yet.
-class AgeGroupBadge extends StatelessWidget {
+class AgeGroupBadge extends StatefulWidget {
   const AgeGroupBadge({super.key, required this.ageGroupId, required this.accent});
 
   final Object? ageGroupId;
   final Color accent;
 
   @override
+  State<AgeGroupBadge> createState() => _AgeGroupBadgeState();
+}
+
+class _AgeGroupBadgeState extends State<AgeGroupBadge> {
+  @override
+  void initState() {
+    super.initState();
+    // A book with no genres or tags never builds the section that loads the saved modes.
+    TaxonomyDisplay.ensureLoaded();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final ageGroupId = widget.ageGroupId;
+    final accent = widget.accent;
     return ValueListenableBuilder<List<AgeGroup>>(
       valueListenable: AgeGroupMemory.groups,
       builder: (context, _, __) {
@@ -270,6 +284,7 @@ class _GenrePill extends StatelessWidget {
     return Semantics(
       label: name,
       button: onTap != null,
+      onTap: onTap,
       excludeSemantics: true,
       child: mode.showsText
           ? GestureDetector(onTap: onTap, child: child)

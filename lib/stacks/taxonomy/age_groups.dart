@@ -42,6 +42,8 @@ class AgeGroupMemory {
   static Future<void> ensureLoaded(ApiService? api) {
     if (api is! BookOrbitApiService) return Future.value();
     if (identical(_loadedFor, api)) return _loading ?? Future.value();
+    // Another account or server: its age group ids mean something else.
+    if (_loadedFor != null) groups.value = const [];
     _loadedFor = api;
     return _loading = _load(api);
   }
