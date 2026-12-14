@@ -46,7 +46,7 @@ String? statedLanguageCode(String? value) {
   if (named != null) return named;
   final subtag = text.split(RegExp(r'[-_]')).first;
   if (_noLanguage.contains(subtag)) return null;
-  if (RegExp(r'^[a-z]{2}$').hasMatch(subtag)) return subtag;
+  if (requestLanguageNames.containsKey(subtag) || _threeLetterCodes.containsValue(subtag)) return subtag;
   return _threeLetterCodes[subtag];
 }
 

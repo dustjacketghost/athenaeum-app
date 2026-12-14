@@ -25,6 +25,8 @@ void main() {
       expect(statedLanguageCode(null), isNull);
       expect(statedLanguageCode('und'), isNull);
       expect(statedLanguageCode('Klingonish'), isNull);
+      expect(statedLanguageCode('xx'), isNull);
+      expect(workLanguage(['xx'], 'en'), WorkLanguage.unknown);
     });
   });
 
