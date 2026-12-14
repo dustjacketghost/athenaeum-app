@@ -166,7 +166,7 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   name ("Good afternoon, Hads") and shows the website's dashboard widgets: the
   Reading Streak as a banner, the others as small tiles two to a row. Tapping a
   tile opens its fuller card, where the yearly reading goal can be set, books
-  open their details and Out Tuesday opens New Releases. Shelves sit in the
+  open their details and Out Tuesday opens Book Requests. Shelves sit in the
   website's bordered panels with its icons and a count. Customize Home has a
   Widgets tab beside Shelves to show, hide and reorder them; the choices stay
   on the phone per account, apart from the website's. The numbers come from the
@@ -180,6 +180,12 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   a widget to pick its size or hide it, or use the size chip in Customize Home's
   Widgets tab. Sizes are kept with the other widget choices on the phone; the
   website's widgets have fixed sizes, so there is nothing to share with it.
+- **Out Tuesday follows Book Requests** (2026-12-14). The Out Tuesday widget
+  lists the books you requested or follow on Book Requests that come out on the
+  coming Tuesday (today on a Tuesday), with "In library" once a book has
+  arrived, and its button opens My requests. It reads the same widget from the
+  server, so it needs the website change that made the switch (website PR #220);
+  an older server still sends New Releases books.
 - **"Previously..." before later books** (2026-12-10). Starting book 2 or later of
   a series from the beginning pauses it and reads the series recap aloud (the
   story so far, else the nearest earlier book's recap), then carries on. Skip

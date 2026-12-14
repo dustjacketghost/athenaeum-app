@@ -13,7 +13,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../services/api_service.dart';
 import '../../widgets/book_detail_sheet.dart';
-import '../releases/new_releases_hold.dart';
+import '../../screens/book_requests_screen.dart';
 import 'dashboard_prefs.dart';
 import 'dashboard_tiles.dart';
 import 'dashboard_widgets.dart';
@@ -29,7 +29,7 @@ class DashboardSource {
   /// Names the server and account, so a cover kept on the phone is never shown for another one.
   final String? cacheScope;
   final void Function(BuildContext context, int bookId)? openBook;
-  final void Function(BuildContext context)? openNewReleases;
+  final void Function(BuildContext context)? openRequests;
 
   const DashboardSource({
     required this.load,
@@ -39,7 +39,7 @@ class DashboardSource {
     this.headers = const {},
     this.cacheScope,
     this.openBook,
-    this.openNewReleases,
+    this.openRequests,
   });
 
   factory DashboardSource.of(BookOrbitApiService api, {String? cacheScope}) => DashboardSource(
@@ -50,7 +50,7 @@ class DashboardSource {
         headers: api.mediaHeaders,
         cacheScope: cacheScope,
         openBook: (context, id) => showBookDetailSheet(context, '$id'),
-        openNewReleases: (context) => StacksNewReleasesHold.open(context, api),
+        openRequests: (context) => BookRequestsScreen.open(context, openList: true),
       );
 }
 
@@ -268,7 +268,7 @@ class _StacksDashboardState extends State<StacksDashboard> {
   }
 
   bool _shown(DashboardWidgetType type) {
-    // No New Releases access: the server answers null, and the website hides the card.
+    // No book request access: the server answers null, and the website hides the card.
     if (type != DashboardWidgetType.upcomingReleases) return true;
     final r = _results[type];
     return r == null || r.failed || r.data != null;

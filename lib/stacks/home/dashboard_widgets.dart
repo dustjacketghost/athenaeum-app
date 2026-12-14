@@ -301,7 +301,9 @@ class UpcomingRelease {
   final String? coverUrl;
   final bool ebook;
   final bool audiobook;
-  final bool requested;
+
+  /// Every format listed has already arrived in the library.
+  final bool available;
   const UpcomingRelease({
     required this.id,
     this.title = '',
@@ -309,7 +311,7 @@ class UpcomingRelease {
     this.coverUrl,
     this.ebook = false,
     this.audiobook = false,
-    this.requested = false,
+    this.available = false,
   });
 
   factory UpcomingRelease.fromJson(Map<String, dynamic> j) {
@@ -321,7 +323,7 @@ class UpcomingRelease {
       coverUrl: _strOrNull(j['coverUrl']),
       ebook: formats.contains('ebook'),
       audiobook: formats.contains('audiobook'),
-      requested: j['state'] == 'requested',
+      available: j['available'] == true,
     );
   }
 }

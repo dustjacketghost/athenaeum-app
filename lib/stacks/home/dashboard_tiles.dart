@@ -513,7 +513,7 @@ class DashboardTile extends StatelessWidget {
         );
 
       case UpcomingReleasesData d:
-        if (d.items.isEmpty) return empty('Nothing you follow comes out this Tuesday.');
+        if (d.items.isEmpty) return empty('None of your requests come out this Tuesday.');
         final day = dashboardReleaseDay(d.date, DateTime.now());
         final shown = d.items.take(3).toList();
         final more = d.total > shown.length ? d.total - shown.length : d.items.length - shown.length;
@@ -531,22 +531,22 @@ class DashboardTile extends StatelessWidget {
                 ),
                 if (item.ebook) Padding(padding: const EdgeInsets.only(left: 6), child: Icon(LucideIcons.bookOpen, size: 14, color: cs.onSurfaceVariant)),
                 if (item.audiobook) Padding(padding: const EdgeInsets.only(left: 6), child: Icon(LucideIcons.headphones, size: 14, color: cs.onSurfaceVariant)),
-                if (item.requested) Padding(padding: const EdgeInsets.only(left: 6), child: Text('Requested', style: muted.copyWith(color: cs.primary))),
+                if (item.available) Padding(padding: const EdgeInsets.only(left: 6), child: Text('In library', style: muted.copyWith(color: cs.primary))),
               ]),
             );
-        Widget? newReleases(BuildContext? sheet, int moreCount) => source.openNewReleases == null
+        Widget? requests(BuildContext? sheet, int moreCount) => source.openRequests == null
             ? null
             : _SeeAll(
-                moreCount > 0 ? '$moreCount more on New Releases' : 'Open New Releases',
+                moreCount > 0 ? '$moreCount more on Book Requests' : 'Open Book Requests',
                 onPressed: () {
                   if (sheet != null) Navigator.of(sheet).pop();
-                  source.openNewReleases!(context);
+                  source.openRequests!(context);
                 },
               );
         List<Widget> full(BuildContext? sheet) => [
               if (dayText != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: dayText),
               for (final item in d.items) row(item),
-              ?newReleases(sheet, d.moreCount),
+              ?requests(sheet, d.moreCount),
             ];
         final largeItems = d.items.take(_largeBooks).toList();
         return _Content(
@@ -574,7 +574,7 @@ class DashboardTile extends StatelessWidget {
           large: column([
             if (dayText != null) Padding(padding: const EdgeInsets.only(bottom: 4), child: dayText),
             for (final item in largeItems) row(item),
-            ?newReleases(null, (d.total > largeItems.length ? d.total : d.items.length) - largeItems.length),
+            ?requests(null, (d.total > largeItems.length ? d.total : d.items.length) - largeItems.length),
           ]),
           detail: full,
         );
