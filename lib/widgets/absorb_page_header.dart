@@ -3,7 +3,14 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../l10n/app_localizations.dart';
+import '../stacks/brand/brand_line.dart';
+import '../utils/desktop_workspace.dart';
+
 /// Consistent page header used across all screens.
+///
+/// Athenaeum: on phones the app's name sits in a small line over the title,
+/// as it did before Absorb 1.15.1 Beta 7.
 ///
 /// Shows the page title, left-aligned, with optional actions at the far end
 /// of the same line. Designed to be placed inside scrollable content
@@ -21,7 +28,8 @@ class AbsorbPageHeader extends StatelessWidget {
   final Widget? actionsCaption;
 
   /// Athenaeum: shown on its own line under the actions, in place of the
-  /// title (Home's greeting on phones).
+  /// title (Home's greeting on phones). The app's name then sits beside the
+  /// actions instead.
   final Widget? titleWidget;
 
   const AbsorbPageHeader({
@@ -45,6 +53,8 @@ class AbsorbPageHeader extends StatelessWidget {
     final hasActions = headerActions != null && headerActions.isNotEmpty;
     final caption = actionsCaption;
     final hasEnd = hasActions || caption != null;
+    final branded = !isDesktopWorkspace(context);
+    final brandStyle = StacksBrandLine.styleOf(context);
     final titleStyle = tt.headlineMedium?.copyWith(
       fontWeight: FontWeight.w700,
       color: titleColor ?? cs.onSurface,
@@ -63,7 +73,19 @@ class AbsorbPageHeader extends StatelessWidget {
             textDirection: Directionality.of(context),
             textScaler: MediaQuery.textScalerOf(context),
           )..layout();
-          final titleWidth = titleWidget != null ? 0.0 : painter.width;
+          var titleWidth = painter.width;
+          if (titleWidget != null) {
+            final brand = TextPainter(
+              text: TextSpan(
+                  text: branded ? AppLocalizations.of(context)!.appTitle : '',
+                  style: brandStyle),
+              maxLines: 1,
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+            )..layout();
+            titleWidth = brand.width;
+            brand.dispose();
+          }
           final titleLine = math.max(painter.height, 32.0);
           // The letters sit below the middle of their line, by an amount
           // that depends on the font, so what is beside the title centers
@@ -98,7 +120,13 @@ class AbsorbPageHeader extends StatelessWidget {
                 constraints: BoxConstraints.tightFor(height: titleLine)
                     .copyWith(maxWidth: titleRoom),
                 child: titleWidget != null
-                    ? const SizedBox.shrink()
+                    ? (branded
+                        ? const Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            widthFactor: 1,
+                            child: StacksBrandLine(),
+                          )
+                        : const SizedBox.shrink())
                     : FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: AlignmentDirectional.centerStart,
@@ -140,11 +168,18 @@ class AbsorbPageHeader extends StatelessWidget {
             ],
           );
           final below = titleWidget;
-          if (below == null) return row;
+          if (below != null) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [row, const SizedBox(height: 4), below],
+            );
+          }
+          if (!branded) return row;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
-            children: [row, const SizedBox(height: 4), below],
+            children: [const StacksBrandLine(), const SizedBox(height: 4), row],
           );
         },
       ),
