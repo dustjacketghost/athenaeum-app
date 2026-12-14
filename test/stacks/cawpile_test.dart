@@ -6,6 +6,7 @@ import 'package:absorb/stacks/rating/cawpile_widgets.dart';
 import 'package:absorb/stacks/rating/my_rating_display.dart';
 import 'package:absorb/stacks/rating/personal_rating.dart';
 import 'package:absorb/stacks/rating/personal_rating_card.dart';
+import 'package:absorb/stacks/site_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -251,6 +252,18 @@ void main() {
       expect(find.text('Rate with CAWPILE'), findsNothing);
       expect(find.byKey(const ValueKey('cawpile-pill')), findsOneWidget);
       expect(find.text('6/10'), findsOneWidget);
+    });
+
+    testWidgets('slots show the website icons, not letters', (tester) async {
+      expect(cawpileSlotIcons.keys, cawpileSlots);
+      expect(cawpileSlotIcons.values.toSet(), hasLength(cawpileSlots.length));
+      expect(cawpileSlotIcons.values.map((icon) => icon.fontFamily), everyElement(SiteIcons.bookOpen.fontFamily));
+      await pumpLine(tester, FakeCawpile(FakeRating('ten')));
+      final chip = find.byKey(const ValueKey('cawpile-chip'));
+      for (final icon in cawpileSlotIcons.values) {
+        expect(find.descendant(of: chip, matching: find.byIcon(icon)), findsOneWidget);
+      }
+      expect(find.descendant(of: chip, matching: find.text('C')), findsNothing);
     });
 
     testWidgets('the sheet switches to non-fiction names and explains each one', (tester) async {

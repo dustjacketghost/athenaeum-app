@@ -123,6 +123,9 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   folding "CAWPILE 6.3" pill shows the seven scores as bars with Edit scores.
   Stars changed by hand get the website's dot and Match CAWPILE. The finished
   prompt offers Rate with CAWPILE too (`lib/stacks/rating/cawpile*.dart`).
+  Each category shows the website's icon instead of its letter (2026-12-14):
+  the seven are `SiteIcons` glyphs (Lucide stand-ins, redrawn as Hads' picks
+  by `swap_icons.py`, the same picks as the website's chip).
 - **Rated / Not rated library filter** (2026-12-10). The library's filter
   list has Rated and Not rated, which ask the server for books with or
   without your personal rating (the server's `rating` rule, `isNotEmpty` /

@@ -14,6 +14,7 @@ the outer edge of the drawing, for the filled star, heart, bookmark and dot.
 Run after changing choices.json, from the repo root:
   pip install fonttools picosvg skia-pathops
   npm pack @iconify/json   (then unpack it)
+  (the athenaeum: icons are the website's client/fork-icons/drawn.json, saved there as athenaeum.json)
   python3 scripts/stacks/make_icon_outlines.py <unpacked folder>/json
 """
 

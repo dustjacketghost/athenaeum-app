@@ -147,4 +147,25 @@ abstract final class SiteIcons {
 
   /// Lucide `fastForward` at 0.66 of its size, for fast_forward_rounded.
   static const IconData fastForward = IconData(0xe02e, fontFamily: _font);
+
+  /// Lucide `drama` at 0.95 of its size, for theater_comedy_rounded.
+  static const IconData drama = IconData(0xe02f, fontFamily: _font);
+
+  /// Lucide `cloudSun` at 0.89 of its size, for wb_cloudy_rounded.
+  static const IconData cloudSun = IconData(0xe030, fontFamily: _font);
+
+  /// Lucide `penLine` at 0.82 of its size, for edit_rounded.
+  static const IconData penLine = IconData(0xe031, fontFamily: _font);
+
+  /// Lucide `signpost` at 0.90 of its size, for signpost_rounded.
+  static const IconData signpost = IconData(0xe032, fontFamily: _font);
+
+  /// Lucide `hatGlasses` at 0.74 of its size, for masks_rounded.
+  static const IconData hatGlasses = IconData(0xe033, fontFamily: _font);
+
+  /// Lucide `puzzle` at 0.95 of its size, for extension_rounded.
+  static const IconData puzzle = IconData(0xe034, fontFamily: _font);
+
+  /// Lucide `smile` at 0.91 of its size, for sentiment_satisfied_rounded.
+  static const IconData smile = IconData(0xe035, fontFamily: _font);
 }
