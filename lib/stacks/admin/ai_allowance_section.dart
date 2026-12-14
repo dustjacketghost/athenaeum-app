@@ -27,8 +27,9 @@ const aiAllowanceMaxDollars = 10000;
 /// Dollars typed by an admin: empty for none, otherwise 0 to the maximum in
 /// cents. Returns false for anything else.
 Object? parseAiDollars(String text, {num max = aiAllowanceMaxDollars}) {
-  final t = text.trim().replaceFirst(RegExp(r'^\$'), '');
-  if (t.isEmpty) return null;
+  final raw = text.trim();
+  if (raw.isEmpty) return null;
+  final t = raw.replaceFirst(RegExp(r'^\$\s*'), '');
   if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(t)) return false;
   final value = double.parse(t);
   return value > max ? false : value;

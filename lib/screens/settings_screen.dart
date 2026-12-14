@@ -2471,7 +2471,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.language_rounded,
                     title: 'Website settings',
                     summary: 'Ratings, requests and sharing',
-                    onTap: () => WebsiteSettingsScreen.open(context, api),
+                    onTap: () => WebsiteSettingsScreen.open(context, api).then((_) => _loadBookRequests()),
                   ),
                   const SizedBox(height: 16),
                 ],

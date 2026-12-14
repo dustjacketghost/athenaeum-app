@@ -94,7 +94,7 @@ void main() {
       expect(parseAiDollars(' 5.50 '), 5.5);
       expect(parseAiDollars('\$3'), 3.0);
       expect(parseAiDollars(''), isNull);
-      for (final bad in ['abc', '-1', '1.234', '10001', '1,5']) {
+      for (final bad in ['abc', '-1', '1.234', '10001', '1,5', '\$', ' \$ ']) {
         expect(parseAiDollars(bad), isFalse, reason: bad);
       }
       expect(parseAiDollars('50000', max: 1000000), 50000.0);
