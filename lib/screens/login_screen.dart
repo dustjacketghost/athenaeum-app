@@ -156,9 +156,10 @@ class _LoginScreenState extends State<LoginScreen>
       setState(() => _backendFromServer = false);
       return;
     }
-    if (found == _backend) return;
+    final allowed = signInBackend(found);
+    if (allowed == _backend) return;
     setState(() {
-      _backend = found!;
+      _backend = allowed;
       _oidcConfig = null;
       _loginError = null;
       _apiKeyController.clear();
