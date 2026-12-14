@@ -64,3 +64,23 @@ WorkLanguage workLanguage(Iterable<String> stated, String? requested) {
   }
   return other ? WorkLanguage.other : WorkLanguage.unknown;
 }
+
+/// The works to list for [requested], and how many were held back for
+/// being in another language. [showOthers] lists them all, still counting.
+({List<T> shown, int hidden}) filterByLanguage<T>(
+  List<T> works,
+  Iterable<String> Function(T work) languagesOf,
+  String? requested, {
+  bool showOthers = false,
+}) {
+  final shown = <T>[];
+  var hidden = 0;
+  for (final work in works) {
+    if (workLanguage(languagesOf(work), requested) == WorkLanguage.other) {
+      hidden++;
+      if (!showOthers) continue;
+    }
+    shown.add(work);
+  }
+  return (shown: shown, hidden: hidden);
+}

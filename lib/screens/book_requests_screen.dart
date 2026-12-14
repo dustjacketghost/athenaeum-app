@@ -17,7 +17,7 @@ import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../services/book_requests.dart';
 import '../services/bookorbit_match.dart';
-import '../stacks/account/request_languages.dart';
+import '../stacks/requests/other_languages_notice.dart';
 import '../stacks/requests/request_format_policy.dart';
 import '../stacks/requests/request_language_filter.dart';
 import '../stacks/requests/stacks_request_row.dart';
@@ -709,10 +709,9 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
     final tt = Theme.of(context).textTheme;
     final allWorks = groupRequestResults(_results, _kind);
     final language = _pinnedLanguage ?? Localizations.localeOf(context).languageCode;
-    bool inOtherLanguage(BookRequestWork w) =>
-        workLanguage(w.records.map((r) => r.language), language) == WorkLanguage.other;
-    final otherLanguageCount = allWorks.where(inOtherLanguage).length;
-    final works = _showOtherLanguages ? allWorks : allWorks.where((w) => !inOtherLanguage(w)).toList();
+    final filtered =
+        filterByLanguage(allWorks, (w) => w.records.map((r) => r.language), language, showOthers: _showOtherLanguages);
+    final works = filtered.shown;
 
     InputDecoration field(String label) => InputDecoration(
           labelText: label,
@@ -777,31 +776,15 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
           child: Text(l.breqNoResults,
               textAlign: TextAlign.center, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
         ),
-      if (otherLanguageCount > 0) _otherLanguagesNotice(cs, tt, otherLanguageCount, language),
+      if (filtered.hidden > 0)
+        OtherLanguagesNotice(
+          count: filtered.hidden,
+          language: language,
+          showing: _showOtherLanguages,
+          onToggle: () => setState(() => _showOtherLanguages = !_showOtherLanguages),
+        ),
       for (final work in works) _workRow(context, work),
     ]);
-  }
-
-  /// Says how many results are hidden for being in another language, with a
-  /// way to see them anyway.
-  Widget _otherLanguagesNotice(ColorScheme cs, TextTheme tt, int count, String language) {
-    final results = count == 1 ? '1 result' : '$count results';
-    final name = requestLanguageName(statedLanguageCode(language) ?? language);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(children: [
-        Expanded(
-          child: Text(
-            _showOtherLanguages ? 'Including $results not in $name.' : '$results not in $name hidden.',
-            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-          ),
-        ),
-        TextButton(
-          onPressed: () => setState(() => _showOtherLanguages = !_showOtherLanguages),
-          child: Text(_showOtherLanguages ? 'Hide' : 'Show'),
-        ),
-      ]),
-    );
   }
 
   /// A format's state as a tag, or null while nothing is known about it.
