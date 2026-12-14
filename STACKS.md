@@ -57,6 +57,12 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   colors across the app use the website's set (`lucide_icons_flutter`).
   Settings > Library > "Show reading status badge" turns it off
   (`lib/stacks/status/cover_status_badge.dart`).
+- **Edit or delete a read** (2026-12-14). Tapping an attempt on a book's
+  Reading log opens a sheet to change its start and end dates and its outcome,
+  or delete it, as the pencil and bin on the website's Reading log do
+  (`lib/stacks/status/attempt_editor.dart`). Delete shows only to accounts
+  that may edit book details, as on the website. The book's status is asked
+  again afterwards, since deleting its only finished read takes it off Read.
 - **Website icons on the Athenaeum screens** (2026-12-11). The screens this
   fork adds (New Releases, requests, series, ratings, story guides, recaps,
   Reading and Listening help, Year in Review) and its entries in Settings, the

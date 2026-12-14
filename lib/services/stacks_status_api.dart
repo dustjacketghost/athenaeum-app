@@ -23,6 +23,41 @@ extension StacksStatusApi on BookOrbitApiService {
     return d;
   }
 
+  /// Changes a read's dates or outcome, as the pencil on the website's
+  /// Reading log does. Returns the book's status afterwards.
+  Future<String?> stacksUpdateAttempt(String bookId, int attemptId, Map<String, dynamic> patch) => _stacks(() async {
+        await _boPatch('/books/$bookId/reading-attempts/$attemptId', patch);
+        return _stacksStatusAfterAttemptChange(bookId);
+      });
+
+  /// Deletes a read, as the bin on the website's Reading log does. Returns
+  /// the book's status afterwards.
+  Future<String?> stacksDeleteAttempt(String bookId, int attemptId) => _stacks(() async {
+        await _boDelete('/books/$bookId/reading-attempts/$attemptId');
+        return _stacksStatusAfterAttemptChange(bookId);
+      });
+
+  /// The website shows the bin only to accounts that may edit book details.
+  Future<bool> stacksMayDeleteAttempts() => _can('library_edit_metadata');
+
+  /// A changed read can move the book's status on the server (deleting its
+  /// only finished read takes it off Read), so the status is asked again.
+  /// Null when the server could not say.
+  Future<String?> _stacksStatusAfterAttemptChange(String bookId) async {
+    final account = ReadStatusMemory.accountKey();
+    _forgetProgress(bookId);
+    try {
+      final status = ((await _detail(bookId, fresh: true))['readStatus'] as Map?)?['status'];
+      final now = status is String && status.isNotEmpty ? status : 'unread';
+      ReadStatusMemory.remember(bookId, now, account: account, fetched: true, fresh: true);
+      return now;
+    } catch (_) {
+      // The change went through: only the status to show is unknown.
+      ReadStatusMemory.forget(bookId, account: account);
+      return null;
+    }
+  }
+
   @visibleForTesting
   static Map<String, dynamic>? stacksCachedDetail(String itemId) => BookOrbitApiService._details[itemId];
 
