@@ -5,6 +5,8 @@ import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../services/bookorbit_admin.dart';
+import '../stacks/admin/ai_settings_screen.dart';
+import '../stacks/admin/fork_permissions.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/overlay_toast.dart';
 import 'bookorbit_api_key_settings_screen.dart';
@@ -116,6 +118,13 @@ class _BookOrbitAdminScreenState extends State<BookOrbitAdminScreen> {
                 subtitle: l.boReqSettingsSubtitle,
                 onTap: () => _open(const BookOrbitRequestSettingsScreen()),
               ),
+            if (access?.manageAppSettings == true)
+              _HubTile(
+                icon: Icons.auto_awesome_rounded,
+                title: 'AI',
+                subtitle: 'Turn AI features on or off and set the monthly budget',
+                onTap: () => _open(const AiSettingsScreen()),
+              ),
             if (access?.manageBookDock == true)
               _HubTile(
                 icon: Icons.inbox_rounded,
@@ -191,7 +200,7 @@ String boPermissionGroupLabel(AppLocalizations l, String key) => switch (key) {
       'dock' => l.boPermGroupDock,
       'email' => l.boPermGroupEmail,
       'admin' => l.boPermGroupAdmin,
-      _ => key,
+      _ => stacksPermissionGroupLabel(key) ?? key,
     };
 
 String boPermissionLabel(AppLocalizations l, String permission) => switch (permission) {
@@ -224,7 +233,7 @@ String boPermissionLabel(AppLocalizations l, String permission) => switch (permi
       'view_user_activity' => l.boPermViewUserActivity,
       'view_audit_log' => l.boPermViewAuditLog,
       'manage_app_settings' => l.boPermManageAppSettings,
-      _ => permission,
+      _ => stacksPermissionLabel(permission) ?? permission,
     };
 
 /// A stand-in for BookOrbit's library icon (a Lucide name).

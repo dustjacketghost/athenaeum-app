@@ -29,14 +29,18 @@ class BoPermissionPicker extends StatelessWidget {
     final l = AppLocalizations.of(context)!;
     final limit = only;
     final all = limit == null ? boAllPermissions : boAllPermissions.where(limit.contains).toSet();
+    // Restrictions such as Athenaeum's explicit-content block aren't in the
+    // groups; a preset keeps them as they are.
+    final kept = selected.difference(boAllPermissions);
+    final picked = selected.intersection(boAllPermissions);
     Widget preset(String label, Set<String> perms) {
-      final on = selected.length == perms.length && selected.containsAll(perms);
+      final on = picked.length == perms.length && picked.containsAll(perms);
       return Padding(
         padding: const EdgeInsets.only(right: 8),
         child: ChoiceChip(
           label: Text(label),
           selected: on,
-          onSelected: enabled ? (_) => onChanged({...perms}) : null,
+          onSelected: enabled ? (_) => onChanged({...perms, ...kept}) : null,
         ),
       );
     }
