@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -58,6 +59,17 @@ class _Client implements VoicePickerClient {
   Future<Uint8List> sample(TtsVoiceOption voice) async {
     sampled.add(voice);
     return Uint8List.fromList([1, 2, 3]);
+  }
+}
+
+class _SlowClient extends _Client {
+  final Future<void> gate;
+  _SlowClient(super.list, this.gate);
+
+  @override
+  Future<void> choose(TtsVoiceOption? voice) async {
+    chosen.add(voice);
+    await gate;
   }
 }
 
@@ -206,6 +218,22 @@ void main() {
     await tester.tap(find.text('Same as my read-aloud voice'));
     await tester.pumpAndSettle();
     expect(again.chosen, [null]);
+  });
+
+  testWidgets('saves even the voice marked current, and Back waits while saving', (tester) async {
+    final gate = Completer<void>();
+    final client = _SlowClient([_alloy], gate.future);
+    await _open(tester, client, _Player());
+    await tester.tap(find.text('Alloy'));
+    await tester.pump();
+    expect(client.chosen, [_alloy]);
+    final popped = await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(popped, isTrue);
+    expect(find.text('Alloy'), findsOneWidget);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('open'), findsOneWidget);
   });
 
   testWidgets('says so when saving fails and stays open', (tester) async {

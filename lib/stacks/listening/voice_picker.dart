@@ -173,12 +173,8 @@ class _VoicePickerScreenState extends State<VoicePickerScreen> {
   Future<void> _chooseSame() => _choose(null);
 
   Future<void> _choose(TtsVoiceOption? voice) async {
+    // Saved even when it looks current: another device may have changed it since this list opened.
     if (_saving != null) return;
-    final unchanged = voice == null ? !widget.current.own : _isCurrent(voice);
-    if (unchanged) {
-      Navigator.of(context).pop(false);
-      return;
-    }
     setState(() => _saving = voice ?? _sameKey);
     try {
       await widget.client.choose(voice);
@@ -194,6 +190,7 @@ class _VoicePickerScreenState extends State<VoicePickerScreen> {
   Future<void> _sample(TtsVoiceOption voice) async {
     final mine = ++_sampleGeneration;
     await _player.stop();
+    if (!mounted || mine != _sampleGeneration) return;
     if (identical(_sampling, voice)) {
       setState(() {
         _sampling = null;
@@ -233,9 +230,13 @@ class _VoicePickerScreenState extends State<VoicePickerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Voice')),
-      body: _body(context),
+    // A save finishing after Back would leave Settings showing the old voice.
+    return PopScope(
+      canPop: _saving == null,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Voice')),
+        body: _body(context),
+      ),
     );
   }
 
