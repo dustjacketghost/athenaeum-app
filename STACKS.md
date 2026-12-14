@@ -157,6 +157,13 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   server's `POST /dashboard/widgets/batch`, so they match the website
   (`lib/stacks/home/`, hooks in `home_screen.dart`, `home_section.dart`,
   `home_customize_sheet.dart` and `absorb_page_header.dart`).
+- **Home widget sizes** (2026-12-14). Every dashboard widget but the Reading
+  Streak banner can be Small (half the width, the default), Wide (the full
+  width) or Large (the full width and taller, showing more: up to five books in
+  progress with a "See all", every Reading DNA trait, and so on). Press and hold
+  a widget to pick its size or hide it, or use the size chip in Customize Home's
+  Widgets tab. Sizes are kept with the other widget choices on the phone; the
+  website's widgets have fixed sizes, so there is nothing to share with it.
 - **"Previously..." before later books** (2026-12-10). Starting book 2 or later of
   a series from the beginning pauses it and reads the series recap aloud (the
   story so far, else the nearest earlier book's recap), then carries on. Skip

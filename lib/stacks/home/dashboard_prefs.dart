@@ -1,5 +1,6 @@
-// Athenaeum: which dashboard widgets the Home screen shows and in what order.
-// Kept on the phone per account, apart from the website's own choices.
+// Athenaeum: which dashboard widgets the Home screen shows, in what order and
+// at what size. Kept on the phone per account, apart from the website's own
+// choices (the website's widgets have fixed sizes).
 
 import 'dart:convert';
 
@@ -36,6 +37,35 @@ const dashboardDefaultHidden = {
   DashboardWidgetType.longWait,
 };
 
+/// Small is half the width, as two tiles share a row. Wide fills the row.
+/// Large fills the row and shows more, such as several books.
+enum DashboardWidgetSize {
+  small('small', 'Small', 'Half width'),
+  wide('wide', 'Wide', 'Full width'),
+  large('large', 'Large', 'Full width, taller');
+
+  final String id;
+  final String label;
+  final String note;
+  const DashboardWidgetSize(this.id, this.label, this.note);
+
+  static DashboardWidgetSize? fromId(Object? id) {
+    for (final s in values) {
+      if (s.id == id) return s;
+    }
+    return null;
+  }
+}
+
+/// The Reading Streak is always a full-width banner.
+bool dashboardWidgetResizable(DashboardWidgetType type) => type != DashboardWidgetType.readingStreak;
+
+typedef DashboardChoices = ({
+  List<DashboardWidgetType> order,
+  Set<DashboardWidgetType> hidden,
+  Map<DashboardWidgetType, DashboardWidgetSize> sizes,
+});
+
 class DashboardPrefs extends ChangeNotifier {
   DashboardPrefs();
   static final DashboardPrefs instance = DashboardPrefs();
@@ -43,9 +73,12 @@ class DashboardPrefs extends ChangeNotifier {
   String? _scope;
   List<DashboardWidgetType> _order = [...dashboardDefaultOrder];
   Set<DashboardWidgetType> _hidden = {...dashboardDefaultHidden};
+  Map<DashboardWidgetType, DashboardWidgetSize> _sizes = const {};
 
   List<DashboardWidgetType> get order => List.unmodifiable(_order);
   Set<DashboardWidgetType> get hidden => Set.unmodifiable(_hidden);
+  Map<DashboardWidgetType, DashboardWidgetSize> get sizes => Map.unmodifiable(_sizes);
+  DashboardWidgetSize sizeOf(DashboardWidgetType type) => _sizes[type] ?? DashboardWidgetSize.small;
   List<DashboardWidgetType> get visible => [for (final t in _order) if (!_hidden.contains(t)) t];
 
   static String _key(String scope) => 'stacks_dashboard_widgets_$scope';
@@ -60,8 +93,13 @@ class DashboardPrefs extends ChangeNotifier {
     _apply(decodeDashboardPrefs(prefs.getString(_key(scope))));
   }
 
-  Future<void> save(List<DashboardWidgetType> order, Set<DashboardWidgetType> hidden) async {
-    _apply((order: completeDashboardOrder(order), hidden: {...hidden}));
+  /// Leaving out [sizes] keeps the sizes chosen before.
+  Future<void> save(
+    List<DashboardWidgetType> order,
+    Set<DashboardWidgetType> hidden, {
+    Map<DashboardWidgetType, DashboardWidgetSize>? sizes,
+  }) async {
+    _apply((order: completeDashboardOrder(order), hidden: {...hidden}, sizes: _cleanSizes(sizes ?? _sizes)));
     final scope = _scope;
     if (scope == null) return;
     final prefs = await SharedPreferences.getInstance();
@@ -70,16 +108,29 @@ class DashboardPrefs extends ChangeNotifier {
       jsonEncode({
         'order': [for (final t in _order) t.id],
         'hidden': [for (final t in _hidden) t.id],
+        'sizes': {for (final e in _sizes.entries) e.key.id: e.value.id},
       }),
     );
   }
 
-  void _apply(({List<DashboardWidgetType> order, Set<DashboardWidgetType> hidden}) next) {
+  Future<void> setSize(DashboardWidgetType type, DashboardWidgetSize size) =>
+      save(_order, _hidden, sizes: {..._sizes, type: size});
+
+  Future<void> hide(DashboardWidgetType type) => save(_order, {..._hidden, type});
+
+  void _apply(DashboardChoices next) {
     _order = next.order;
     _hidden = next.hidden;
+    _sizes = next.sizes;
     notifyListeners();
   }
 }
+
+/// Small is the default, so only other sizes are kept.
+Map<DashboardWidgetType, DashboardWidgetSize> _cleanSizes(Map<DashboardWidgetType, DashboardWidgetSize> sizes) => {
+      for (final e in sizes.entries)
+        if (e.value != DashboardWidgetSize.small && dashboardWidgetResizable(e.key)) e.key: e.value,
+    };
 
 /// Keeps the saved order and adds any widget it lacks at the end, so a widget
 /// added in a later version still shows up.
@@ -94,16 +145,25 @@ List<DashboardWidgetType> completeDashboardOrder(Iterable<DashboardWidgetType> s
   return order;
 }
 
-({List<DashboardWidgetType> order, Set<DashboardWidgetType> hidden}) decodeDashboardPrefs(String? raw) {
+DashboardChoices decodeDashboardPrefs(String? raw) {
   if (raw != null) {
     try {
       final j = jsonDecode(raw);
       if (j is Map) {
         List<DashboardWidgetType> types(Object? v) =>
             [for (final id in (v is List ? v : const [])) DashboardWidgetType.fromId(id)].nonNulls.toList();
-        return (order: completeDashboardOrder(types(j['order'])), hidden: types(j['hidden']).toSet());
+        final rawSizes = j['sizes'];
+        final sizes = <DashboardWidgetType, DashboardWidgetSize>{};
+        if (rawSizes is Map) {
+          for (final e in rawSizes.entries) {
+            final type = DashboardWidgetType.fromId(e.key);
+            final size = DashboardWidgetSize.fromId(e.value);
+            if (type != null && size != null) sizes[type] = size;
+          }
+        }
+        return (order: completeDashboardOrder(types(j['order'])), hidden: types(j['hidden']).toSet(), sizes: _cleanSizes(sizes));
       }
     } catch (_) {}
   }
-  return (order: [...dashboardDefaultOrder], hidden: {...dashboardDefaultHidden});
+  return (order: [...dashboardDefaultOrder], hidden: {...dashboardDefaultHidden}, sizes: const <DashboardWidgetType, DashboardWidgetSize>{});
 }

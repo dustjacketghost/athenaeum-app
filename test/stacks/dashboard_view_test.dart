@@ -55,6 +55,23 @@ Future<DashboardPrefs> prefsShowing(Iterable<DashboardWidgetType> shown) async {
 
 Finder tile(DashboardWidgetType type) => find.byKey(Key('dashboard-tile-${type.id}'));
 
+Map<String, dynamic> manyBooksReading(int count) {
+  final batch = dashboardBatch();
+  final items = batch['items'] as List;
+  final i = items.indexWhere((item) => (item as Map)['type'] == 'currently-reading');
+  items[i] = {
+    'type': 'currently-reading',
+    'failed': false,
+    'data': {
+      'books': [
+        for (var n = 1; n <= count; n++)
+          {'bookId': n, 'title': 'Book $n', 'authors': ['Author $n'], 'progress': n * 10, 'hasCover': false, 'hasAudio': false},
+      ],
+    },
+  };
+  return batch;
+}
+
 void main() {
   testWidgets('the streak is a banner and the rest are tiles two to a row', (tester) async {
     final server = FakeServer();
@@ -255,6 +272,141 @@ void main() {
     expect(find.text("No books waiting. You've started everything!"), findsOneWidget);
   });
 
+  testWidgets('wide and large widgets fill their row and show more', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final server = FakeServer();
+    final prefs = await prefsShowing([
+      DashboardWidgetType.readingStreak,
+      DashboardWidgetType.currentlyReading,
+      DashboardWidgetType.readingGoal,
+      DashboardWidgetType.monthlyChallenge,
+      DashboardWidgetType.upcomingReleases,
+    ]);
+    await prefs.setSize(DashboardWidgetType.currentlyReading, DashboardWidgetSize.large);
+    await prefs.setSize(DashboardWidgetType.upcomingReleases, DashboardWidgetSize.wide);
+    await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+
+    final streak = tester.getRect(tile(DashboardWidgetType.readingStreak));
+    final reading = tester.getRect(tile(DashboardWidgetType.currentlyReading));
+    final goal = tester.getRect(tile(DashboardWidgetType.readingGoal));
+    final challenge = tester.getRect(tile(DashboardWidgetType.monthlyChallenge));
+    final releases = tester.getRect(tile(DashboardWidgetType.upcomingReleases));
+    expect(reading.width, streak.width);
+    expect(releases.width, streak.width);
+    expect(goal.top, greaterThan(reading.bottom));
+    expect(goal.top, challenge.top);
+    expect(goal.width, lessThan(streak.width / 2));
+    expect(releases.top, greaterThan(goal.bottom));
+
+    // Both books and their authors show on Home, and a book opens straight from the tile.
+    expect(find.text('+1 more'), findsNothing);
+    expect(find.text('Susanna Clarke'), findsOneWidget);
+    expect(find.text('Hilary Mantel'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('dashboard-book-2')));
+    await tester.pumpAndSettle();
+    expect(server.opened, [2]);
+    expect(find.byKey(const Key('dashboard-detail-currently-reading')), findsNothing);
+  });
+
+  testWidgets('a large Currently Reading lists five books and the rest under See all', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final server = FakeServer()..answer = () => manyBooksReading(7);
+    final prefs = await prefsShowing([DashboardWidgetType.currentlyReading]);
+    await prefs.setSize(DashboardWidgetType.currentlyReading, DashboardWidgetSize.large);
+    await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Book 5'), findsOneWidget);
+    expect(find.text('Book 6'), findsNothing);
+    await tester.tap(find.text('See all 7'));
+    await tester.pumpAndSettle();
+    final sheet = find.byKey(const Key('dashboard-detail-currently-reading'));
+    expect(find.descendant(of: sheet, matching: find.text('Book 7')), findsOneWidget);
+    await tester.tap(find.descendant(of: sheet, matching: find.text('Book 7')));
+    await tester.pumpAndSettle();
+    expect(server.opened, [7]);
+    expect(sheet, findsNothing);
+
+    await prefs.setSize(DashboardWidgetType.currentlyReading, DashboardWidgetSize.wide);
+    await tester.pumpAndSettle();
+    expect(find.text('Book 1'), findsOneWidget);
+    expect(find.text('Book 2'), findsOneWidget);
+    expect(find.text('Book 3'), findsNothing);
+    expect(find.text('+5 more'), findsOneWidget);
+  });
+
+  testWidgets('pressing and holding a widget changes its size or hides it', (tester) async {
+    final server = FakeServer();
+    final prefs = await prefsShowing([DashboardWidgetType.readingStreak, DashboardWidgetType.readingGoal, DashboardWidgetType.readingDna]);
+    await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+    final full = tester.getRect(tile(DashboardWidgetType.readingStreak)).width;
+    expect(tester.getRect(tile(DashboardWidgetType.readingGoal)).width, lessThan(full / 2));
+
+    await tester.longPress(tile(DashboardWidgetType.readingGoal));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('dashboard-options-reading-goal')), findsOneWidget);
+    expect(find.text('Widget size'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('dashboard-size-wide')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('dashboard-options-reading-goal')), findsNothing);
+    expect(prefs.sizeOf(DashboardWidgetType.readingGoal), DashboardWidgetSize.wide);
+    expect(tester.getRect(tile(DashboardWidgetType.readingGoal)).width, full);
+    expect(server.asked.length, 1);
+
+    // The streak is always a banner, so it only offers hiding.
+    await tester.longPress(tile(DashboardWidgetType.readingStreak));
+    await tester.pumpAndSettle();
+    expect(find.text('Widget size'), findsNothing);
+    await tester.tap(find.byKey(const Key('dashboard-options-hide')));
+    await tester.pumpAndSettle();
+    expect(prefs.hidden, contains(DashboardWidgetType.readingStreak));
+    expect(tile(DashboardWidgetType.readingStreak), findsNothing);
+  });
+
+  testWidgets('the press-and-hold sheet scrolls on a short screen with large text', (tester) async {
+    tester.view.physicalSize = const Size(1080, 900);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final server = FakeServer();
+    final prefs = await prefsShowing([DashboardWidgetType.readingGoal]);
+    await tester.pumpWidget(MediaQuery(
+      data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+      child: host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.longPress(tile(DashboardWidgetType.readingGoal));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(find.byKey(const Key('dashboard-options-hide')), 50,
+        scrollable: find.descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable)).first);
+    await tester.tap(find.byKey(const Key('dashboard-options-hide')));
+    await tester.pumpAndSettle();
+    expect(prefs.hidden, contains(DashboardWidgetType.readingGoal));
+  });
+
+  testWidgets('every widget draws at every size', (tester) async {
+    tester.view.physicalSize = const Size(1080, 9000);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final server = FakeServer();
+    final prefs = await prefsShowing(DashboardWidgetType.values);
+    await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+    for (final size in DashboardWidgetSize.values) {
+      await prefs.save(prefs.order, prefs.hidden, sizes: {for (final t in DashboardWidgetType.values) t: size});
+      await tester.pumpAndSettle();
+      expect(find.byType(DashboardTile), findsNWidgets(DashboardWidgetType.values.length), reason: size.id);
+      expect(tester.takeException(), isNull, reason: size.id);
+    }
+    expect(find.text('Moby-Dick'), findsWidgets);
+  });
+
   testWidgets('every tile opens its fuller card', (tester) async {
     tester.view.physicalSize = const Size(1080, 6000);
     tester.view.devicePixelRatio = 2.5;
@@ -376,6 +528,31 @@ void main() {
     await tester.tap(find.byKey(const Key('customize-tab-1')));
     await tester.pump();
     expect(find.text('shelves here'), findsOneWidget);
+  });
+
+  testWidgets('the Widgets tab changes sizes only when saved, and Reset puts them back', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = DashboardPrefs();
+    await prefs.load('test|ann');
+    final draft = StacksWidgetDraft(prefs);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: StacksWidgetCustomizeList(draft: draft))));
+    expect(find.byKey(const Key('customize-widget-size-reading-streak')), findsNothing);
+    final chip = find.byKey(const Key('customize-widget-size-currently-reading'));
+    expect(find.descendant(of: chip, matching: find.text('Small')), findsOneWidget);
+
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('customize-size-option-large')));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: chip, matching: find.text('Large')), findsOneWidget);
+    expect(prefs.sizeOf(DashboardWidgetType.currentlyReading), DashboardWidgetSize.small);
+
+    await draft.save();
+    expect(prefs.sizeOf(DashboardWidgetType.currentlyReading), DashboardWidgetSize.large);
+
+    draft.reset();
+    await draft.save();
+    expect(prefs.sizes, isEmpty);
   });
 
   testWidgets('an untouched Widgets tab follows choices read after it opened and saves nothing over them', (tester) async {

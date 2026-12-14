@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'dashboard_prefs.dart';
 import 'dashboard_view.dart';
 import 'dashboard_widgets.dart';
 
@@ -73,7 +74,22 @@ class DashboardTile extends StatelessWidget {
 
   /// Called after something the tile shows was changed, so the numbers reload.
   final VoidCallback? onChanged;
-  const DashboardTile({super.key, required this.type, required this.result, required this.source, this.loadFailed = false, this.onChanged});
+  final DashboardWidgetSize size;
+
+  /// Pressing and holding the tile offers these. Null leaves the choice out.
+  final ValueChanged<DashboardWidgetSize>? onSize;
+  final VoidCallback? onHide;
+  const DashboardTile({
+    super.key,
+    required this.type,
+    required this.result,
+    required this.source,
+    this.loadFailed = false,
+    this.onChanged,
+    this.size = DashboardWidgetSize.small,
+    this.onSize,
+    this.onHide,
+  });
 
   String get _title {
     final data = result?.data;
@@ -91,7 +107,7 @@ class DashboardTile extends StatelessWidget {
         ? _Note('Could not load')
         : r == null
             ? const _Skeleton()
-            : content!.tile;
+            : content!.at(size);
     final detail = content?.detail;
     final banner = type == DashboardWidgetType.readingStreak;
 
@@ -104,6 +120,7 @@ class DashboardTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: detail == null ? null : () => _openDetail(context, detail),
+        onLongPress: onSize == null && onHide == null ? null : () => _openOptions(context),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: banner ? 14 : 12, vertical: banner ? 12 : 10),
           child: banner && content != null
@@ -121,7 +138,38 @@ class DashboardTile extends StatelessWidget {
     );
   }
 
-  void _openDetail(BuildContext context, List<Widget> Function(BuildContext sheet) detail) {
+  void _openOptions(BuildContext context) {
+    HapticFeedback.mediumImpact();
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          child: DashboardTileOptions(
+            key: Key('dashboard-options-${type.id}'),
+            type: type,
+            size: size,
+            onSize: onSize == null
+                ? null
+                : (picked) {
+                    Navigator.of(sheet).pop();
+                    if (picked != size) onSize!(picked);
+                  },
+            onHide: onHide == null
+                ? null
+                : () {
+                    Navigator.of(sheet).pop();
+                    onHide!();
+                  },
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openDetail(BuildContext context, _Detail detail) {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -144,129 +192,171 @@ class DashboardTile extends StatelessWidget {
     );
   }
 
-  ({Widget tile, List<Widget> Function(BuildContext sheet)? detail}) _content(BuildContext context, Object? data) {
+  _Content _content(BuildContext context, Object? data) {
     final cs = Theme.of(context).colorScheme;
     final muted = TextStyle(fontSize: 11, color: cs.onSurfaceVariant);
     const strong = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600);
-    ({Widget tile, List<Widget> Function(BuildContext sheet)? detail}) empty(String message) => (tile: _Note(message), detail: null);
-    void open(BuildContext sheet, int bookId) {
-      Navigator.of(sheet).pop();
+    _Content empty(String message) => _Content(tile: _Note(message));
+    Widget column(List<Widget> children) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+
+    // In the sheet, a book opens after the sheet closes; on a Home tile it opens straight away.
+    void open(BuildContext? sheet, int bookId) {
+      if (sheet != null) Navigator.of(sheet).pop();
       source.openBook?.call(context, bookId);
     }
 
     switch (data) {
       case ReadingStreakData d:
         if (d.isEmpty) return empty('Read today to start your streak');
-        return (tile: _StreakBanner(d), detail: null);
+        return _Content(tile: _StreakBanner(d));
 
       case List<CurrentlyReadingBook> books:
         if (books.isEmpty) return empty('No books in progress. Start reading one to see it here.');
         final first = books.first;
-        return (
-          tile: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Widget row(BuildContext? sheet, CurrentlyReadingBook b) => _BookRow(
+              key: Key('dashboard-book-${b.book.bookId}'),
+              source: source,
+              book: b.book,
+              subtitle: b.authors.join(', '),
+              below: _ProgressLine(b.progress / 100, '${b.progress.round()}%'),
+              onTap: () => open(sheet, b.book.bookId),
+            );
+        List<Widget> all(BuildContext? sheet) => [for (final b in books) row(sheet, b)];
+        final pair = books.take(2).toList();
+        return _Content(
+          tile: column([
             Text(first.book.title ?? 'Untitled', maxLines: 1, overflow: TextOverflow.ellipsis, style: strong),
             const SizedBox(height: 6),
             _ProgressLine(first.progress / 100, '${first.progress.round()}%'),
             if (books.length > 1) Padding(padding: const EdgeInsets.only(top: 4), child: Text('+${books.length - 1} more', style: muted)),
           ]),
-          detail: (sheet) => [
-                for (final b in books)
-                  _BookRow(
-                    source: source,
-                    book: b.book,
-                    subtitle: b.authors.join(', '),
-                    below: _ProgressLine(b.progress / 100, '${b.progress.round()}%'),
-                    onTap: () => open(sheet, b.book.bookId),
-                  ),
+          wide: column([
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final (i, b) in pair.indexed) ...[
+                if (i > 0) const SizedBox(width: 12),
+                Expanded(
+                  child: Row(children: [
+                    _BookCover(source: source, book: b.book, width: 26),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: column([
+                        Text(b.book.title ?? 'Untitled', maxLines: 1, overflow: TextOverflow.ellipsis, style: strong),
+                        const SizedBox(height: 5),
+                        _ProgressLine(b.progress / 100, '${b.progress.round()}%'),
+                      ]),
+                    ),
+                  ]),
+                ),
               ],
+              if (pair.length == 1) const Spacer(),
+            ]),
+            if (books.length > 2) Padding(padding: const EdgeInsets.only(top: 6), child: Text('+${books.length - 2} more', style: muted)),
+          ]),
+          large: column([
+            for (final b in books.take(_largeBooks)) row(null, b),
+            if (books.length > _largeBooks) _SeeAll('See all ${books.length}', onPressed: () => _openDetail(context, all)),
+          ]),
+          detail: all,
         );
 
       case ReadingGoalData d:
         final percent = (d.fraction * 100).round();
-        return (
+        List<Widget> full(BuildContext? sheet) => [
+              if (d.hasGoal) ...[
+                _BigNumber('${d.completedBooks}', 'of ${d.goalBooks}', size: 30),
+                const SizedBox(height: 10),
+                _Bar(d.fraction, height: 10),
+                const SizedBox(height: 6),
+                Text('$percent% complete', style: muted),
+                if (sheet != null) const SizedBox(height: 16),
+              ] else if (sheet == null)
+                _Note('Set a reading goal to track your progress'),
+              if (sheet != null && source.saveGoal != null)
+                _GoalEditor(
+                  goal: d.goalBooks,
+                  save: (books) async {
+                    await source.saveGoal!(books);
+                    onChanged?.call();
+                  },
+                ),
+            ];
+        return _Content(
           tile: d.hasGoal
-              ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              ? column([
                   _BigNumber('${d.completedBooks}', 'of ${d.goalBooks}'),
                   const SizedBox(height: 8),
                   _Bar(d.fraction, height: 8),
                 ])
               : _Note('Set a reading goal to track your progress'),
-          detail: (sheet) => [
-                if (d.hasGoal) ...[
-                  _BigNumber('${d.completedBooks}', 'of ${d.goalBooks}', size: 30),
-                  const SizedBox(height: 10),
-                  _Bar(d.fraction, height: 10),
-                  const SizedBox(height: 6),
-                  Text('$percent% complete', style: muted),
-                  const SizedBox(height: 16),
-                ],
-                if (source.saveGoal != null)
-                  _GoalEditor(
-                    goal: d.goalBooks,
-                    save: (books) async {
-                      await source.saveGoal!(books);
-                      onChanged?.call();
-                    },
-                  ),
-              ],
+          large: column(full(null)),
+          detail: full,
         );
 
       case ReadingDnaData d:
         if (!d.hasEnoughData) return empty('Read at least 5 books to unlock your Reading DNA');
         final traits = [('Length', d.length), ('Variety', d.variety), ('Rhythm', d.rhythm), ('Time', d.time), ('Speed', d.speed)];
-        return (
-          tile: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        List<Widget> full(BuildContext? sheet) => [
+              Center(child: Text('"${d.archetype}"', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+              const SizedBox(height: 12),
+              for (final (i, (label, trait)) in traits.indexed)
+                _ScoreRow(label: label, score: trait.score, value: trait.label, color: _traitColors[i]),
+              const SizedBox(height: 8),
+              Center(child: Text(_basedOn(d.booksAnalyzed), style: muted)),
+            ];
+        return _Content(
+          tile: column([
             Text('"${d.archetype}"', maxLines: 2, overflow: TextOverflow.ellipsis, style: strong),
             const SizedBox(height: 2),
             Text(_basedOn(d.booksAnalyzed), style: muted),
           ]),
-          detail: (sheet) => [
-                Center(child: Text('"${d.archetype}"', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
-                const SizedBox(height: 12),
-                for (final (i, (label, trait)) in traits.indexed)
-                  _ScoreRow(label: label, score: trait.score, value: trait.label, color: _traitColors[i]),
-                const SizedBox(height: 8),
-                Center(child: Text(_basedOn(d.booksAnalyzed), style: muted)),
-              ],
+          large: column(full(null)),
+          detail: full,
         );
 
       case MonthlyChallengeData d:
         final color = d.completed ? _doneGreen : null;
-        return (
-          tile: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        List<Widget> full(BuildContext? sheet) => [
+              Text(d.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(d.description, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
+              const SizedBox(height: 12),
+              _Bar(d.fraction, height: 10, color: color),
+              const SizedBox(height: 6),
+              Row(children: [
+                Text('${d.progress} / ${d.target}', style: muted),
+                const Spacer(),
+                if (d.completed) Text('Complete!', style: muted.copyWith(color: _doneGreen, fontWeight: FontWeight.w600)),
+              ]),
+            ];
+        return _Content(
+          tile: column([
             Text(d.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: strong),
             Text(d.completed ? 'Complete!' : '${d.progress} / ${d.target}', style: d.completed ? muted.copyWith(color: _doneGreen) : muted),
             const SizedBox(height: 6),
             _Bar(d.fraction, height: 8, color: color),
           ]),
-          detail: (sheet) => [
-                Text(d.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 4),
-                Text(d.description, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
-                const SizedBox(height: 12),
-                _Bar(d.fraction, height: 10, color: color),
-                const SizedBox(height: 6),
-                Row(children: [
-                  Text('${d.progress} / ${d.target}', style: muted),
-                  const Spacer(),
-                  if (d.completed) Text('Complete!', style: muted.copyWith(color: _doneGreen, fontWeight: FontWeight.w600)),
-                ]),
-              ],
+          wide: column(full(null)),
+          detail: full,
         );
 
       case HighlightOfTheDayData d:
-        return (
+        List<Widget> full(BuildContext? sheet) => [
+              Container(
+                padding: const EdgeInsets.only(left: 12),
+                decoration: BoxDecoration(border: Border(left: BorderSide(color: cs.primary.withValues(alpha: 0.4), width: 2))),
+                child: Text('"${d.text}"',
+                    maxLines: sheet == null ? 8 : null,
+                    overflow: sheet == null ? TextOverflow.ellipsis : null,
+                    style: const TextStyle(fontSize: 14, height: 1.5, fontStyle: FontStyle.italic)),
+              ),
+              const SizedBox(height: 12),
+              _BookRow(source: source, book: d.book, subtitle: d.chapterTitle ?? '', onTap: () => open(sheet, d.book.bookId)),
+            ];
+        return _Content(
           tile: Text('"${d.text}"',
               maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.4, fontStyle: FontStyle.italic)),
-          detail: (sheet) => [
-                Container(
-                  padding: const EdgeInsets.only(left: 12),
-                  decoration: BoxDecoration(border: Border(left: BorderSide(color: cs.primary.withValues(alpha: 0.4), width: 2))),
-                  child: Text('"${d.text}"', style: const TextStyle(fontSize: 14, height: 1.5, fontStyle: FontStyle.italic)),
-                ),
-                const SizedBox(height: 12),
-                _BookRow(source: source, book: d.book, subtitle: d.chapterTitle ?? '', onTap: () => open(sheet, d.book.bookId)),
-              ],
+          large: column(full(null)),
+          detail: full,
         );
 
       case List<NeglectedGem> gems:
@@ -276,53 +366,60 @@ class DashboardTile extends StatelessWidget {
               const SizedBox(width: 4),
               Flexible(child: Text('${_trim(g.rating)}/5 · ${g.waitingDays}d waiting', maxLines: 1, overflow: TextOverflow.ellipsis, style: muted)),
             ]);
-        return (
-          tile: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Widget row(BuildContext? sheet, NeglectedGem g) =>
+            _BookRow(source: source, book: g.book, below: rating(g), onTap: () => open(sheet, g.book.bookId));
+        List<Widget> all(BuildContext? sheet) => [for (final g in gems) row(sheet, g)];
+        return _Content(
+          tile: column([
             Text(gems.first.book.title ?? 'Untitled', maxLines: 1, overflow: TextOverflow.ellipsis, style: strong),
             const SizedBox(height: 4),
             rating(gems.first),
             if (gems.length > 1) Padding(padding: const EdgeInsets.only(top: 4), child: Text('+${gems.length - 1} more', style: muted)),
           ]),
-          detail: (sheet) => [
-                for (final g in gems) _BookRow(source: source, book: g.book, below: rating(g), onTap: () => open(sheet, g.book.bookId)),
-              ],
+          large: column([
+            for (final g in gems.take(_largeBooks)) row(null, g),
+            if (gems.length > _largeBooks) _SeeAll('See all ${gems.length}', onPressed: () => _openDetail(context, all)),
+          ]),
+          detail: all,
         );
 
       case ReadingRhythmData d:
         if (d.activeDays == 0) return empty('Start reading to see your rhythm take shape');
-        return (
-          tile: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        final stats = Row(children: [
+          Expanded(child: Text('${_plural(d.activeDays, 'active day', 'active days')} · ${d.consistencyPercent}% consistency', style: muted)),
+          Text('avg ${dashboardDuration(d.avgSecondsPerDay)}/day', style: muted),
+        ]);
+        List<Widget> full(BuildContext? sheet) => [_RhythmBars(d, height: 110), const SizedBox(height: 10), stats];
+        return _Content(
+          tile: column([
             _RhythmBars(d, height: 30),
             const SizedBox(height: 6),
             Text('${d.consistencyPercent}% consistency', style: muted),
           ]),
-          detail: (sheet) => [
-                _RhythmBars(d, height: 110),
-                const SizedBox(height: 10),
-                Row(children: [
-                  Expanded(child: Text('${_plural(d.activeDays, 'active day', 'active days')} · ${d.consistencyPercent}% consistency', style: muted)),
-                  Text('avg ${dashboardDuration(d.avgSecondsPerDay)}/day', style: muted),
-                ]),
-              ],
+          wide: column([_RhythmBars(d, height: 44), const SizedBox(height: 6), stats]),
+          large: column(full(null)),
+          detail: full,
         );
 
       case DiversityScoreData d:
         if (!d.hasEnoughData) return empty('Read at least 3 books to see your diversity score');
         final subs = [('Genre', d.genreScore), ('Author', d.authorScore), ('Era', d.eraScore), ('Lang', d.languageScore)];
-        return (
-          tile: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        List<Widget> full(BuildContext? sheet) => [
+              _BigNumber('${d.score}', '/100', size: 30),
+              Text(d.label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: cs.primary)),
+              const SizedBox(height: 12),
+              for (final (label, score) in subs) _ScoreRow(label: label, score: score),
+              const SizedBox(height: 8),
+              Text(_plural(d.booksAnalyzed, 'book analyzed', 'books analyzed'), style: muted),
+            ];
+        return _Content(
+          tile: column([
             _BigNumber('${d.score}', '/100'),
             const SizedBox(height: 2),
             Text(d.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: cs.primary)),
           ]),
-          detail: (sheet) => [
-                _BigNumber('${d.score}', '/100', size: 30),
-                Text(d.label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: cs.primary)),
-                const SizedBox(height: 12),
-                for (final (label, score) in subs) _ScoreRow(label: label, score: score),
-                const SizedBox(height: 8),
-                Text(_plural(d.booksAnalyzed, 'book analyzed', 'books analyzed'), style: muted),
-              ],
+          large: column(full(null)),
+          detail: full,
         );
 
       case LibraryOverviewData d:
@@ -333,28 +430,39 @@ class DashboardTile extends StatelessWidget {
           (LucideIcons.libraryBig, _number.format(d.totalSeries), 'Series'),
           (LucideIcons.hardDrive, dashboardStorage(d.totalStorageBytes), 'Storage'),
         ];
-        return (
-          tile: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        final added = Text('+${_number.format(d.booksAddedThisYear)} added this year', style: muted.copyWith(color: cs.primary));
+        List<Widget> full(BuildContext? sheet) => [
+              for (final (icon, value, label) in stats)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(children: [
+                    Icon(icon, size: 16, color: cs.onSurfaceVariant),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(label, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant))),
+                    Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+              if (d.booksAddedThisYear > 0) Padding(padding: const EdgeInsets.only(top: 8), child: added),
+            ];
+        return _Content(
+          tile: column([
             _BigNumber(_number.format(d.totalBooks), 'books'),
-            if (d.booksAddedThisYear > 0) Text('+${_number.format(d.booksAddedThisYear)} added this year', style: muted.copyWith(color: cs.primary)),
+            if (d.booksAddedThisYear > 0) added,
           ]),
-          detail: (sheet) => [
-                for (final (icon, value, label) in stats)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: Row(children: [
-                      Icon(icon, size: 16, color: cs.onSurfaceVariant),
-                      const SizedBox(width: 10),
-                      Expanded(child: Text(label, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant))),
-                      Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                    ]),
-                  ),
-                if (d.booksAddedThisYear > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text('+${_number.format(d.booksAddedThisYear)} added this year', style: muted.copyWith(color: cs.primary)),
-                  ),
-              ],
+          wide: column([
+            Row(children: [
+              for (final (_, value, label) in stats)
+                Expanded(
+                  child: column([
+                    Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                    Text(label, style: muted),
+                  ]),
+                ),
+            ]),
+            if (d.booksAddedThisYear > 0) Padding(padding: const EdgeInsets.only(top: 6), child: added),
+          ]),
+          large: column(full(null)),
+          detail: full,
         );
 
       case YearProjectionData d:
@@ -368,36 +476,40 @@ class DashboardTile extends StatelessWidget {
           const SizedBox(width: 4),
           Text(trendText, style: TextStyle(fontSize: 12, color: trendColor)),
         ]);
-        return (
-          tile: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_BigNumber('${d.projectedBooks}', 'books'), const SizedBox(height: 2), trend]),
-          detail: (sheet) => [
-                _BigNumber('${d.projectedBooks}', 'books', size: 30),
-                const SizedBox(height: 4),
-                trend,
-                const SizedBox(height: 12),
-                Text('${_number.format(d.projectedPages)} pages · ${_number.format(d.projectedHours)} hours', style: const TextStyle(fontSize: 13)),
-                const SizedBox(height: 4),
-                Text('${d.booksCompletedYtd} read · ${d.daysRemaining}d left', style: muted),
-              ],
+        List<Widget> full(BuildContext? sheet) => [
+              _BigNumber('${d.projectedBooks}', 'books', size: 30),
+              const SizedBox(height: 4),
+              trend,
+              const SizedBox(height: 12),
+              Text('${_number.format(d.projectedPages)} pages · ${_number.format(d.projectedHours)} hours', style: const TextStyle(fontSize: 13)),
+              const SizedBox(height: 4),
+              Text('${d.booksCompletedYtd} read · ${d.daysRemaining}d left', style: muted),
+            ];
+        return _Content(
+          tile: column([_BigNumber('${d.projectedBooks}', 'books'), const SizedBox(height: 2), trend]),
+          large: column(full(null)),
+          detail: full,
         );
 
       case LongWaitData d:
         final facts = [if (d.pageCount != null) _plural(d.pageCount!, 'page', 'pages'), if (d.genre != null) d.genre!].join(' · ');
-        return (
-          tile: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        List<Widget> full(BuildContext? sheet) => [
+              _BookRow(
+                source: source,
+                book: d.book,
+                subtitle: facts,
+                below: _BigNumber('${d.waitingDays}', 'days waiting', color: cs.primary),
+                onTap: () => open(sheet, d.book.bookId),
+              ),
+            ];
+        return _Content(
+          tile: column([
             Text(d.book.title ?? 'Untitled', maxLines: 1, overflow: TextOverflow.ellipsis, style: strong),
             const SizedBox(height: 2),
             _BigNumber('${d.waitingDays}', 'days waiting', color: cs.primary),
           ]),
-          detail: (sheet) => [
-                _BookRow(
-                  source: source,
-                  book: d.book,
-                  subtitle: facts,
-                  below: _BigNumber('${d.waitingDays}', 'days waiting', color: cs.primary),
-                  onTap: () => open(sheet, d.book.bookId),
-                ),
-              ],
+          wide: column(full(null)),
+          detail: full,
         );
 
       case UpcomingReleasesData d:
@@ -405,49 +517,66 @@ class DashboardTile extends StatelessWidget {
         final day = dashboardReleaseDay(d.date, DateTime.now());
         final shown = d.items.take(3).toList();
         final more = d.total > shown.length ? d.total - shown.length : d.items.length - shown.length;
-        return (
-          tile: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        final dayText = day.isEmpty ? null : Text(day, style: muted.copyWith(color: cs.primary));
+        Widget row(UpcomingRelease item) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(children: [
+                _Cover(source: source, url: item.coverUrl, title: item.title, width: 30),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: column([
+                    Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: strong),
+                    if (item.authors.isNotEmpty) Text(item.authors.join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+                  ]),
+                ),
+                if (item.ebook) Padding(padding: const EdgeInsets.only(left: 6), child: Icon(LucideIcons.bookOpen, size: 14, color: cs.onSurfaceVariant)),
+                if (item.audiobook) Padding(padding: const EdgeInsets.only(left: 6), child: Icon(LucideIcons.headphones, size: 14, color: cs.onSurfaceVariant)),
+                if (item.requested) Padding(padding: const EdgeInsets.only(left: 6), child: Text('Requested', style: muted.copyWith(color: cs.primary))),
+              ]),
+            );
+        Widget? newReleases(BuildContext? sheet, int moreCount) => source.openNewReleases == null
+            ? null
+            : _SeeAll(
+                moreCount > 0 ? '$moreCount more on New Releases' : 'Open New Releases',
+                onPressed: () {
+                  if (sheet != null) Navigator.of(sheet).pop();
+                  source.openNewReleases!(context);
+                },
+              );
+        List<Widget> full(BuildContext? sheet) => [
+              if (dayText != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: dayText),
+              for (final item in d.items) row(item),
+              ?newReleases(sheet, d.moreCount),
+            ];
+        final largeItems = d.items.take(_largeBooks).toList();
+        return _Content(
+          tile: column([
             Row(children: [
               for (final item in shown)
                 Padding(padding: const EdgeInsets.only(right: 6), child: _Cover(source: source, url: item.coverUrl, title: item.title, width: 26)),
               if (more > 0) Flexible(child: Text('+$more more', maxLines: 1, overflow: TextOverflow.ellipsis, style: muted)),
             ]),
-            if (day.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(day, style: muted.copyWith(color: cs.primary))),
+            if (dayText != null) Padding(padding: const EdgeInsets.only(top: 4), child: dayText),
           ]),
-          detail: (sheet) => [
-                if (day.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(day, style: muted.copyWith(color: cs.primary))),
-                for (final item in d.items)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(children: [
-                      _Cover(source: source, url: item.coverUrl, title: item.title, width: 30),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: strong),
-                          if (item.authors.isNotEmpty) Text(item.authors.join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
-                        ]),
-                      ),
-                      if (item.ebook) Padding(padding: const EdgeInsets.only(left: 6), child: Icon(LucideIcons.bookOpen, size: 14, color: cs.onSurfaceVariant)),
-                      if (item.audiobook) Padding(padding: const EdgeInsets.only(left: 6), child: Icon(LucideIcons.headphones, size: 14, color: cs.onSurfaceVariant)),
-                      if (item.requested) Padding(padding: const EdgeInsets.only(left: 6), child: Text('Requested', style: muted.copyWith(color: cs.primary))),
-                    ]),
-                  ),
-                if (source.openNewReleases != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.tonal(
-                        onPressed: () {
-                          Navigator.of(sheet).pop();
-                          source.openNewReleases!(context);
-                        },
-                        child: Text(d.moreCount > 0 ? '${d.moreCount} more on New Releases' : 'Open New Releases'),
-                      ),
-                    ),
-                  ),
-              ],
+          wide: LayoutBuilder(builder: (context, box) {
+            const cover = 40.0, gap = 8.0;
+            final fit = ((box.maxWidth - 64 + gap) / (cover + gap)).floor().clamp(1, d.items.length);
+            final rest = d.total > fit ? d.total - fit : d.items.length - fit;
+            return column([
+              Row(children: [
+                for (final item in d.items.take(fit))
+                  Padding(padding: const EdgeInsets.only(right: gap), child: _Cover(source: source, url: item.coverUrl, title: item.title, width: cover)),
+                if (rest > 0) Flexible(child: Text('+$rest more', maxLines: 1, overflow: TextOverflow.ellipsis, style: muted)),
+              ]),
+              if (dayText != null) Padding(padding: const EdgeInsets.only(top: 6), child: dayText),
+            ]);
+          }),
+          large: column([
+            if (dayText != null) Padding(padding: const EdgeInsets.only(bottom: 4), child: dayText),
+            for (final item in largeItems) row(item),
+            ?newReleases(null, (d.total > largeItems.length ? d.total : d.items.length) - largeItems.length),
+          ]),
+          detail: full,
         );
     }
 
@@ -457,6 +586,41 @@ class DashboardTile extends StatelessWidget {
       _ => empty('Nothing to show yet'),
     };
   }
+}
+
+/// How many books a Large tile lists before "See all".
+const _largeBooks = 5;
+
+typedef _Detail = List<Widget> Function(BuildContext? sheet);
+
+/// What a widget shows at each size, and in its sheet. A size left out falls
+/// back to the next smaller one.
+class _Content {
+  final Widget tile;
+  final Widget? wide;
+  final Widget? large;
+
+  /// The fuller card. Given no sheet, it is being drawn on a Home tile.
+  final _Detail? detail;
+  const _Content({required this.tile, this.wide, this.large, this.detail});
+
+  Widget at(DashboardWidgetSize size) => switch (size) {
+        DashboardWidgetSize.small => tile,
+        DashboardWidgetSize.wide => wide ?? tile,
+        DashboardWidgetSize.large => large ?? wide ?? tile,
+      };
+}
+
+class _SeeAll extends StatelessWidget {
+  final String label;
+  final VoidCallback onPressed;
+  const _SeeAll(this.label, {required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: SizedBox(width: double.infinity, child: FilledButton.tonal(onPressed: onPressed, child: Text(label))),
+      );
 }
 
 String _basedOn(int books) => 'Based on ${_plural(books, 'book', 'books')}';
@@ -688,44 +852,56 @@ class _Cover extends StatelessWidget {
   }
 }
 
+class _BookCover extends StatelessWidget {
+  final DashboardSource source;
+  final DashboardBook book;
+  final double width;
+  const _BookCover({required this.source, required this.book, required this.width});
+
+  @override
+  Widget build(BuildContext context) {
+    final placeholder = Container(color: Theme.of(context).colorScheme.surfaceContainerHighest);
+    final url = book.hasCover ? source.coverUrl(book.bookId) : null;
+    return SizedBox(
+      width: width,
+      child: AspectRatio(
+        aspectRatio: 2 / 3,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(width >= 40 ? 4 : 3),
+          child: url == null
+              ? placeholder
+              : CachedNetworkImage(
+                  imageUrl: url,
+                  cacheKey: source.cacheScope == null ? null : '${source.cacheScope}|$url|${book.coverVersion ?? ''}',
+                  httpHeaders: source.headers,
+                  fit: BoxFit.cover,
+                  placeholder: (_, __) => placeholder,
+                  errorWidget: (_, __, ___) => placeholder,
+                ),
+        ),
+      ),
+    );
+  }
+}
+
 class _BookRow extends StatelessWidget {
   final DashboardSource source;
   final DashboardBook book;
   final String subtitle;
   final Widget? below;
   final VoidCallback? onTap;
-  const _BookRow({required this.source, required this.book, this.subtitle = '', this.below, this.onTap});
+  const _BookRow({super.key, required this.source, required this.book, this.subtitle = '', this.below, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final placeholder = Container(color: cs.surfaceContainerHighest);
-    final url = book.hasCover ? source.coverUrl(book.bookId) : null;
     return InkWell(
       onTap: source.openBook == null ? null : onTap,
       borderRadius: BorderRadius.circular(8),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(children: [
-          SizedBox(
-            width: 40,
-            child: AspectRatio(
-              aspectRatio: 2 / 3,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: url == null
-                    ? placeholder
-                    : CachedNetworkImage(
-                        imageUrl: url,
-                        cacheKey: source.cacheScope == null ? null : '${source.cacheScope}|$url|${book.coverVersion ?? ''}',
-                        httpHeaders: source.headers,
-                        fit: BoxFit.cover,
-                        placeholder: (_, __) => placeholder,
-                        errorWidget: (_, __, ___) => placeholder,
-                      ),
-              ),
-            ),
-          ),
+          _BookCover(source: source, book: book, width: 40),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -737,6 +913,115 @@ class _BookRow extends StatelessWidget {
           ),
         ]),
       ),
+    );
+  }
+}
+
+/// What pressing and holding a Home tile offers: its size, and hiding it.
+class DashboardTileOptions extends StatelessWidget {
+  final DashboardWidgetType type;
+  final DashboardWidgetSize size;
+  final ValueChanged<DashboardWidgetSize>? onSize;
+  final VoidCallback? onHide;
+  const DashboardTileOptions({super.key, required this.type, required this.size, this.onSize, this.onHide});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final meta = dashboardWidgetMeta(type);
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _Heading(icon: meta.icon, title: meta.name),
+      if (onSize != null) ...[
+        const SizedBox(height: 4),
+        Text('Widget size', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+        const SizedBox(height: 12),
+        DashboardSizePicker(size: size, onChanged: onSize!),
+      ],
+      if (onHide != null) ...[
+        const SizedBox(height: 8),
+        ListTile(
+          key: const Key('dashboard-options-hide'),
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(LucideIcons.eyeOff, size: 18, color: cs.onSurfaceVariant),
+          title: const Text('Hide from Home', style: TextStyle(fontSize: 14)),
+          onTap: onHide,
+        ),
+      ],
+    ]);
+  }
+}
+
+/// Small, Wide and Large side by side, each with a little picture of the space it takes.
+class DashboardSizePicker extends StatelessWidget {
+  final DashboardWidgetSize size;
+  final ValueChanged<DashboardWidgetSize> onChanged;
+  const DashboardSizePicker({super.key, required this.size, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Row(spacing: 10, children: [
+      for (final s in DashboardWidgetSize.values)
+        Expanded(
+          child: Material(
+            color: s == size ? cs.primary.withValues(alpha: 0.12) : cs.onSurface.withValues(alpha: 0.03),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: s == size ? cs.primary : cs.onSurface.withValues(alpha: 0.12)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: Key('dashboard-size-${s.id}'),
+              onTap: () => onChanged(s),
+              child: Semantics(
+                selected: s == size,
+                button: true,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
+                  child: Column(children: [
+                    _SizePicture(s, selected: s == size),
+                    const SizedBox(height: 8),
+                    Text(s.label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: s == size ? cs.primary : cs.onSurface)),
+                    Text(s.note, textAlign: TextAlign.center, style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ]);
+  }
+}
+
+/// A tiny Home screen with the widget's space filled in.
+class _SizePicture extends StatelessWidget {
+  final DashboardWidgetSize size;
+  final bool selected;
+  const _SizePicture(this.size, {required this.selected});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final on = selected ? cs.primary : cs.onSurfaceVariant.withValues(alpha: 0.7);
+    final off = cs.onSurface.withValues(alpha: 0.12);
+    Widget block(double height, Color color) =>
+        Container(height: height, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)));
+    Widget pair(double height, Color left, Color right) =>
+        Row(spacing: 3, children: [Expanded(child: block(height, left)), Expanded(child: block(height, right))]);
+    final rows = switch (size) {
+      DashboardWidgetSize.small => [pair(16, on, off), block(10, off)],
+      DashboardWidgetSize.wide => [block(16, on), pair(10, off, off)],
+      DashboardWidgetSize.large => [block(32, on), pair(8, off, off)],
+    };
+    return Container(
+      width: 52,
+      height: 64,
+      padding: const EdgeInsets.fromLTRB(5, 6, 5, 6),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: cs.onSurface.withValues(alpha: 0.25), width: 1.5),
+      ),
+      child: Column(spacing: 3, children: rows),
     );
   }
 }

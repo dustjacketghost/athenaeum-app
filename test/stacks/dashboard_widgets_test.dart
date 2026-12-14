@@ -137,6 +137,33 @@ void main() {
       expect(other.order.first, DashboardWidgetType.readingStreak);
       expect(other.hidden, dashboardDefaultHidden);
     });
+
+    test('keep widget sizes, and drop small, the streak and unknown values', () async {
+      final saved = decodeDashboardPrefs(jsonEncode({
+        'order': ['reading-goal'],
+        'hidden': [],
+        'sizes': {'currently-reading': 'large', 'reading-goal': 'wide', 'reading-dna': 'small', 'reading-streak': 'large', 'long-wait': 'huge', 'gone': 'wide'},
+      }));
+      expect(saved.sizes, {DashboardWidgetType.currentlyReading: DashboardWidgetSize.large, DashboardWidgetType.readingGoal: DashboardWidgetSize.wide});
+      expect(decodeDashboardPrefs(jsonEncode({'order': [], 'hidden': []})).sizes, isEmpty);
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = DashboardPrefs();
+      await prefs.load('http://orbit.test|ann');
+      expect(prefs.sizeOf(DashboardWidgetType.currentlyReading), DashboardWidgetSize.small);
+      await prefs.setSize(DashboardWidgetType.currentlyReading, DashboardWidgetSize.large);
+      await prefs.hide(DashboardWidgetType.readingDna);
+      // Saving the order and hidden widgets alone keeps the sizes.
+      await prefs.save(prefs.order, prefs.hidden);
+
+      final again = DashboardPrefs();
+      await again.load('http://orbit.test|ann');
+      expect(again.sizeOf(DashboardWidgetType.currentlyReading), DashboardWidgetSize.large);
+      expect(again.hidden, contains(DashboardWidgetType.readingDna));
+      final other = DashboardPrefs();
+      await other.load('http://orbit.test|bob');
+      expect(other.sizes, isEmpty);
+    });
   });
 
   group('BookOrbit client', () {
