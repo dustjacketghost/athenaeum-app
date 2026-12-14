@@ -43,7 +43,7 @@ void main() {
 
       final releases = results[DashboardWidgetType.upcomingReleases]!.data as UpcomingReleasesData;
       expect((releases.items.length, releases.moreCount), (3, 2));
-      expect((releases.items[1].audiobook, releases.items[1].ebook, releases.items[1].requested), (true, false, true));
+      expect((releases.items[1].audiobook, releases.items[1].ebook, releases.items[1].available), (true, false, true));
     });
 
     test('a failed widget, an empty one and an unknown one do no harm', () {

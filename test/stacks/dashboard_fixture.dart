@@ -130,9 +130,9 @@ Map<String, dynamic> dashboardBatch({bool releases = true, int? goal = 60}) => {
                   'date': '2026-12-15',
                   'total': 5,
                   'items': [
-                    {'id': 1, 'title': 'Emma Returns', 'authors': ['Jane Austen'], 'seriesName': null, 'seriesIndex': null, 'coverUrl': null, 'formats': ['ebook', 'audiobook'], 'state': 'new'},
-                    {'id': 2, 'title': 'Dune Again', 'authors': ['Frank Herbert'], 'seriesName': null, 'seriesIndex': null, 'coverUrl': null, 'formats': ['audiobook'], 'state': 'requested'},
-                    {'id': 3, 'title': 'The White Whale', 'authors': ['Herman Melville'], 'seriesName': null, 'seriesIndex': null, 'coverUrl': null, 'formats': ['ebook'], 'state': 'new'},
+                    {'id': 1, 'title': 'Emma Returns', 'authors': ['Jane Austen'], 'seriesName': null, 'seriesIndex': null, 'coverUrl': null, 'formats': ['ebook', 'audiobook'], 'available': false},
+                    {'id': 2, 'title': 'Dune Again', 'authors': ['Frank Herbert'], 'seriesName': null, 'seriesIndex': null, 'coverUrl': null, 'formats': ['audiobook'], 'available': true},
+                    {'id': 3, 'title': 'The White Whale', 'authors': ['Herman Melville'], 'seriesName': null, 'seriesIndex': null, 'coverUrl': null, 'formats': ['ebook'], 'available': false},
                   ],
                 }
               : null,

@@ -22,7 +22,7 @@ class FakeServer {
   final asked = <List<String>>[];
   final opened = <int>[];
   final goals = <int>[];
-  var releasesOpened = 0;
+  var requestsOpened = 0;
   Map<String, dynamic> Function() answer = dashboardBatch;
   Object? error;
 
@@ -41,7 +41,7 @@ class FakeServer {
         coverUrl: (_) => null,
         saveGoal: (books) async => goals.add(books),
         openBook: (_, id) => opened.add(id),
-        openNewReleases: (_) => releasesOpened++,
+        openRequests: (_) => requestsOpened++,
       );
 }
 
@@ -219,7 +219,7 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const Key('dashboard-streak-count'))).data, '23');
   });
 
-  testWidgets('without New Releases access the Out Tuesday tile stays away', (tester) async {
+  testWidgets('without book request access the Out Tuesday tile stays away', (tester) async {
     final server = FakeServer()..answer = () => dashboardBatch(releases: false);
     final prefs = await prefsShowing([DashboardWidgetType.readingStreak, DashboardWidgetType.upcomingReleases]);
     await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
@@ -427,7 +427,7 @@ void main() {
     }
   });
 
-  testWidgets('a book in a card opens its details, and Out Tuesday opens New Releases', (tester) async {
+  testWidgets('a book in a card opens its details, and Out Tuesday opens Book Requests', (tester) async {
     final server = FakeServer();
     final prefs = await prefsShowing([DashboardWidgetType.currentlyReading, DashboardWidgetType.upcomingReleases]);
     await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
@@ -442,10 +442,10 @@ void main() {
 
     await tester.tap(tile(DashboardWidgetType.upcomingReleases));
     await tester.pumpAndSettle();
-    expect(find.text('Requested'), findsOneWidget);
-    await tester.tap(find.text('2 more on New Releases'));
+    expect(find.text('In library'), findsOneWidget);
+    await tester.tap(find.text('2 more on Book Requests'));
     await tester.pumpAndSettle();
-    expect(server.releasesOpened, 1);
+    expect(server.requestsOpened, 1);
   });
 
   testWidgets('the reading goal is set from its card and the numbers reload', (tester) async {
@@ -587,7 +587,7 @@ void main() {
         return gate.future;
       },
       openBook: (_, _) {},
-      openNewReleases: (_) {},
+      openRequests: (_) {},
     );
     final prefs = await prefsShowing([DashboardWidgetType.readingGoal]);
     await tester.pumpWidget(host(StacksDashboard(source: source, scope: 'test|ann', prefs: prefs)));
