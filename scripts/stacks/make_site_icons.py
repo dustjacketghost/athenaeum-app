@@ -89,6 +89,14 @@ ICONS = {
     "star": ["star_outline_rounded"],
     "galaxy": ["auto_stories_rounded"],
     "fastForward": ["fast_forward_rounded"],
+    # The CAWPILE slots replaced letters, so each is sized like the nearest Material icon.
+    "drama": ["theater_comedy_rounded"],
+    "cloudSun": ["wb_cloudy_rounded"],
+    "penLine": ["edit_rounded"],
+    "signpost": ["signpost_rounded"],
+    "hatGlasses": ["masks_rounded"],
+    "puzzle": ["extension_rounded"],
+    "smile": ["sentiment_satisfied_rounded"],
 }
 
 

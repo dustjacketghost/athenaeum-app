@@ -40,6 +40,8 @@ than 1.5 (on a 24 box) were thinned to 1.5.
 | IconPark Outline | ByteDance | https://github.com/bytedance/IconPark | Apache 2.0 |
 | Reicon | REICON | https://github.com/dqev/reicon | MIT |
 | with icons | Evergrow | https://github.com/withevergrow/withicons | MIT |
+| Myna UI Icons | Praveen Juge | https://github.com/praveenjuge/mynaui-icons | MIT |
+| Athenaeum's own drawings | this project, from Solar | https://github.com/dustjacketghost/athenaeum (client/fork-icons/drawn.json) | GPL 3.0 |
 
 Solar and Font Awesome Free are licensed under Creative Commons Attribution 4.0
 International (https://creativecommons.org/licenses/by/4.0/). The app credits

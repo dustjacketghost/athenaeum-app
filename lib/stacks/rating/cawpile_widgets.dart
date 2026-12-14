@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../site_icons.dart';
 import 'cawpile.dart';
 import 'personal_rating_card.dart';
 
@@ -11,35 +12,38 @@ Color _onColor(Color color) =>
 /// A 1-10 score in the theme colour: stronger the higher it is.
 Color _tintFor(Color color, int value) => color.withValues(alpha: 0.12 + value * 0.025);
 
-/// One CAWPILE letter, tinted by its score, grey before it has one.
-class CawpileLetter extends StatelessWidget {
+/// The website's icon for each CAWPILE slot, the same for both variants.
+const cawpileSlotIcons = <String, IconData>{
+  'c': SiteIcons.drama,
+  'a': SiteIcons.cloudSun,
+  'w': SiteIcons.penLine,
+  'p': SiteIcons.signpost,
+  'i': SiteIcons.hatGlasses,
+  'l': SiteIcons.puzzle,
+  'e': SiteIcons.smile,
+};
+
+/// One CAWPILE slot's icon in a small box, tinted by its score, grey before it has one.
+class CawpileSlotIcon extends StatelessWidget {
   final String slot;
   final int? value;
   final Color color;
   final double size;
-  const CawpileLetter({super.key, required this.slot, required this.value, required this.color, this.size = 18});
+  const CawpileSlotIcon({super.key, required this.slot, required this.value, required this.color, this.size = 22});
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final v = value;
     return Container(
-      width: size - 3,
+      width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: v == null ? cs.surfaceContainerHighest : _tintFor(color, v),
         borderRadius: BorderRadius.circular(4),
       ),
-      child: Text(
-        slot.toUpperCase(),
-        style: TextStyle(
-          fontSize: size * 0.55,
-          height: 1,
-          fontWeight: FontWeight.w800,
-          color: v == null ? cs.onSurfaceVariant : color,
-        ),
-      ),
+      child: Icon(cawpileSlotIcons[slot], size: size * 0.72, color: v == null ? cs.onSurfaceVariant : color),
     );
   }
 }
@@ -81,7 +85,7 @@ class CawpileLine extends StatelessWidget {
   }
 }
 
-/// The website's empty chip: seven grey letters and a plus, dashed edge.
+/// The website's empty chip: seven grey slot icons and a plus, dashed edge.
 class CawpileEmptyChip extends StatelessWidget {
   final Color color;
   final VoidCallback onTap;
@@ -107,8 +111,8 @@ class CawpileEmptyChip extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (final slot in cawpileSlots) ...[
-                  CawpileLetter(slot: slot, value: null, color: color, size: label == null ? 18 : 20),
-                  const SizedBox(width: 1),
+                  CawpileSlotIcon(slot: slot, value: null, color: color, size: label == null ? 22 : 20),
+                  const SizedBox(width: 2),
                 ],
                 const SizedBox(width: 5),
                 if (label == null)
@@ -310,10 +314,10 @@ class _BarRow extends StatelessWidget {
       label: '$name $value out of 10',
       excludeSemantics: true,
       child: SizedBox(
-        height: 25,
+        height: 27,
         child: Row(
           children: [
-            CawpileLetter(slot: slot, value: value, color: color, size: 20),
+            CawpileSlotIcon(slot: slot, value: value, color: color, size: 22),
             const SizedBox(width: 8),
             SizedBox(
               width: 104,
@@ -624,7 +628,7 @@ class _ScoreRow extends StatelessWidget {
         children: [
           Row(
             children: [
-              CawpileLetter(slot: slot, value: v, color: color, size: 22),
+              CawpileSlotIcon(slot: slot, value: v, color: color, size: 26),
               const SizedBox(width: 8),
               Text(name, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
               Semantics(
