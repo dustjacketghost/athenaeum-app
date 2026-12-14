@@ -58,11 +58,23 @@ const _detailedFields = ['Current, recent, and most-read book titles', 'Top auth
 /// it on the website too. Wording follows the website's own settings pages.
 class WebsiteSettingsScreen extends StatefulWidget {
   final AccountSettingsClient client;
-  const WebsiteSettingsScreen({super.key, required this.client});
 
-  static Future<void> open(BuildContext context, BookOrbitApiService api) => Navigator.of(
-    context,
-  ).push(MaterialPageRoute(builder: (_) => WebsiteSettingsScreen(client: ApiAccountSettingsClient(api))));
+  /// Every save the screen starts, so [show] can wait for them.
+  final List<Future<void>>? saves;
+  const WebsiteSettingsScreen({super.key, required this.client, this.saves});
+
+  static Future<void> open(BuildContext context, BookOrbitApiService api) =>
+      show(context, ApiAccountSettingsClient(api));
+
+  /// Finishes once the screen is closed and every save it started is done,
+  /// so a screen that refreshes afterwards reads the saved values.
+  static Future<void> show(BuildContext context, AccountSettingsClient client) async {
+    final saves = <Future<void>>[];
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => WebsiteSettingsScreen(client: client, saves: saves)));
+    await Future.wait(saves);
+  }
 
   @override
   State<WebsiteSettingsScreen> createState() => _WebsiteSettingsScreenState();
@@ -134,6 +146,11 @@ class _WebsiteSettingsScreenState extends State<WebsiteSettingsScreen> {
 
   void _failedToast(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
+  Future<void> _track(Future<void> save) {
+    widget.saves?.add(save.then((_) {}, onError: (Object _) {}));
+    return save;
+  }
+
   /// Shows the new value straight away and puts the old one back if the
   /// server says no.
   Future<void> _set(String key, Object value, String failed) async {
@@ -145,7 +162,7 @@ class _WebsiteSettingsScreenState extends State<WebsiteSettingsScreen> {
       settings[key] = value;
     });
     try {
-      await _client.save({key: value});
+      await _track(_client.save({key: value}));
     } catch (e) {
       debugPrint('[Stacks] saving $key: $e');
       if (!mounted) return;
@@ -176,7 +193,7 @@ class _WebsiteSettingsScreenState extends State<WebsiteSettingsScreen> {
       _saving.add('language');
     });
     try {
-      await _client.setRequestLanguage(picked.code);
+      await _track(_client.setRequestLanguage(picked.code));
     } catch (e) {
       debugPrint('[Stacks] saving request language: $e');
       if (!mounted) return;
@@ -196,7 +213,7 @@ class _WebsiteSettingsScreenState extends State<WebsiteSettingsScreen> {
       _saving.add('sharing');
     });
     try {
-      await _client.setReadingSharing(level);
+      await _track(_client.setReadingSharing(level));
     } catch (e) {
       debugPrint('[Stacks] saving reading sharing: $e');
       if (!mounted) return;

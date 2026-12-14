@@ -142,6 +142,32 @@ void main() {
     expect(cawpileOn(tester), isTrue);
   });
 
+  testWidgets('closing the screen finishes only after its saves do', (tester) async {
+    final fake = FakeSettings({})..holdSave = Completer<void>();
+    var closed = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => WebsiteSettingsScreen.show(context, fake).then((_) => closed = true),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rate with CAWPILE'));
+    await tester.pump();
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    expect(closed, isFalse, reason: 'the save is still going');
+    fake.holdSave!.complete();
+    await tester.pumpAndSettle();
+    expect(closed, isTrue);
+    expect(fake.stored['cawpileRatings'], isTrue);
+  });
+
   testWidgets('offers to try again when the settings cannot load', (tester) async {
     final fake = FakeSettings({'ratingScale': 'ten'}, failLoad: true);
     await pump(tester, fake);
