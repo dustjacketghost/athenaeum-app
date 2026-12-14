@@ -31,7 +31,7 @@ import 'app_shell.dart';
 import 'year_review_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart' show BookOrbitApiService;
-import '../stacks/year_review/year_review_screen.dart';
+import '../stacks/year_review/year_review_screen.dart' show YearReviewEntry;
 
 class StatsScreen extends StatefulWidget {
   /// Opened as a page of its own, with no tab to come back through, so the
