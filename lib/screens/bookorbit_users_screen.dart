@@ -10,6 +10,8 @@ import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../services/bookorbit_admin.dart';
 import '../services/setup_link_service.dart';
+import '../stacks/admin/ai_allowance_section.dart';
+import '../stacks/admin/fork_permissions.dart';
 import '../utils/share_origin.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/adaptive_modal.dart';
@@ -689,6 +691,27 @@ class _BookOrbitUserScreenState extends State<_BookOrbitUserScreen> {
                         onChanged: (p) => setState(() => _permissions = p),
                       ),
                     ]),
+                    BoSection(title: 'Content', children: [
+                      ExplicitContentSwitch(
+                        permissions: _permissions,
+                        enabled: editable && !self,
+                        onChanged: (p) => setState(() => _permissions = p),
+                      ),
+                    ]),
+                    if (boAdminApi(context) case final api? when editable && !self)
+                      BoSection(
+                        title: 'Monthly AI limit',
+                        hint: 'A monthly limit on this person\'s AI use: reading help, series recaps, photo scans, '
+                            'scene scans, and story guide builds they start. New AI requests stop once it is reached. '
+                            'Everyone starts at \$0, so AI stays off for this person until you set an amount.',
+                        children: [
+                          AiAllowanceSection(
+                            userId: _u.id,
+                            client: ApiAiAllowanceClient(api),
+                            permissions: _permissions,
+                          ),
+                        ],
+                      ),
                     if (_allLibraries.isNotEmpty)
                       BoSection(title: l.boUserLibraries, hint: l.boUserLibrariesHint, children: [
                         BoLibraryPicker(
@@ -894,6 +917,13 @@ class _BookOrbitNewUserScreenState extends State<_BookOrbitNewUserScreen> {
                 ]),
                 BoSection(title: l.boUserPermissions, children: [
                   BoPermissionPicker(selected: _permissions, onChanged: (p) => setState(() => _permissions = p)),
+                ]),
+                BoSection(title: 'Content', children: [
+                  ExplicitContentSwitch(
+                    permissions: _permissions,
+                    enabled: true,
+                    onChanged: (p) => setState(() => _permissions = p),
+                  ),
                 ]),
                 if (_allLibraries.isNotEmpty)
                   BoSection(title: l.boUserLibraries, hint: l.boUserLibrariesHint, children: [

@@ -8,6 +8,7 @@ import 'package:background_downloader/background_downloader.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:just_audio/just_audio.dart' show AudioPlayer;
 import '../providers/auth_provider.dart';
+import '../stacks/account/website_settings_screen.dart';
 import '../stacks/brand/stacks_brand.dart';
 import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
@@ -2463,6 +2464,20 @@ class SettingsScreenState extends State<SettingsScreen> {
                   onTap: () => _openSection('Library'),
                 ),
                 const SizedBox(height: 16),
+
+                // ── Website settings (Athenaeum) ──
+                if (auth.apiService case final BookOrbitApiService api) ...[
+                  SettingsSectionTile(
+                    icon: Icons.language_rounded,
+                    title: 'Website settings',
+                    summary: 'Ratings, requests and sharing',
+                    onTap: () async {
+                      await WebsiteSettingsScreen.open(context, api);
+                      if (mounted) _loadBookRequests();
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                ],
 
                 // ── Permissions ──
                 if (!isDesktopSettings)

@@ -226,6 +226,18 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   series' page have the website's Follow / Following button, which follows the
   name for New Releases (`lib/stacks/releases/release_follow_button.dart`).
   Shown only on BookOrbit with New Releases access.
+- **Website settings from the app** (2026-12-14). Settings > Website settings
+  (`lib/stacks/account/website_settings_screen.dart`) changes the account's
+  rating scale, CAWPILE switch, Show Book Requests, request language and
+  reading sharing level, the same settings the website keeps. Requests sent from
+  the app now carry the request language when one is set (`_withRequestLanguage`
+  in `lib/services/stacks_account_settings_api.dart`). In the admin user editor,
+  the website's own permissions (AI features group, New Releases) are listed,
+  "Allow explicit content" sits in a Content card, and the person's monthly AI
+  limit can be set (`lib/stacks/admin/`); presets leave restrictions such as the
+  explicit block alone. Admin > AI turns AI features on or off (asking first,
+  with the website's privacy wording, the first time) and sets each feature's
+  and the whole server's monthly limit.
 
 ## Installing on a phone
 

@@ -2,6 +2,8 @@
 /// The calls live on BookOrbitApiService (bookorbit_admin_api.dart).
 library;
 
+import '../stacks/admin/fork_permissions.dart' show stacksAiPermissions;
+
 /// An admin request BookOrbit turned down, with its own reason when it gave
 /// one ("Only administrators can edit administrator accounts").
 class BookOrbitAdminError implements Exception {
@@ -309,10 +311,12 @@ const boPermissionGroups = [
     'library_merge_books',
     'library_generate_read_aloud',
   ]),
+  BoPermissionGroup('aiFeatures', stacksAiPermissions),
   BoPermissionGroup('requests', [
     'book_request_access',
     'book_request_auto_approve',
     'book_request_self_fulfill',
+    'new_releases_access',
     'manage_book_requests',
   ]),
   BoPermissionGroup('devices', ['kobo_sync', 'koreader_sync', 'opds_access']),

@@ -49,6 +49,7 @@ part 'stacks_rating_api.dart';
 part 'stacks_status_api.dart';
 part 'stacks_year_review_api.dart';
 part 'stacks_dashboard_api.dart';
+part 'stacks_account_settings_api.dart';
 
 /// Outcome of a local-session upsert. [serverTooOld] flags a 404/501 (the
 /// server predates /api/session/local) so the caller can fall back to the
