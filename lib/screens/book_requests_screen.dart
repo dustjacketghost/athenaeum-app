@@ -443,22 +443,14 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
     widget.api.bookMatchProviders().then((list) {
       if (mounted && list != null) setState(() => _providers = list);
     });
-    _loadRequestLanguage();
+    loadAccountRequestLanguage(widget.api).then((code) {
+      if (mounted && code != null) setState(() => _pinnedLanguage = code);
+    });
     _loadFormatPolicy().whenComplete(() {
       if (mounted && widget.initialQuery.trim().isNotEmpty) _runSearch();
     });
   }
 
-  Future<void> _loadRequestLanguage() async {
-    final api = widget.api;
-    if (api is! BookOrbitApiService) return;
-    try {
-      final code = await api.stacksRequestLanguage();
-      if (mounted && code != null) setState(() => _pinnedLanguage = code);
-    } catch (e) {
-      debugPrint('[Stacks] request language: $e');
-    }
-  }
 
   /// Starts on the server's default request format, and offers only that one
   /// when the server locks it.

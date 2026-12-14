@@ -1,7 +1,12 @@
+import 'dart:convert';
+
+import 'package:absorb/services/api_service.dart';
 import 'package:absorb/stacks/requests/other_languages_notice.dart';
 import 'package:absorb/stacks/requests/request_language_filter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 void main() {
   group('statedLanguageCode', () {
@@ -77,6 +82,32 @@ void main() {
       await pump(tester, count: 3, showing: true, onToggle: () {});
       expect(find.text('Including 3 results not in English.'), findsOneWidget);
       expect(find.text('Hide'), findsOneWidget);
+    });
+  });
+
+  group('loadAccountRequestLanguage', () {
+    BookOrbitApiService server(http.Response Function() answer) => BookOrbitApiService(
+          baseUrl: 'http://orbit.test',
+          token: '',
+          httpClient: MockClient((req) async => req.method == 'PUT' ? http.Response('{}', 200) : answer()),
+        );
+
+    // A saved language is cached, so each test clears it first.
+    setUp(() => server(() => http.Response('{}', 200)).stacksSetRequestLanguage(null));
+
+    test("reads the account's request language", () async {
+      final api = server(() => http.Response(
+            jsonEncode({
+              'settings': {'defaultLanguage': 'fr'},
+            }),
+            200,
+          ));
+      expect(await loadAccountRequestLanguage(api), 'fr');
+    });
+
+    test('gives null when the server refuses', () async {
+      final api = server(() => http.Response('{"message":"refused"}', 500));
+      expect(await loadAccountRequestLanguage(api), isNull);
     });
   });
 }

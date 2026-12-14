@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart';
+
+import '../../services/api_service.dart';
 import '../account/request_languages.dart';
 
 /// Athenaeum: hides request search results that only come in another
@@ -83,4 +86,16 @@ WorkLanguage workLanguage(Iterable<String> stated, String? requested) {
     shown.add(work);
   }
   return (shown: shown, hidden: hidden);
+}
+
+/// The account's request language from the website, or null when none is
+/// set or the server can't say.
+Future<String?> loadAccountRequestLanguage(ApiService api) async {
+  if (api is! BookOrbitApiService) return null;
+  try {
+    return await api.stacksRequestLanguage();
+  } catch (e) {
+    debugPrint('[Stacks] request language: $e');
+    return null;
+  }
 }
