@@ -12,6 +12,7 @@ import '../../widgets/settings_tiles.dart';
 import '../site_icons.dart';
 import '../story/previously.dart' show FileRecapPlayer, RecapPlayer;
 import 'read_aloud.dart';
+import 'voice_picker.dart';
 
 /// Athenaeum: the voice that reads recaps and reading help aloud, and its own
 /// speed, apart from the book's.
@@ -100,19 +101,31 @@ class ServerVoiceSpeaker implements Speaker {
 class RecapVoiceInfo {
   final bool ready;
   final String? provider;
+  final String? providerId;
   final String? voice;
-  const RecapVoiceInfo({required this.ready, this.provider, this.voice});
 
-  factory RecapVoiceInfo.fromJson(Map<String, dynamic> j) =>
-      RecapVoiceInfo(ready: j['ready'] == true, provider: j['provider'] as String?, voice: j['voice'] as String?);
+  /// Picked just for recaps, rather than following the website's read-aloud
+  /// voice.
+  final bool own;
+
+  const RecapVoiceInfo({required this.ready, this.provider, this.providerId, this.voice, this.own = false});
+
+  factory RecapVoiceInfo.fromJson(Map<String, dynamic> j) => RecapVoiceInfo(
+    ready: j['ready'] == true,
+    provider: j['provider'] as String?,
+    providerId: j['providerId']?.toString(),
+    voice: j['voice'] as String?,
+    own: j['own'] == true,
+  );
 
   String get description {
-    if (!ready) return "Phone's voice. No voice is set up on the server (Admin > Settings > Text-to-Speech)";
+    if (!ready) return "Phone's voice. No voice is set up on the server (website Settings > Server > Text-to-Speech)";
     final name = [
       if (provider != null && provider!.isNotEmpty) provider!,
       if (voice != null && voice!.isNotEmpty) voice!,
     ].join(', ');
-    return name.isEmpty ? "Server's voice" : "Server's voice: $name";
+    final said = name.isEmpty ? "Server's voice" : "Server's voice: $name";
+    return own ? said : '$said, same as your website read-aloud voice';
   }
 }
 
@@ -123,13 +136,28 @@ Future<RecapVoiceInfo?> recapVoiceFrom(ApiService? api) async =>
 
 const recapVoiceSample = 'This is how your recaps and reading help will sound.';
 
-/// Settings > Playback: which voice reads recaps and reading help, its speed,
-/// and a sample to hear both.
+/// Opens the voice list. Answers true when the voice changed.
+typedef RecapVoicePick = Future<bool> Function(BuildContext context, RecapVoiceInfo current);
+
+Future<bool> appPickRecapVoice(BuildContext context, RecapVoiceInfo current) async {
+  final api = _appApi();
+  if (api is! BookOrbitApiService) return false;
+  return VoicePickerScreen.show(context, ApiVoicePickerClient(api), current: current);
+}
+
+/// Settings > Playback: which voice reads recaps and reading help (tap to
+/// pick another), its speed, and a sample to hear both.
 class RecapVoiceSettingGroup extends StatefulWidget {
   final Future<RecapVoiceInfo?> Function() loadVoice;
+  final RecapVoicePick pickVoice;
   final ReadAloud? readAloud;
 
-  const RecapVoiceSettingGroup({super.key, this.loadVoice = appRecapVoice, this.readAloud});
+  const RecapVoiceSettingGroup({
+    super.key,
+    this.loadVoice = appRecapVoice,
+    this.pickVoice = appPickRecapVoice,
+    this.readAloud,
+  });
 
   @override
   State<RecapVoiceSettingGroup> createState() => _RecapVoiceSettingGroupState();
@@ -138,6 +166,7 @@ class RecapVoiceSettingGroup extends StatefulWidget {
 class _RecapVoiceSettingGroupState extends State<RecapVoiceSettingGroup> {
   double _speed = RecapSpeed.normal;
   String _voice = 'Checking...';
+  RecapVoiceInfo? _info;
 
   ReadAloud get _reader => widget.readAloud ?? ReadAloud.instance;
 
@@ -152,13 +181,29 @@ class _RecapVoiceSettingGroupState extends State<RecapVoiceSettingGroup> {
 
   Future<void> _loadVoice() async {
     String text;
+    RecapVoiceInfo? info;
     try {
-      final info = await widget.loadVoice();
+      info = await widget.loadVoice();
       text = info?.description ?? "Phone's voice. This server has no voices";
     } catch (e) {
       text = "Couldn't reach the server to check. The phone's voice is used when it can't be reached";
     }
-    if (mounted) setState(() => _voice = text);
+    if (mounted) {
+      setState(() {
+        _voice = text;
+        _info = info;
+      });
+    }
+  }
+
+  Future<void> _pick() async {
+    final info = _info;
+    if (info == null || !info.ready) return;
+    await _reader.stop();
+    if (!mounted) return;
+    final changed = await widget.pickVoice(context, info);
+    if (!changed || !mounted) return;
+    await _loadVoice();
   }
 
   void _slide(double value) => setState(() => _speed = RecapSpeed.clamp(value));
@@ -188,7 +233,8 @@ class _RecapVoiceSettingGroupState extends State<RecapVoiceSettingGroup> {
           key: const ValueKey('recap-voice'),
           icon: SiteIcons.audioLines,
           title: 'Voice',
-          subtitle: _voice,
+          subtitle: _info?.ready == true ? '$_voice. Tap to change' : _voice,
+          onTap: _info?.ready == true ? _pick : null,
           trailing: ListenableBuilder(
             listenable: _reader,
             builder: (context, _) {
