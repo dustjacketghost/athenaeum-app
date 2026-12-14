@@ -51,6 +51,7 @@ import '../utils/app_platform.dart';
 import '../utils/media_card_gesture_policy.dart';
 import '../widgets/cover_glow.dart';
 import '../widgets/tints.dart';
+import '../utils/local_path.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -538,7 +539,7 @@ class HomeScreenState extends State<HomeScreen>
     }
 
     return Scaffold(
-      backgroundColor: scaffoldBg,
+      backgroundColor: DesktopWorkspaceScope.pageColorOf(context) ?? scaffoldBg,
       body: Stack(
         children: [
           if (!flatNotifier.value)
@@ -564,12 +565,11 @@ class HomeScreenState extends State<HomeScreen>
               child: CustomScrollView(
                 controller: _scrollController,
                 slivers: [
-                  // ── Top bar: ABSORB title + page name ──
+                  // ── Top bar: page name ──
                   SliverToBoxAdapter(
                     child: AbsorbPageHeader(
                       title: l.homeTitle,
-                      titleWidget: StacksHomeGreeting(fallbackTitle: l.homeTitle),
-                      showBranding: !desktop,
+                      titleWidget: desktop ? null : StacksHomeGreeting(fallbackTitle: l.homeTitle),
                       trailing: OfflineStatusIcon(
                         onTapWhenOnline: () {
                           lib.setManualOffline(true);
@@ -958,7 +958,7 @@ class HomeScreenState extends State<HomeScreen>
                           lib.selectedLibraryId != ApiService.bookDockLibraryId)),
               canMarkProgress: !lib.isPodcastLibrary,
               canDelete: auth.canDelete && !lib.isOffline,
-              canDownload: !AppPlatform.lacksPhonePlugins && !lib.isPodcastLibrary,
+              canDownload: !AppPlatform.lacksDownloads && !lib.isPodcastLibrary,
               onSelectAll: _toggleSelectAll,
               onClear: _clearSelection,
               onDownload: () => _runBatchAction(
@@ -1076,7 +1076,7 @@ class _ContinueListeningCardState extends State<_ContinueListeningCard> {
     );
     if (coverUrl == null) return fallback;
 
-    final isLocal = coverUrl.startsWith('/');
+    final isLocal = isLocalFilePath(coverUrl);
     Widget image({required BoxFit fit}) {
       if (isLocal) {
         return Image.file(
@@ -1129,7 +1129,7 @@ class _ContinueListeningCardState extends State<_ContinueListeningCard> {
       return;
     }
     final ImageProvider provider;
-    if (coverUrl.startsWith('/')) {
+    if (isLocalFilePath(coverUrl)) {
       provider = FileImage(File(coverUrl));
     } else {
       provider = CachedNetworkImageProvider(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
@@ -1326,8 +1326,7 @@ class _ContinueListeningCardState extends State<_ContinueListeningCard> {
           child: InkWell(
             onTap: widget.selectionMode && widget.onSelectionToggle != null
                 ? widget.onSelectionToggle
-                : gesturePolicy.continueListeningTapOpensDetails ||
-                      widget.tapOpensDetails
+                : widget.tapOpensDetails
                 ? openDetails
                 : resume,
             onLongPress:

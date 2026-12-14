@@ -20,6 +20,7 @@ import 'api_service.dart';
 import 'bookorbit_media_proxy.dart';
 import 'server_backend.dart';
 import 'download_service.dart';
+import 'native_tab_bar.dart';
 import 'progress_sync_service.dart';
 import 'scoped_prefs.dart';
 import 'user_account_service.dart';
@@ -27,6 +28,7 @@ import 'wear_player_service.dart';
 import 'sleep_timer_service.dart';
 import 'android_auto_service.dart';
 import 'app_icon_service.dart';
+import '../utils/app_platform.dart';
 
 const String _androidWidgetName = 'NowPlayingWidget';
 const String _androidWidgetCompactName = 'NowPlayingWidgetCompact';
@@ -86,7 +88,7 @@ class HomeWidgetService {
     _initialized = true;
 
     // Set up App Group for iOS widget data sharing.
-    if (Platform.isIOS) {
+    if (AppPlatform.isIOS) {
       await HomeWidget.setAppGroupId(_appGroupId);
       _appGroupSet = true;
       debugPrint('[WidgetDebug] setAppGroupId=$_appGroupId');
@@ -148,6 +150,8 @@ class HomeWidgetService {
     final player = AudioPlayerService();
     player.addListener(_onPlayerChanged);
     SleepTimerService().addListener(_onSleepChanged);
+    // The iPhone widgets take the glass look along with the app.
+    NativeTabBar.active.addListener(_scheduleUpdate);
 
     // Listen for widget click actions (e.g. play/pause button)
     _clickSub = HomeWidget.widgetClicked.listen(_onWidgetClicked);
@@ -178,7 +182,7 @@ class HomeWidgetService {
     // pid-scoped: a widget intent can launch a second, headless copy of the
     // app whose Flutter also heartbeats, and on a shared key that made every
     // process think its own Flutter was alive (#285).
-    if (Platform.isIOS) {
+    if (AppPlatform.isIOS) {
       _writeOwnerHeartbeat();
       _heartbeatTimer?.cancel();
       _heartbeatTimer = Timer.periodic(
@@ -243,7 +247,7 @@ class HomeWidgetService {
   /// Idempotent, so calling it again from [init] is fine.
   bool _appGroupSet = false;
   Future<void> _ensureAppGroupId() async {
-    if (_appGroupSet || !Platform.isIOS) return;
+    if (_appGroupSet || !AppPlatform.isIOS) return;
     await HomeWidget.setAppGroupId(_appGroupId);
     _appGroupSet = true;
   }
@@ -808,6 +812,7 @@ class HomeWidgetService {
     );
 
     await HomeWidget.saveWidgetData<bool>('widget_has_book', hasBook);
+    await HomeWidget.saveWidgetData<bool>('widget_glass', NativeTabBar.active.value);
 
     // Push user's skip durations so the widget shows them on the buttons.
     final skipBack = await PlayerSettings.getEffectiveBackSkip(
@@ -949,7 +954,7 @@ class HomeWidgetService {
     bool deleteFinished,
     ({bool fadeOut, int fadeSec, bool chime, double chimeVolume}) windDown,
   ) {
-    if (!Platform.isAndroid) return;
+    if (!AppPlatform.isAndroid) return;
     final chapterTitle = player.currentChapter?['title'] as String?;
     final chapters = hasBook ? player.chapters : const <dynamic>[];
     var chapterIndex = -1;
@@ -1149,7 +1154,7 @@ class HomeWidgetService {
   }
 
   Future<void> _updateAllWidgets() async {
-    if (Platform.isAndroid) {
+    if (AppPlatform.isAndroid) {
       for (final name in [
         _androidWidgetName,
         _androidWidgetCompactName,
@@ -1161,7 +1166,7 @@ class HomeWidgetService {
           qualifiedAndroidName: '$_androidWidgetPackage.$name',
         );
       }
-    } else if (Platform.isIOS) {
+    } else if (AppPlatform.isIOS) {
       await HomeWidget.updateWidget(iOSName: _iOSWidgetName);
       await HomeWidget.updateWidget(iOSName: _iOSArtWidgetName);
       await HomeWidget.updateWidget(iOSName: _iOSStatsWidgetName);
@@ -1169,12 +1174,12 @@ class HomeWidgetService {
   }
 
   Future<void> _updateStatsWidget() async {
-    if (Platform.isAndroid) {
+    if (AppPlatform.isAndroid) {
       await HomeWidget.updateWidget(
         name: _androidWidgetStatsName,
         qualifiedAndroidName: '$_androidWidgetPackage.$_androidWidgetStatsName',
       );
-    } else if (Platform.isIOS) {
+    } else if (AppPlatform.isIOS) {
       await HomeWidget.updateWidget(iOSName: _iOSStatsWidgetName);
     }
   }
@@ -1565,7 +1570,7 @@ class HomeWidgetService {
             source = 'network_failed(${response.statusCode})';
           }
         }
-      } else if (Platform.isIOS && _groupContainerPath != null) {
+      } else if (AppPlatform.isIOS && _groupContainerPath != null) {
         // On iOS, local cover is in the app sandbox - copy to shared container.
         final sharedDir = await _getCoverDirectory();
         final sharedFile = File('${sharedDir.path}/$itemId.jpg');
@@ -1600,7 +1605,7 @@ class HomeWidgetService {
   /// On iOS, uses the App Group shared container so the widget extension can
   /// read the files. On Android, uses the app's temp directory.
   Future<Directory> _getCoverDirectory() async {
-    if (Platform.isIOS && _groupContainerPath != null) {
+    if (AppPlatform.isIOS && _groupContainerPath != null) {
       final dir = Directory('$_groupContainerPath/widget_covers');
       if (!dir.existsSync()) dir.createSync(recursive: true);
       return dir;
@@ -1614,7 +1619,7 @@ class HomeWidgetService {
   void _startProgressTimer() {
     if (_progressTimer?.isActive == true) return;
     _progressTimer = Timer.periodic(const Duration(seconds: 60), (_) {
-      if (_backgrounded && !Platform.isAndroid) {
+      if (_backgrounded && !AppPlatform.isAndroid) {
         // Off-screen, widget reloads are budgeted by iOS and pointless, but
         // the np_* stash must keep tracking background playback: it is what
         // the cold-launch Now Playing primer and the post-kill resume read.

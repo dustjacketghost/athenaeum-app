@@ -511,7 +511,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
       (LibraryFilter.notStarted, l.notStarted, Icons.circle_outlined),
       (LibraryFilter.rated, 'Rated', Icons.star_rounded),
       (LibraryFilter.notRated, 'Not rated', Icons.star_outline_rounded),
-      if (!AppPlatform.lacksPhonePlugins)
+      if (!AppPlatform.lacksDownloads)
         (LibraryFilter.downloaded, l.downloaded, Icons.download_done_rounded),
       (LibraryFilter.hasEbook, l.hasEbook, Icons.menu_book_rounded),
       (LibraryFilter.noEbook, l.noEbook, Icons.menu_book_outlined),

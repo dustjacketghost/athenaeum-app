@@ -56,6 +56,7 @@ import 'smart_scope_editor_screen.dart';
 import '../stacks/rating/cover_rating_pill.dart';
 import '../widgets/new_list_flow.dart';
 import '../widgets/cover_glow.dart';
+import '../widgets/adaptive_modal.dart';
 
 /// Responsive grid column count based on available width and the cover size
 /// setting; scales up on tablets/iPads.
@@ -2817,7 +2818,7 @@ class LibraryScreenState extends State<LibraryScreen>
         currentSortAsc = _sortAsc;
         break;
     }
-    showModalBottomSheet(
+    showAppSheet(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -3060,7 +3061,7 @@ class LibraryScreenState extends State<LibraryScreen>
     final selectableCount = selectableItems.length;
 
     return Scaffold(
-      backgroundColor: scaffoldBg,
+      backgroundColor: DesktopWorkspaceScope.pageColorOf(context) ?? scaffoldBg,
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: !_selectionMode
           ? (showCoverControl
@@ -3098,7 +3099,7 @@ class LibraryScreenState extends State<LibraryScreen>
               canQuickMatch: _canQuickMatchBooks(auth, libWatch),
               canMarkProgress: !libWatch.isPodcastLibrary,
               canDelete: auth.canDelete,
-              canDownload: !AppPlatform.lacksPhonePlugins && !libWatch.isPodcastLibrary,
+              canDownload: !AppPlatform.lacksDownloads && !libWatch.isPodcastLibrary,
               onSelectAll: _toggleSelectAll,
               onClear: _clearSelection,
               onDownload: () => _runBatchAction(
@@ -3320,7 +3321,17 @@ class LibraryScreenState extends State<LibraryScreen>
         lib.selectedLibrary?['name'] as String? ?? l.libraryFallback;
     final topInset = MediaQuery.of(context).padding.top;
     final screenH = MediaQuery.of(context).size.height;
-    final headerBackground = flatNotifier.value
+    // Over a window material the page is clear, so the header that stays
+    // put blurs what scrolls under it in place of covering it.
+    final clearPage = DesktopWorkspaceScope.pageColorOf(context) != null;
+    final headerBackground = clearPage
+        ? ClipRect(
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+              child: ColoredBox(color: scaffoldBg.withValues(alpha: 0.3)),
+            ),
+          )
+        : flatNotifier.value
         ? ColoredBox(color: scaffoldBg)
         : ClipRect(
             child: OverflowBox(
@@ -3347,17 +3358,13 @@ class LibraryScreenState extends State<LibraryScreen>
       // (we already wrap the whole NestedScrollView in
       // SafeArea above).
       primary: false,
-      // Desktop puts the title beside the header actions instead of under the
-      // ABSORB wordmark, a row shorter; the phone height left an empty band
-      // above the grid there.
-      toolbarHeight: (_isInSearchMode
-              ? 156
-              : ((_filter != LibraryFilter.none ||
-                        _seriesFilter != SeriesFilter.none)
-                    ? 204
-                    : 192)) -
-          (desktop ? 40 : 0),
-      backgroundColor: scaffoldBg,
+      toolbarHeight: _isInSearchMode
+          ? 112
+          : ((_filter != LibraryFilter.none ||
+                    _seriesFilter != SeriesFilter.none)
+                ? 160
+                : 148),
+      backgroundColor: clearPage ? Colors.transparent : scaffoldBg,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -3374,7 +3381,6 @@ class LibraryScreenState extends State<LibraryScreen>
               children: [
                 AbsorbPageHeader(
                   title: l.libraryTitle,
-                  showBranding: !desktop,
                   trailing: OfflineStatusIcon(
                     onTapWhenOnline: () {
                       lib.setManualOffline(true);
