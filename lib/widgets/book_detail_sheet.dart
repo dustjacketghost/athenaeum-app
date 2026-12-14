@@ -1,4 +1,3 @@
-import 'package:flutter_svg/flutter_svg.dart';
 import 'expressive.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -46,6 +45,7 @@ import '../services/audio_player_service.dart';
 import 'card_buttons.dart';
 import '../services/api_service.dart';
 import '../stacks/editions/book_editions.dart';
+import '../stacks/provider_icon.dart';
 import '../stacks/rating/personal_rating.dart';
 import '../stacks/rating/personal_rating_card.dart';
 import '../stacks/rating/my_rating_display.dart';
@@ -1987,13 +1987,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                 child: Center(
                   child: icon == null || base == null
                       ? mark
-                      : SvgPicture.network(
-                          '$base/assets/provider-icons/$icon',
-                          width: 14,
-                          height: 14,
+                      : ProviderIcon(
+                          url: '$base/assets/provider-icons/$icon',
                           headers: lib.mediaHeaders,
-                          placeholderBuilder: (_) => mark,
-                          errorBuilder: (_, __, ___) => mark,
+                          fallback: mark,
                         ),
                 ),
               ),
