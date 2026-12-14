@@ -94,6 +94,7 @@ import '../widgets/absorbing_card_preview.dart';
 import '../stacks/signin/bookorbit_only.dart';
 import '../stacks/scene_skip/scene_skip.dart' show SceneSkipSettingGroup;
 import '../stacks/site_icons.dart';
+import '../stacks/taxonomy/taxonomy_widgets.dart' show TaxonomyDisplaySettingTile;
 import '../stacks/listening/recap_voice.dart' show RecapVoiceSettingGroup;
 import '../stacks/story/previously.dart' show PreviouslySettingGroup;
 
@@ -5126,6 +5127,7 @@ class SettingsScreenState extends State<SettingsScreen> {
             } : null,
           ),
           const StatusBadgeSettingTile(),
+          if (context.read<AuthProvider>().isBookOrbit) const TaxonomyDisplaySettingTile(),
         ],
       ),
       SettingsGroup(

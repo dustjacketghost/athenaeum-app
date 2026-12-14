@@ -90,6 +90,8 @@ import 'ebook_router.dart';
 import '../utils/duration_format.dart';
 import '../utils/share_origin.dart';
 import '../stacks/explicit/explicit_title.dart';
+import '../stacks/taxonomy/age_groups.dart';
+import '../stacks/taxonomy/taxonomy_widgets.dart';
 import '../utils/local_path.dart';
 
 // ─── BOOK DETAIL BOTTOM SHEET ───────────────────────────────
@@ -868,6 +870,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     final readStatus = _displayReadStatus(isFinished);
     final providerBadges = auth.isBookOrbit ? _providerBadges() : const <Map<String, dynamic>>[];
     final myRating = _myRatingFor(auth, bookOrbitOnline);
+    if (auth.isBookOrbit) AgeGroupMemory.ensureLoaded(auth.apiService);
+    final ageGroupId = metadata['ageGroupId'];
 
     final isEbookOnly = PlayerSettings.isEbookOnly(_item!);
     // Preview only makes sense before the book has been started. The 60s
@@ -986,6 +990,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
               ),
           ],
         ),
+      ],
+      if (auth.isBookOrbit && ageGroupId != null) ...[
+        const SizedBox(height: 8),
+        Center(child: AgeGroupBadge(ageGroupId: ageGroupId, accent: accent)),
       ],
       // ─── AUDIBLE RATING (space always reserved) ─────────
       const SizedBox(height: 8),
@@ -1514,7 +1522,28 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         const SizedBox(height: 16),
         _listeningStatsBlock(context, cs, tt, accent, title),
       ],
-      const SizedBox(height: 16),
+      if (genres.isNotEmpty || tags.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        BookGenresAndTags(
+          key: ValueKey('genres-tags-${widget.itemId}'),
+          genres: genres,
+          tags: tags,
+          accent: accent,
+          onGenre: (g) {
+            Navigator.of(context).pop();
+            AppShell.openLibraryWithGenreFilterGlobal(g);
+          },
+          onTag: (t) {
+            Navigator.of(context).pop();
+            AppShell.openLibraryWithTagFilterGlobal(t);
+          },
+        ),
+        const SizedBox(height: 16),
+        Text('DETAILS',
+            style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant, letterSpacing: 1.1, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+      ] else
+        const SizedBox(height: 16),
       Wrap(spacing: 8, runSpacing: 8, children: [
         // Without a cover the status has no tag, so it stays a chip here.
         if (bookOrbitOnline && _coverUrl == null)
@@ -1530,22 +1559,6 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         if (chapters.isNotEmpty) _chip(Icons.list_rounded, l.chaptersChip(chapters.length)),
         ..._audioInfoChips(media),
         if (publisher.isNotEmpty) _chip(Icons.business_rounded, publisher),
-        ...genres.map((g) => _chip(
-              Icons.tag_rounded,
-              g,
-              onTap: () {
-                Navigator.of(context).pop();
-                AppShell.openLibraryWithGenreFilterGlobal(g);
-              },
-            )),
-        ...tags.map((t) => _chip(
-              Icons.local_offer_outlined,
-              t,
-              onTap: () {
-                Navigator.of(context).pop();
-                AppShell.openLibraryWithTagFilterGlobal(t);
-              },
-            )),
         if (progressData?['startedAt'] is num)
           _chip(Icons.play_circle_outline_rounded, l.startedDate(_fmtDate((progressData!['startedAt'] as num).toInt())),
                 key: ValueKey('book-started-date-${widget.itemId}'),
