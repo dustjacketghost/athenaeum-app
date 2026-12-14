@@ -451,6 +451,7 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
     });
   }
 
+  void _toggleOtherLanguages() => setState(() => _showOtherLanguages = !_showOtherLanguages);
 
   /// Starts on the server's default request format, and offers only that one
   /// when the server locks it.
@@ -700,7 +701,7 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final allWorks = groupRequestResults(_results, _kind);
-    final language = _pinnedLanguage ?? Localizations.localeOf(context).languageCode;
+    final language = requestSearchLanguage(context, _pinnedLanguage);
     final filtered =
         filterByLanguage(allWorks, (w) => w.records.map((r) => r.language), language, showOthers: _showOtherLanguages);
     final works = filtered.shown;
@@ -768,13 +769,12 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
           child: Text(l.breqNoResults,
               textAlign: TextAlign.center, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
         ),
-      if (filtered.hidden > 0)
-        OtherLanguagesNotice(
-          count: filtered.hidden,
-          language: language,
-          showing: _showOtherLanguages,
-          onToggle: () => setState(() => _showOtherLanguages = !_showOtherLanguages),
-        ),
+      OtherLanguagesNotice(
+        count: filtered.hidden,
+        language: language,
+        showing: _showOtherLanguages,
+        onToggle: _toggleOtherLanguages,
+      ),
       for (final work in works) _workRow(context, work),
     ]);
   }

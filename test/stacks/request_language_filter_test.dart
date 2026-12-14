@@ -85,6 +85,31 @@ void main() {
       expect(find.text('Including 3 results not in English.'), findsOneWidget);
       expect(find.text('Hide'), findsOneWidget);
     });
+
+    testWidgets('shows nothing when no results are hidden', (tester) async {
+      await pump(tester, count: 0, showing: false, onToggle: () {});
+      expect(find.byType(TextButton), findsNothing);
+    });
+  });
+
+  group('requestSearchLanguage', () {
+    Future<String> languageFor(WidgetTester tester, String? pinned) async {
+      late String language;
+      await tester.pumpWidget(Localizations(
+        locale: const Locale('fr'),
+        delegates: const [DefaultWidgetsLocalizations.delegate],
+        child: Builder(builder: (context) {
+          language = requestSearchLanguage(context, pinned);
+          return const SizedBox();
+        }),
+      ));
+      return language;
+    }
+
+    testWidgets('follows the app language unless the account pins one', (tester) async {
+      expect(await languageFor(tester, null), 'fr');
+      expect(await languageFor(tester, 'de'), 'de');
+    });
   });
 
   group('loadAccountRequestLanguage', () {
