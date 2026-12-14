@@ -17,7 +17,9 @@ import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../services/book_requests.dart';
 import '../services/bookorbit_match.dart';
+import '../stacks/account/request_languages.dart';
 import '../stacks/requests/request_format_policy.dart';
+import '../stacks/requests/request_language_filter.dart';
 import '../stacks/requests/stacks_request_row.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/book_detail_sheet.dart';
@@ -427,6 +429,11 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
   bool _failed = false;
   final Set<String> _busy = {};
 
+  /// The account's request language from the website; null follows the
+  /// app's own language, as the website follows its interface language.
+  String? _pinnedLanguage;
+  bool _showOtherLanguages = false;
+
   @override
   bool get wantKeepAlive => true;
 
@@ -436,9 +443,21 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
     widget.api.bookMatchProviders().then((list) {
       if (mounted && list != null) setState(() => _providers = list);
     });
+    _loadRequestLanguage();
     _loadFormatPolicy().whenComplete(() {
       if (mounted && widget.initialQuery.trim().isNotEmpty) _runSearch();
     });
+  }
+
+  Future<void> _loadRequestLanguage() async {
+    final api = widget.api;
+    if (api is! BookOrbitApiService) return;
+    try {
+      final code = await api.stacksRequestLanguage();
+      if (mounted && code != null) setState(() => _pinnedLanguage = code);
+    } catch (e) {
+      debugPrint('[Stacks] request language: $e');
+    }
   }
 
   /// Starts on the server's default request format, and offers only that one
@@ -487,6 +506,7 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
       _streaming = true;
       _searched = true;
       _failed = false;
+      _showOtherLanguages = false;
     });
     _search = widget.api
         .searchMatches(
@@ -687,7 +707,12 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
     final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final works = groupRequestResults(_results, _kind);
+    final allWorks = groupRequestResults(_results, _kind);
+    final language = _pinnedLanguage ?? Localizations.localeOf(context).languageCode;
+    bool inOtherLanguage(BookRequestWork w) =>
+        workLanguage(w.records.map((r) => r.language), language) == WorkLanguage.other;
+    final otherLanguageCount = allWorks.where(inOtherLanguage).length;
+    final works = _showOtherLanguages ? allWorks : allWorks.where((w) => !inOtherLanguage(w)).toList();
 
     InputDecoration field(String label) => InputDecoration(
           labelText: label,
@@ -752,8 +777,31 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
           child: Text(l.breqNoResults,
               textAlign: TextAlign.center, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
         ),
+      if (otherLanguageCount > 0) _otherLanguagesNotice(cs, tt, otherLanguageCount, language),
       for (final work in works) _workRow(context, work),
     ]);
+  }
+
+  /// Says how many results are hidden for being in another language, with a
+  /// way to see them anyway.
+  Widget _otherLanguagesNotice(ColorScheme cs, TextTheme tt, int count, String language) {
+    final results = count == 1 ? '1 result' : '$count results';
+    final name = requestLanguageName(statedLanguageCode(language) ?? language);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(children: [
+        Expanded(
+          child: Text(
+            _showOtherLanguages ? 'Including $results not in $name.' : '$results not in $name hidden.',
+            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+          ),
+        ),
+        TextButton(
+          onPressed: () => setState(() => _showOtherLanguages = !_showOtherLanguages),
+          child: Text(_showOtherLanguages ? 'Hide' : 'Show'),
+        ),
+      ]),
+    );
   }
 
   /// A format's state as a tag, or null while nothing is known about it.
