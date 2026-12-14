@@ -17,7 +17,9 @@ import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../services/book_requests.dart';
 import '../services/bookorbit_match.dart';
+import '../stacks/requests/other_languages_notice.dart';
 import '../stacks/requests/request_format_policy.dart';
+import '../stacks/requests/request_language_filter.dart';
 import '../stacks/requests/stacks_request_row.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/book_detail_sheet.dart';
@@ -427,6 +429,11 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
   bool _failed = false;
   final Set<String> _busy = {};
 
+  /// The account's request language from the website; null follows the
+  /// app's own language, as the website follows its interface language.
+  String? _pinnedLanguage;
+  bool _showOtherLanguages = false;
+
   @override
   bool get wantKeepAlive => true;
 
@@ -436,10 +443,15 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
     widget.api.bookMatchProviders().then((list) {
       if (mounted && list != null) setState(() => _providers = list);
     });
+    loadAccountRequestLanguage(widget.api).then((code) {
+      if (mounted && code != null) setState(() => _pinnedLanguage = code);
+    });
     _loadFormatPolicy().whenComplete(() {
       if (mounted && widget.initialQuery.trim().isNotEmpty) _runSearch();
     });
   }
+
+  void _toggleOtherLanguages() => setState(() => _showOtherLanguages = !_showOtherLanguages);
 
   /// Starts on the server's default request format, and offers only that one
   /// when the server locks it.
@@ -487,6 +499,7 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
       _streaming = true;
       _searched = true;
       _failed = false;
+      _showOtherLanguages = false;
     });
     _search = widget.api
         .searchMatches(
@@ -687,7 +700,11 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
     final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final works = groupRequestResults(_results, _kind);
+    final allWorks = groupRequestResults(_results, _kind);
+    final language = requestSearchLanguage(context, _pinnedLanguage);
+    final filtered =
+        filterByLanguage(allWorks, (w) => w.records.map((r) => r.language), language, showOthers: _showOtherLanguages);
+    final works = filtered.shown;
 
     InputDecoration field(String label) => InputDecoration(
           labelText: label,
@@ -752,6 +769,12 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
           child: Text(l.breqNoResults,
               textAlign: TextAlign.center, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
         ),
+      OtherLanguagesNotice(
+        count: filtered.hidden,
+        language: language,
+        showing: _showOtherLanguages,
+        onToggle: _toggleOtherLanguages,
+      ),
       for (final work in works) _workRow(context, work),
     ]);
   }
