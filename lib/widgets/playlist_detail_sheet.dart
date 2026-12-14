@@ -30,6 +30,7 @@ import 'swipe_action.dart';
 import '../stacks/status/reading_status.dart';
 import '../stacks/status/cover_status_badge.dart' show rememberUnfinished;
 import '../stacks/explicit/explicit_title.dart';
+import '../utils/local_path.dart';
 
 class PlaylistDetailSheet extends StatefulWidget {
   final String playlistId;
@@ -612,7 +613,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: coverUrl != null
-                  ? (coverUrl.startsWith('/')
+                  ? (isLocalFilePath(coverUrl)
                       ? Image.file(File(coverUrl), fit: BoxFit.cover,
                           width: 36, height: 36,
                           errorBuilder: (_, __, ___) => _placeholder(cs))
@@ -703,7 +704,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
                       child: Stack(children: [
                         Positioned.fill(
                           child: coverUrl != null
-                              ? (coverUrl.startsWith('/')
+                              ? (isLocalFilePath(coverUrl)
                                   ? Image.file(File(coverUrl), fit: BoxFit.cover,
                                       errorBuilder: (_, __, ___) => _placeholder(cs))
                                   : CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
@@ -806,7 +807,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
                   child: Stack(children: [
                     Positioned.fill(
                       child: coverUrl != null
-                          ? (coverUrl.startsWith('/')
+                          ? (isLocalFilePath(coverUrl)
                               ? Image.file(File(coverUrl), fit: BoxFit.cover,
                                   errorBuilder: (_, __, ___) => _placeholder(cs))
                               : CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 

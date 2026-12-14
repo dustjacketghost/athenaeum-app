@@ -14,6 +14,13 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
 
 2026-12-10: now includes Absorb 1.15.1 Beta 6 (pre-release `v1.15.1-314`) plus two later Absorb commits (`9d4029ee`).
 
+2026-12-14: now includes Absorb 1.15.1 Beta 8 (pre-release `v1.15.1-316`, `25002643`).
+
+- **App name over page titles.** Absorb 1.15.1 Beta 7 dropped the small app
+  name line from the top of each page; on phones the Athenaeum keeps a small
+  "ATHENAEUM" line over each page's title (`lib/stacks/brand/brand_line.dart`,
+  used by `lib/widgets/absorb_page_header.dart`). On Home it sits beside the
+  top buttons, over the greeting.
 - **Own app identity.** A `stacks` Android build flavor with the app id
   `com.hadsdawson.stacks` (kept after the GitHub account rename so installed copies keep updating), the name "Athenaeum", and its own launcher and
   splash icons (`android/app/src/stacks/res`, made by

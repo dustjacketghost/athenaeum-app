@@ -20,6 +20,7 @@ import '../utils/app_platform.dart';
 import '../utils/desktop_workspace.dart';
 import 'tints.dart';
 import '../stacks/explicit/explicit_title.dart';
+import '../utils/local_path.dart';
 
 class BookCard extends StatelessWidget {
   final Map<String, dynamic> item;
@@ -509,7 +510,7 @@ class _CoverImage extends StatelessWidget {
     final effectiveFit = isSquare ? BoxFit.contain : fit;
 
     // Local file path (offline cached cover)
-    if (coverUrl!.startsWith('/')) {
+    if (isLocalFilePath(coverUrl!)) {
       final file = File(coverUrl!);
       if (file.existsSync()) {
         return EinkCoverTone(child: BlurPaddedCover(
