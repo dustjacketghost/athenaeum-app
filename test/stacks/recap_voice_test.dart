@@ -131,7 +131,7 @@ void main() {
       httpClient: MockClient((req) async {
         seen.add('${req.method} ${req.url.path} ${req.body}');
         if (req.url.path.endsWith('/recap-audio/voice')) {
-          return http.Response('{"ready":true,"provider":"OpenAI","voice":"alloy"}', 200);
+          return http.Response('{"ready":true,"provider":"OpenAI","voice":"alloy","own":true}', 200);
         }
         return http.Response.bytes([7, 8], 200, headers: {'content-type': 'audio/mpeg'});
       }),
@@ -179,8 +179,12 @@ void main() {
 
   test('describes which voice the app uses', () {
     expect(
-      RecapVoiceInfo.fromJson({'ready': true, 'provider': 'OpenAI', 'voice': 'alloy'}).description,
+      RecapVoiceInfo.fromJson({'ready': true, 'provider': 'OpenAI', 'voice': 'alloy', 'own': true}).description,
       "Server's voice: OpenAI, alloy",
+    );
+    expect(
+      RecapVoiceInfo.fromJson({'ready': true, 'provider': 'OpenAI', 'providerId': 1, 'voice': 'alloy'}).description,
+      "Server's voice: OpenAI, alloy, same as your website read-aloud voice",
     );
     expect(
       RecapVoiceInfo.fromJson({'ready': false, 'provider': null, 'voice': null}).description,
@@ -204,7 +208,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text("Server's voice: OpenAI, alloy"), findsOneWidget);
+    expect(find.text("Server's voice: OpenAI, alloy, same as your website read-aloud voice. Tap to change"), findsOneWidget);
     expect(find.text('1.25x'), findsWidgets);
 
     await tester.tap(find.byKey(const ValueKey('recap-voice-sample')));

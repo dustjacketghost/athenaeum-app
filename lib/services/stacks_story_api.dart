@@ -146,6 +146,28 @@ extension StacksReadingHelpApi on BookOrbitApiService {
         return r.bodyBytes;
       });
 
+  /// Athenaeum: every voice the server offers, from each text-to-speech
+  /// provider the admin turned on (only the voices the admin picked).
+  Future<List<dynamic>> stacksTtsVoices() =>
+      _stacks(() async => await _boGet('/tts/voices') as List<dynamic>);
+
+  /// Picks the voice for recaps and "Listen" buttons only; the website's
+  /// read-aloud voice stays as it is. Answers like [stacksRecapVoice].
+  Future<Map<String, dynamic>> stacksSetRecapVoice(String providerId, String voiceId) => _stacks(() async =>
+      await _boPut('/recap-audio/voice', {'providerId': providerId, 'voiceId': voiceId}) as Map<String, dynamic>);
+
+  /// Goes back to reading recaps with the website's read-aloud voice.
+  Future<Map<String, dynamic>> stacksClearRecapVoice() =>
+      _stacks(() async => await _boDelete('/recap-audio/voice') as Map<String, dynamic>);
+
+  /// A short sample of a voice, as MP3.
+  Future<Uint8List> stacksTtsPreview(String providerId, String voiceId) => _stacks(() async {
+        final r = await _authPost(_boUri('/tts/preview'),
+            body: jsonEncode({'providerId': providerId, 'voiceId': voiceId}), timeout: const Duration(minutes: 1));
+        if (r.statusCode != 200 || r.bodyBytes.isEmpty) throw _BoHttpError(r.statusCode, r.body);
+        return r.bodyBytes;
+      });
+
   /// Athenaeum: the scenes to skip in the audiobook, found in the book's EPUB.
   Future<Map<String, dynamic>> stacksSceneSkip(int bookId, {int? fileId}) => _stacks(() async =>
       await _boGet('/books/$bookId/scene-skip', fileId == null ? null : {'fileId': fileId}) as Map<String, dynamic>);
