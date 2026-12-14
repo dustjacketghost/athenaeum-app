@@ -11,6 +11,7 @@ import '../providers/library_provider.dart';
 import '../services/book_stats_service.dart';
 import '../services/api_service.dart';
 import '../services/bookorbit_mapper.dart';
+import '../stacks/status/attempt_editor.dart';
 import '../utils/read_status.dart';
 import '../widgets/book_activity_card.dart';
 import '../widgets/overlay_toast.dart';
@@ -39,6 +40,8 @@ class _ReadingLogScreenState extends State<ReadingLogScreen> {
   int _total = 0;
   Map<String, dynamic>? _stats;
   List<Map<String, dynamic>> _attempts = [];
+  bool _mayDeleteAttempts = false;
+  String? _statusNow;
   bool _loading = true;
   bool _loadingMore = false;
   bool _failed = false;
@@ -58,6 +61,9 @@ class _ReadingLogScreenState extends State<ReadingLogScreen> {
     _api = api is BookOrbitApiService ? api : null;
     _load();
     _loadAttempts();
+    _api?.stacksMayDeleteAttempts().then((may) {
+      if (mounted) setState(() => _mayDeleteAttempts = may);
+    });
   }
 
   DateTime? get _from {
@@ -397,7 +403,7 @@ class _ReadingLogScreenState extends State<ReadingLogScreen> {
     final s = _stats!;
     final i = _insights;
     final rs = _readStatus;
-    final status = rs?['status'] as String? ?? 'unread';
+    final status = _statusNow ?? rs?['status'] as String? ?? 'unread';
     final progress = _currentProgress;
     final eta = _eta(l, status);
     final formats = _formatsLine();
@@ -782,6 +788,24 @@ class _ReadingLogScreenState extends State<ReadingLogScreen> {
         _ => l.readingLogOutcomeInProgress,
       };
 
+  Future<void> _editAttempt(Map<String, dynamic> attempt, int ordinal) async {
+    final api = _api;
+    final id = (attempt['id'] as num?)?.toInt();
+    if (api == null || id == null) return;
+    String? status;
+    final done = await showAttemptSheet(context,
+        title: AppLocalizations.of(context)!.readingLogAttempt(ordinal),
+        attempt: attempt,
+        save: (patch) async => status = await api.stacksUpdateAttempt(widget.itemId, id, patch),
+        delete: _mayDeleteAttempts ? () async => status = await api.stacksDeleteAttempt(widget.itemId, id) : null);
+    if (done == null || !mounted) return;
+    if (status != null) setState(() => _statusNow = status);
+    await _refresh();
+    if (!mounted) return;
+    final auth = context.read<AuthProvider>();
+    BookStatsService.instance.ensureLoaded(widget.itemId, api, isAdmin: auth.isAdmin, force: true);
+  }
+
   Widget _attemptsCard(BuildContext context, AppLocalizations l, ColorScheme cs, TextTheme tt, Color accent) {
     final ordered = _attemptsInOrder.reversed.toList();
     return _card(cs,
@@ -789,41 +813,46 @@ class _ReadingLogScreenState extends State<ReadingLogScreen> {
           _heading(l.readingLogAttempts, cs, tt),
           const SizedBox(height: 4),
           for (var n = 0; n < ordered.length; n++)
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(
-                border: n == 0 ? null : Border(top: BorderSide(color: cs.onSurface.withValues(alpha: 0.06))),
-              ),
-              child: Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      Text(l.readingLogAttempt(ordered.length - n),
-                          style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: (ordered[n]['outcome'] == null ? accent : cs.onSurfaceVariant)
-                              .withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(4),
+            InkWell(
+              onTap: () => _editAttempt(ordered[n], ordered.length - n),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  border: n == 0 ? null : Border(top: BorderSide(color: cs.onSurface.withValues(alpha: 0.06))),
+                ),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                        Text(l.readingLogAttempt(ordered.length - n),
+                            style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: (ordered[n]['outcome'] == null ? accent : cs.onSurfaceVariant)
+                                .withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(_outcome(l, ordered[n]),
+                              style: tt.labelSmall?.copyWith(
+                                  color: ordered[n]['outcome'] == null ? accent : cs.onSurfaceVariant)),
                         ),
-                        child: Text(_outcome(l, ordered[n]),
-                            style: tt.labelSmall?.copyWith(
-                                color: ordered[n]['outcome'] == null ? accent : cs.onSurfaceVariant)),
-                      ),
+                      ]),
+                      const SizedBox(height: 2),
+                      Text(_span(context, l, ordered[n]),
+                          style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                     ]),
-                    const SizedBox(height: 2),
-                    Text(_span(context, l, ordered[n]),
-                        style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                  ]),
-                ),
-                Text(
-                  '${l.readingLogSessionCount((ordered[n]['totalSessions'] as num?)?.toInt() ?? 0)}\n'
-                  '${activityDuration(l, (ordered[n]['totalSeconds'] as num?)?.toDouble() ?? 0)}',
-                  textAlign: TextAlign.end,
-                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                ),
-              ]),
+                  ),
+                  Text(
+                    '${l.readingLogSessionCount((ordered[n]['totalSessions'] as num?)?.toInt() ?? 0)}\n'
+                    '${activityDuration(l, (ordered[n]['totalSeconds'] as num?)?.toDouble() ?? 0)}',
+                    textAlign: TextAlign.end,
+                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(Icons.edit_rounded, size: 16, color: cs.onSurfaceVariant),
+                ]),
+              ),
             ),
         ]));
   }
