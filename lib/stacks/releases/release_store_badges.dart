@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../provider_icon.dart';
 import 'new_releases.dart';
 
 /// Where badge icons come from: the server's `/assets/provider-icons/`.
@@ -76,14 +76,7 @@ class _StoreBadge extends StatelessWidget {
               child: Center(
                 child: file == null || source == null
                     ? mark
-                    : SvgPicture.network(
-                        source.url(file),
-                        width: 14,
-                        height: 14,
-                        headers: source.headers,
-                        placeholderBuilder: (_) => mark,
-                        errorBuilder: (_, __, ___) => mark,
-                      ),
+                    : ProviderIcon(url: source.url(file), headers: source.headers, fallback: mark),
               ),
             ),
           ),
