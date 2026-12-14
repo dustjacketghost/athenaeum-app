@@ -369,6 +369,27 @@ void main() {
     expect(tile(DashboardWidgetType.readingStreak), findsNothing);
   });
 
+  testWidgets('the press-and-hold sheet scrolls on a short screen with large text', (tester) async {
+    tester.view.physicalSize = const Size(1080, 900);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final server = FakeServer();
+    final prefs = await prefsShowing([DashboardWidgetType.readingGoal]);
+    await tester.pumpWidget(MediaQuery(
+      data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+      child: host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.longPress(tile(DashboardWidgetType.readingGoal));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(find.byKey(const Key('dashboard-options-hide')), 50,
+        scrollable: find.descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable)).first);
+    await tester.tap(find.byKey(const Key('dashboard-options-hide')));
+    await tester.pumpAndSettle();
+    expect(prefs.hidden, contains(DashboardWidgetType.readingGoal));
+  });
+
   testWidgets('every widget draws at every size', (tester) async {
     tester.view.physicalSize = const Size(1080, 9000);
     tester.view.devicePixelRatio = 2.5;
