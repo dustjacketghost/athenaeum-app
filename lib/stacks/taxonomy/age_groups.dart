@@ -48,6 +48,15 @@ class AgeGroupMemory {
     return _loading = _load(api);
   }
 
+  /// Offline there is nothing to fetch, but the list of another account or
+  /// server must not stay on show.
+  static void forgetIfOther(ApiService? api) {
+    if (_loadedFor == null || identical(_loadedFor, api)) return;
+    groups.value = const [];
+    _loadedFor = null;
+    _loading = null;
+  }
+
   static Future<void> _load(BookOrbitApiService api) async {
     try {
       final raw = await api.stacksAgeGroups();

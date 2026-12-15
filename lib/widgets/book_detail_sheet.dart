@@ -870,7 +870,11 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     final readStatus = _displayReadStatus(isFinished);
     final providerBadges = auth.isBookOrbit ? _providerBadges() : const <Map<String, dynamic>>[];
     final myRating = _myRatingFor(auth, bookOrbitOnline);
-    if (bookOrbitOnline) AgeGroupMemory.ensureLoaded(auth.apiService);
+    if (bookOrbitOnline) {
+      AgeGroupMemory.ensureLoaded(auth.apiService);
+    } else {
+      AgeGroupMemory.forgetIfOther(auth.apiService);
+    }
     final ageGroupId = metadata['ageGroupId'];
 
     final isEbookOnly = PlayerSettings.isEbookOnly(_item!);
