@@ -260,6 +260,17 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   explicit block alone. Admin > AI turns AI features on or off (asking first,
   with the website's privacy wording, the first time) and sets each feature's
   and the whole server's monthly limit.
+- **Age groups, genres and tags** (2026-12-14). Book details shows the book's
+  age group (Middle Grade, Young Adult, ...) as a coloured badge under the
+  title, from the website's age groups (`GET /age-groups`, kept for the
+  session in `lib/stacks/taxonomy/age_groups.dart`); each group keeps its own
+  colour, turned from the book page's colour. Genres and tags left the mixed
+  row of chips: genres sit under a "Genres" label with the icons Hads picked
+  (matched by name like the website, `genre_icons.dart`; the drawings are in
+  `taxonomy_icon_bodies.dart`, copied from the website), and tags start folded
+  under a "Tags" bar with their count. The other chips sit under "Details".
+  Settings > Library sets the badge and the genre pills to Text, Icon and text
+  (the default) or Icon, saved on the phone.
 
 ## Installing on a phone
 

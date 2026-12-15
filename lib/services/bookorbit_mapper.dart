@@ -208,6 +208,10 @@ class BookOrbitMapper {
       'asin': providerIds['audible'] ?? providerIds['audnexus'],
       'language': src['language'],
       'explicit': (card ?? src)['explicit'] == true,
+      'ageGroupId': switch ((card ?? src)['ageGroupId']) {
+        final num id => id.toInt(),
+        _ => null,
+      },
       'abridged': audioMeta?['abridged'] == true,
       'authorName': authorNames.join(', '),
       'authorNameLF': authorNames.map(_lastFirst).join(', '),
