@@ -62,15 +62,16 @@ class _HeaderState extends State<_Header> {
 }
 
 Widget _app(double textScale) => MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context)
-            .copyWith(textScaler: TextScaler.linear(textScale)),
-        child: child!,
-      ),
-      home: const Scaffold(body: _Header()),
-    );
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(
+      context,
+    ).copyWith(textScaler: TextScaler.linear(textScale)),
+    child: child!,
+  ),
+  home: const Scaffold(body: _Header()),
+);
 
 void main() {
   setUp(() {
@@ -87,8 +88,9 @@ void main() {
   });
 
   for (final scale in [1.0, 1.3, 2.0]) {
-    testWidgets('the whole search bar shows at text size $scale',
-        (tester) async {
+    testWidgets('the whole search bar shows at text size $scale', (
+      tester,
+    ) async {
       await tester.pumpWidget(_app(scale));
       await tester.pump();
       final bar = tester.getRect(find.byKey(const ValueKey('bar')));
@@ -100,26 +102,79 @@ void main() {
     });
   }
 
-  testWidgets('reports nothing without a listener and keeps the given size',
-      (tester) async {
-    await tester.pumpWidget(const Directionality(
-      textDirection: TextDirection.ltr,
-      child: Center(
-        child: SizedBox(
-          height: 40,
-          width: 100,
-          child: StacksMeasuredHeight(
-            key: ValueKey('m'),
-            onHeight: null,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [SizedBox(height: 70)],
+  testWidgets('reports nothing without a listener and keeps the given size', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: SizedBox(
+            height: 40,
+            width: 100,
+            child: StacksMeasuredHeight(
+              key: ValueKey('m'),
+              onHeight: null,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [SizedBox(height: 70)],
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     expect(tester.getSize(find.byKey(const ValueKey('m'))).height, 40);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sizes to nothing without a child', (tester) async {
+    await tester.pumpWidget(
+      const Center(
+        child: StacksMeasuredHeight(key: ValueKey('m'), onHeight: null),
+      ),
+    );
+    expect(tester.getSize(find.byKey(const ValueKey('m'))), Size.zero);
+  });
+
+  testWidgets('a new listener hears the height again', (tester) async {
+    final first = <double>[];
+    final second = <double>[];
+    Widget build(ValueChanged<double> onHeight) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: StacksMeasuredHeight(
+          onHeight: onHeight,
+          child: const SizedBox(height: 70, width: 10),
+        ),
+      ),
+    );
+    await tester.pumpWidget(build(first.add));
+    await tester.pump();
+    expect(first, [70]);
+    await tester.pumpWidget(build(second.add));
+    await tester.pump();
+    expect(second, [70]);
+    expect(first, [70]);
+  });
+
+  test('heights are kept apart for searching and browsing', () {
+    final heights = StacksHeaderHeights();
+    var changes = 0;
+    void note(double h, bool searching) =>
+        heights.note(h, searching: searching, onChange: () => changes++);
+    expect(heights.toolbarHeight(searching: true, filtered: false), 112);
+    expect(heights.toolbarHeight(searching: false, filtered: false), 148);
+    expect(heights.toolbarHeight(searching: false, filtered: true), 160);
+    note(135.4, true);
+    note(135.4, true);
+    expect(changes, 1);
+    expect(heights.toolbarHeight(searching: true, filtered: false), 136);
+    expect(heights.toolbarHeight(searching: false, filtered: false), 148);
+    note(171, false);
+    expect(changes, 2);
+    expect(heights.toolbarHeight(searching: false, filtered: true), 171);
+    expect(heights.toolbarHeight(searching: true, filtered: false), 136);
   });
 }

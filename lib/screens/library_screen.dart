@@ -474,11 +474,9 @@ class LibraryScreenState extends State<LibraryScreen>
   Timer? _debounce;
 
   // Athenaeum: the header's measured height, in and out of search.
-  final _headerHeights = <bool, double>{};
-  void _noteHeaderHeight(double height) {
-    if (!mounted || _headerHeights[_isInSearchMode] == height) return;
-    setState(() => _headerHeights[_isInSearchMode] = height);
-  }
+  final _headerHeights = StacksHeaderHeights();
+  void _noteHeaderHeight(double height) => _headerHeights.note(height,
+      searching: _isInSearchMode, onChange: () => setState(() {}));
 
   /// Whether the search bar has active text.
   bool get isSearchActive => _searchController.text.trim().isNotEmpty;
@@ -3366,13 +3364,11 @@ class LibraryScreenState extends State<LibraryScreen>
       // (we already wrap the whole NestedScrollView in
       // SafeArea above).
       primary: false,
-      toolbarHeight: _headerHeights[_isInSearchMode]?.ceilToDouble() ??
-          (_isInSearchMode
-              ? 112
-              : ((_filter != LibraryFilter.none ||
-                        _seriesFilter != SeriesFilter.none)
-                    ? 160
-                    : 148)),
+      toolbarHeight: _headerHeights.toolbarHeight(
+        searching: _isInSearchMode,
+        filtered: _filter != LibraryFilter.none ||
+            _seriesFilter != SeriesFilter.none,
+      ),
       backgroundColor: clearPage ? Colors.transparent : scaffoldBg,
       surfaceTintColor: Colors.transparent,
       elevation: 0,

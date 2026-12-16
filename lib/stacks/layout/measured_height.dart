@@ -10,11 +10,7 @@ import 'package:flutter/widgets.dart';
 /// over the title, so on phones the search bar was cut off. Measuring the
 /// real content keeps the bar tall enough at any text size.
 class StacksMeasuredHeight extends SingleChildRenderObjectWidget {
-  const StacksMeasuredHeight({
-    super.key,
-    required this.onHeight,
-    required Widget super.child,
-  });
+  const StacksMeasuredHeight({super.key, required this.onHeight, super.child});
 
   final ValueChanged<double>? onHeight;
 
@@ -66,4 +62,27 @@ class RenderStacksMeasuredHeight extends RenderProxyBox {
       if (attached && _reported == height) _onHeight?.call(height);
     });
   }
+}
+
+/// The Library header's measured height, kept apart for searching and
+/// browsing, so switching between them doesn't wait a frame for a new
+/// measure. Until a mode is measured, Absorb's own fixed heights stand in.
+class StacksHeaderHeights {
+  final _heights = <bool, double>{};
+
+  /// Keeps [height] for the mode and calls [onChange] if it changed.
+  void note(
+    double height, {
+    required bool searching,
+    required VoidCallback onChange,
+  }) {
+    if (_heights[searching] == height) return;
+    _heights[searching] = height;
+    onChange();
+  }
+
+  /// The height to give the bar.
+  double toolbarHeight({required bool searching, required bool filtered}) =>
+      _heights[searching]?.ceilToDouble() ??
+      (searching ? 112 : (filtered ? 160 : 148));
 }
