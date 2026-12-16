@@ -474,9 +474,8 @@ class LibraryScreenState extends State<LibraryScreen>
   Timer? _debounce;
 
   // Athenaeum: the header's measured height, in and out of search.
-  final _headerHeights = StacksHeaderHeights();
-  void _noteHeaderHeight(double height) => _headerHeights.note(height,
-      searching: _isInSearchMode, onChange: () => setState(() {}));
+  late final _headerHeights = StacksHeaderHeights(onChange: _rebuild);
+  void _rebuild() => setState(() {});
 
   /// Whether the search bar has active text.
   bool get isSearchActive => _searchController.text.trim().isNotEmpty;
@@ -3382,7 +3381,9 @@ class LibraryScreenState extends State<LibraryScreen>
           children: [
             Positioned.fill(child: headerBackground),
             StacksMeasuredHeight(
-              onHeight: useSharedFocus ? _noteHeaderHeight : null,
+              onHeight: useSharedFocus
+                  ? _headerHeights.listenerFor(searching: _isInSearchMode)
+                  : null,
               child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

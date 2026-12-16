@@ -68,18 +68,25 @@ class RenderStacksMeasuredHeight extends RenderProxyBox {
 /// browsing, so switching between them doesn't wait a frame for a new
 /// measure. Until a mode is measured, Absorb's own fixed heights stand in.
 class StacksHeaderHeights {
+  StacksHeaderHeights({required this.onChange});
+
+  /// Called when a measure changes a height, to rebuild the header.
+  final VoidCallback onChange;
   final _heights = <bool, double>{};
 
-  /// Keeps [height] for the mode and calls [onChange] if it changed.
-  void note(
-    double height, {
-    required bool searching,
-    required VoidCallback onChange,
-  }) {
+  /// Hands [StacksMeasuredHeight] a listener for the header as built in
+  /// this mode. The same one each time, so a rebuild doesn't remeasure.
+  ValueChanged<double> listenerFor({required bool searching}) =>
+      searching ? _searching : _browsing;
+
+  late final ValueChanged<double> _searching = _listener(true);
+  late final ValueChanged<double> _browsing = _listener(false);
+
+  ValueChanged<double> _listener(bool searching) => (height) {
     if (_heights[searching] == height) return;
     _heights[searching] = height;
     onChange();
-  }
+  };
 
   /// The height to give the bar.
   double toolbarHeight({required bool searching, required bool filtered}) =>

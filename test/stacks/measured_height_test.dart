@@ -160,19 +160,20 @@ void main() {
   });
 
   test('heights are kept apart for searching and browsing', () {
-    final heights = StacksHeaderHeights();
     var changes = 0;
-    void note(double h, bool searching) =>
-        heights.note(h, searching: searching, onChange: () => changes++);
+    final heights = StacksHeaderHeights(onChange: () => changes++);
+    final searching = heights.listenerFor(searching: true);
+    final browsing = heights.listenerFor(searching: false);
+    expect(heights.listenerFor(searching: true), same(searching));
     expect(heights.toolbarHeight(searching: true, filtered: false), 112);
     expect(heights.toolbarHeight(searching: false, filtered: false), 148);
     expect(heights.toolbarHeight(searching: false, filtered: true), 160);
-    note(135.4, true);
-    note(135.4, true);
+    searching(135.4);
+    searching(135.4);
     expect(changes, 1);
     expect(heights.toolbarHeight(searching: true, filtered: false), 136);
     expect(heights.toolbarHeight(searching: false, filtered: false), 148);
-    note(171, false);
+    browsing(171);
     expect(changes, 2);
     expect(heights.toolbarHeight(searching: false, filtered: true), 171);
     expect(heights.toolbarHeight(searching: true, filtered: false), 136);
