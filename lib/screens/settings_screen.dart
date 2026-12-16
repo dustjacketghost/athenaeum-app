@@ -45,6 +45,7 @@ import '../screens/server_notifications_screen.dart';
 import '../services/achievements.dart';
 import '../services/bookorbit_notification_socket.dart';
 import '../services/api_service.dart';
+import '../stacks/player/button_shape_setting.dart';
 import '../stacks/releases/new_releases_screen.dart';
 import '../stacks/releases/new_releases_hold.dart';
 import '../stacks/status/cover_status_badge.dart';
@@ -3820,6 +3821,7 @@ class SettingsScreenState extends State<SettingsScreen> {
           ),
           // The glass look has its own bar of buttons, and a TV its own row.
           if (!glassCard && !AppPlatform.isTv)
+          ButtonShapeGate(buttonFill: _cardButtonFill, child:
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Column(
@@ -3857,7 +3859,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
             ),
-          ),
+          )),
           SettingsSwitchTile(
             title: l.coverPlayPause,
             subtitle: _coverPlayButton ? l.coverPlayPauseOnSubtitle : l.coverPlayPauseOffSubtitle,
