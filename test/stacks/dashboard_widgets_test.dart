@@ -30,17 +30,8 @@ void main() {
       expect((goal.hasGoal, goal.completedBooks, goal.year), (true, 51, 2026));
       expect(goal.fraction, closeTo(0.85, 0.001));
 
-      final dna = results[DashboardWidgetType.readingDna]!.data as ReadingDnaData;
-      expect((dna.archetype, dna.time.score, dna.time.label, dna.hasEnoughData), ('Night Owl Epic Specialist', 88, 'Night owl', true));
-
       final highlight = results[DashboardWidgetType.highlightOfTheDay]!.data as HighlightOfTheDayData;
       expect((highlight.book.title, highlight.book.bookId, highlight.chapterTitle), ('Piranesi', 1, 'Part 3'));
-
-      final rhythm = results[DashboardWidgetType.readingRhythm]!.data as ReadingRhythmData;
-      expect((rhythm.days.length, rhythm.maxSeconds, rhythm.consistencyPercent), (14, 8400, 86));
-
-      final projection = results[DashboardWidgetType.yearProjection]!.data as YearProjectionData;
-      expect(projection.trend, ProjectionTrend.up);
 
       final picks = (results[DashboardWidgetType.pickForMe]!.data as PickForMeData).books;
       expect(picks.map((b) => (b.book.title, b.reason, b.seriesText)), [
@@ -58,14 +49,16 @@ void main() {
       final results = parseDashboardWidgets({
         'items': [
           {'type': 'reading-streak', 'failed': true, 'data': null},
-          {'type': 'long-wait', 'failed': false, 'data': null},
+          {'type': 'highlight-of-the-day', 'failed': false, 'data': null},
+          // A card the website dropped in Dec 2026 that a server still answers for.
+          {'type': 'reading-dna', 'failed': false, 'data': {'archetype': 'Night Owl'}},
           {'type': 'from-a-newer-server', 'failed': false, 'data': {'x': 1}},
           'nonsense',
         ],
       });
       expect(results.length, 2);
       expect(results[DashboardWidgetType.readingStreak]!.failed, isTrue);
-      expect(results[DashboardWidgetType.longWait]!.data, isNull);
+      expect(results[DashboardWidgetType.highlightOfTheDay]!.data, isNull);
       expect(parseDashboardWidgets({}), isEmpty);
     });
 
@@ -73,8 +66,6 @@ void main() {
       final results = parseDashboardWidgets(dashboardBatch(goal: null));
       final goal = results[DashboardWidgetType.readingGoal]!.data as ReadingGoalData;
       expect((goal.hasGoal, goal.fraction), (false, 0));
-      expect(ReadingDnaData.fromJson({'booksAnalyzed': 4}).hasEnoughData, isFalse);
-      expect(DiversityScoreData.fromJson({'booksAnalyzed': 2}).hasEnoughData, isFalse);
       expect(ReadingStreakData.fromJson({}).isEmpty, isTrue);
     });
   });
@@ -100,9 +91,6 @@ void main() {
     expect(dashboardDuration(4320), '1h 12m');
     expect(dashboardDuration(3600), '1h');
     expect(dashboardDuration(540), '9m');
-    expect(dashboardStorage(341444296704), '318 GB');
-    expect(dashboardStorage(1536), '1.5 KB');
-    expect(dashboardStorage(12), '12 B');
     expect(dashboardReleaseDay('2026-12-15', DateTime(2026, 12, 15, 9)), 'Today');
     expect(dashboardReleaseDay('2026-12-15', DateTime(2026, 12, 11)), 'Dec 15');
     expect(dashboardReleaseDay('nope', DateTime(2026, 12, 11)), '');
@@ -177,7 +165,7 @@ void main() {
 
     test('keep the saved order, drop unknown ids and add widgets it lacks', () {
       final saved = decodeDashboardPrefs(jsonEncode({
-        'order': ['reading-goal', 'gone-widget', 'reading-streak', 'reading-goal'],
+        'order': ['reading-goal', 'reading-dna', 'reading-streak', 'reading-goal'],
         'hidden': ['reading-streak', 'gone-widget'],
       }));
       expect(saved.order.take(2), [DashboardWidgetType.readingGoal, DashboardWidgetType.readingStreak]);
@@ -189,14 +177,14 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final prefs = DashboardPrefs();
       await prefs.load('http://orbit.test|ann');
-      await prefs.save([DashboardWidgetType.readingGoal, DashboardWidgetType.readingStreak], {DashboardWidgetType.readingDna});
+      await prefs.save([DashboardWidgetType.readingGoal, DashboardWidgetType.readingStreak], {DashboardWidgetType.monthlyChallenge});
       expect(prefs.visible.take(2), [DashboardWidgetType.readingGoal, DashboardWidgetType.readingStreak]);
-      expect(prefs.visible, isNot(contains(DashboardWidgetType.readingDna)));
+      expect(prefs.visible, isNot(contains(DashboardWidgetType.monthlyChallenge)));
 
       final again = DashboardPrefs();
       await again.load('http://orbit.test|ann');
       expect(again.order.first, DashboardWidgetType.readingGoal);
-      expect(again.hidden, {DashboardWidgetType.readingDna});
+      expect(again.hidden, {DashboardWidgetType.monthlyChallenge});
 
       final other = DashboardPrefs();
       await other.load('http://orbit.test|bob');
@@ -218,14 +206,14 @@ void main() {
       await prefs.load('http://orbit.test|ann');
       expect(prefs.sizeOf(DashboardWidgetType.currentlyReading), DashboardWidgetSize.small);
       await prefs.setSize(DashboardWidgetType.currentlyReading, DashboardWidgetSize.large);
-      await prefs.hide(DashboardWidgetType.readingDna);
+      await prefs.hide(DashboardWidgetType.monthlyChallenge);
       // Saving the order and hidden widgets alone keeps the sizes.
       await prefs.save(prefs.order, prefs.hidden);
 
       final again = DashboardPrefs();
       await again.load('http://orbit.test|ann');
       expect(again.sizeOf(DashboardWidgetType.currentlyReading), DashboardWidgetSize.large);
-      expect(again.hidden, contains(DashboardWidgetType.readingDna));
+      expect(again.hidden, contains(DashboardWidgetType.monthlyChallenge));
       final other = DashboardPrefs();
       await other.load('http://orbit.test|bob');
       expect(other.sizes, isEmpty);

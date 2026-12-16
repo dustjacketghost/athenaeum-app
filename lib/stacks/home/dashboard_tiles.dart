@@ -5,7 +5,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'dashboard_prefs.dart';
@@ -16,25 +15,15 @@ import 'dashboard_widgets.dart';
       DashboardWidgetType.readingStreak => (icon: LucideIcons.flame, name: 'Reading Streak'),
       DashboardWidgetType.currentlyReading => (icon: LucideIcons.bookOpen, name: 'Currently Reading'),
       DashboardWidgetType.readingGoal => (icon: LucideIcons.target, name: 'Reading Goal'),
-      DashboardWidgetType.readingDna => (icon: LucideIcons.dna, name: 'Reading DNA'),
       DashboardWidgetType.monthlyChallenge => (icon: LucideIcons.swords, name: 'Monthly Challenge'),
       DashboardWidgetType.highlightOfTheDay => (icon: LucideIcons.highlighter, name: 'Highlight of the Day'),
-      DashboardWidgetType.neglectedGems => (icon: LucideIcons.gem, name: 'Neglected Gems'),
-      DashboardWidgetType.readingRhythm => (icon: LucideIcons.heartPulse, name: 'Reading Rhythm'),
-      DashboardWidgetType.diversityScore => (icon: LucideIcons.compass, name: 'Diversity Score'),
-      DashboardWidgetType.libraryOverview => (icon: LucideIcons.library, name: 'Library Overview'),
-      DashboardWidgetType.yearProjection => (icon: LucideIcons.trendingUp, name: 'Year Projection'),
-      DashboardWidgetType.longWait => (icon: LucideIcons.clock, name: 'The Long Wait'),
       DashboardWidgetType.upcomingReleases => (icon: LucideIcons.calendarClock, name: 'Out Tuesday'),
       DashboardWidgetType.pickForMe => (icon: LucideIcons.dices, name: 'Pick for Me'),
     };
 
 const _flameOrange = Color(0xFFF97316);
-const _starAmber = Color(0xFFFBBF24);
 const _doneGreen = Color(0xFF22C55E);
-const _traitColors = [Color(0xFF8B5CF6), Color(0xFF3B82F6), Color(0xFF10B981), Color(0xFFF59E0B), Color(0xFFF43F5E)];
 
-final _number = NumberFormat.decimalPattern('en');
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 String _plural(int n, String one, String many) => '$n ${n == 1 ? one : many}';
@@ -44,17 +33,6 @@ String dashboardDuration(int seconds) {
   final m = (seconds % 3600) ~/ 60;
   if (h > 0) return m > 0 ? '${h}h ${m}m' : '${h}h';
   return '${m}m';
-}
-
-String dashboardStorage(int bytes) {
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  var value = bytes.toDouble();
-  var unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  return '${value >= 100 || unit == 0 ? value.round() : value.toStringAsFixed(1)} ${units[unit]}';
 }
 
 /// "Today" on the day itself, else the short date, as the website's chip reads.
@@ -295,27 +273,6 @@ class DashboardTile extends StatelessWidget {
           detail: full,
         );
 
-      case ReadingDnaData d:
-        if (!d.hasEnoughData) return empty('Read at least 5 books to unlock your Reading DNA');
-        final traits = [('Length', d.length), ('Variety', d.variety), ('Rhythm', d.rhythm), ('Time', d.time), ('Speed', d.speed)];
-        List<Widget> full(BuildContext? sheet) => [
-              Center(child: Text('"${d.archetype}"', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
-              const SizedBox(height: 12),
-              for (final (i, (label, trait)) in traits.indexed)
-                _ScoreRow(label: label, score: trait.score, value: trait.label, color: _traitColors[i]),
-              const SizedBox(height: 8),
-              Center(child: Text(_basedOn(d.booksAnalyzed), style: muted)),
-            ];
-        return _Content(
-          tile: column([
-            Text('"${d.archetype}"', maxLines: 2, overflow: TextOverflow.ellipsis, style: strong),
-            const SizedBox(height: 2),
-            Text(_basedOn(d.booksAnalyzed), style: muted),
-          ]),
-          large: column(full(null)),
-          detail: full,
-        );
-
       case MonthlyChallengeData d:
         final color = d.completed ? _doneGreen : null;
         List<Widget> full(BuildContext? sheet) => [
@@ -359,159 +316,6 @@ class DashboardTile extends StatelessWidget {
           tile: Text('"${d.text}"',
               maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.4, fontStyle: FontStyle.italic)),
           large: column(full(null)),
-          detail: full,
-        );
-
-      case List<NeglectedGem> gems:
-        if (gems.isEmpty) return empty('All your top-rated books have been read!');
-        Widget rating(NeglectedGem g) => Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(LucideIcons.star, size: 12, color: _starAmber),
-              const SizedBox(width: 4),
-              Flexible(child: Text('${_trim(g.rating)}/5 · ${g.waitingDays}d waiting', maxLines: 1, overflow: TextOverflow.ellipsis, style: muted)),
-            ]);
-        Widget row(BuildContext? sheet, NeglectedGem g) =>
-            _BookRow(source: source, book: g.book, below: rating(g), onTap: () => open(sheet, g.book.bookId));
-        List<Widget> all(BuildContext? sheet) => [for (final g in gems) row(sheet, g)];
-        return _Content(
-          tile: column([
-            Text(gems.first.book.title ?? 'Untitled', maxLines: 1, overflow: TextOverflow.ellipsis, style: strong),
-            const SizedBox(height: 4),
-            rating(gems.first),
-            if (gems.length > 1) Padding(padding: const EdgeInsets.only(top: 4), child: Text('+${gems.length - 1} more', style: muted)),
-          ]),
-          large: column([
-            for (final g in gems.take(_largeBooks)) row(null, g),
-            if (gems.length > _largeBooks) _SeeAll('See all ${gems.length}', onPressed: () => _openDetail(context, all)),
-          ]),
-          detail: all,
-        );
-
-      case ReadingRhythmData d:
-        if (d.activeDays == 0) return empty('Start reading to see your rhythm take shape');
-        final stats = Row(children: [
-          Expanded(child: Text('${_plural(d.activeDays, 'active day', 'active days')} · ${d.consistencyPercent}% consistency', style: muted)),
-          Text('avg ${dashboardDuration(d.avgSecondsPerDay)}/day', style: muted),
-        ]);
-        List<Widget> full(BuildContext? sheet) => [_RhythmBars(d, height: 110), const SizedBox(height: 10), stats];
-        return _Content(
-          tile: column([
-            _RhythmBars(d, height: 30),
-            const SizedBox(height: 6),
-            Text('${d.consistencyPercent}% consistency', style: muted),
-          ]),
-          wide: column([_RhythmBars(d, height: 44), const SizedBox(height: 6), stats]),
-          large: column(full(null)),
-          detail: full,
-        );
-
-      case DiversityScoreData d:
-        if (!d.hasEnoughData) return empty('Read at least 3 books to see your diversity score');
-        final subs = [('Genre', d.genreScore), ('Author', d.authorScore), ('Era', d.eraScore), ('Lang', d.languageScore)];
-        List<Widget> full(BuildContext? sheet) => [
-              _BigNumber('${d.score}', '/100', size: 30),
-              Text(d.label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: cs.primary)),
-              const SizedBox(height: 12),
-              for (final (label, score) in subs) _ScoreRow(label: label, score: score),
-              const SizedBox(height: 8),
-              Text(_plural(d.booksAnalyzed, 'book analyzed', 'books analyzed'), style: muted),
-            ];
-        return _Content(
-          tile: column([
-            _BigNumber('${d.score}', '/100'),
-            const SizedBox(height: 2),
-            Text(d.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: cs.primary)),
-          ]),
-          large: column(full(null)),
-          detail: full,
-        );
-
-      case LibraryOverviewData d:
-        if (d.totalBooks == 0) return empty('Your library is empty. Add some books to get started.');
-        final stats = [
-          (LucideIcons.bookOpen, _number.format(d.totalBooks), 'Books'),
-          (LucideIcons.users, _number.format(d.totalAuthors), 'Authors'),
-          (LucideIcons.libraryBig, _number.format(d.totalSeries), 'Series'),
-          (LucideIcons.hardDrive, dashboardStorage(d.totalStorageBytes), 'Storage'),
-        ];
-        final added = Text('+${_number.format(d.booksAddedThisYear)} added this year', style: muted.copyWith(color: cs.primary));
-        List<Widget> full(BuildContext? sheet) => [
-              for (final (icon, value, label) in stats)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: Row(children: [
-                    Icon(icon, size: 16, color: cs.onSurfaceVariant),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(label, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant))),
-                    Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                  ]),
-                ),
-              if (d.booksAddedThisYear > 0) Padding(padding: const EdgeInsets.only(top: 8), child: added),
-            ];
-        return _Content(
-          tile: column([
-            _BigNumber(_number.format(d.totalBooks), 'books'),
-            if (d.booksAddedThisYear > 0) added,
-          ]),
-          wide: column([
-            Row(children: [
-              for (final (_, value, label) in stats)
-                Expanded(
-                  child: column([
-                    Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                    Text(label, style: muted),
-                  ]),
-                ),
-            ]),
-            if (d.booksAddedThisYear > 0) Padding(padding: const EdgeInsets.only(top: 6), child: added),
-          ]),
-          large: column(full(null)),
-          detail: full,
-        );
-
-      case YearProjectionData d:
-        final (trendIcon, trendText, trendColor) = switch (d.trend) {
-          ProjectionTrend.up => (LucideIcons.trendingUp, 'Trending up', const Color(0xFF34D399)),
-          ProjectionTrend.down => (LucideIcons.trendingDown, 'Trending down', const Color(0xFFF87171)),
-          ProjectionTrend.stable => (LucideIcons.minus, 'Steady pace', cs.onSurfaceVariant),
-        };
-        final trend = Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(trendIcon, size: 14, color: trendColor),
-          const SizedBox(width: 4),
-          Text(trendText, style: TextStyle(fontSize: 12, color: trendColor)),
-        ]);
-        List<Widget> full(BuildContext? sheet) => [
-              _BigNumber('${d.projectedBooks}', 'books', size: 30),
-              const SizedBox(height: 4),
-              trend,
-              const SizedBox(height: 12),
-              Text('${_number.format(d.projectedPages)} pages · ${_number.format(d.projectedHours)} hours', style: const TextStyle(fontSize: 13)),
-              const SizedBox(height: 4),
-              Text('${d.booksCompletedYtd} read · ${d.daysRemaining}d left', style: muted),
-            ];
-        return _Content(
-          tile: column([_BigNumber('${d.projectedBooks}', 'books'), const SizedBox(height: 2), trend]),
-          large: column(full(null)),
-          detail: full,
-        );
-
-      case LongWaitData d:
-        final facts = [if (d.pageCount != null) _plural(d.pageCount!, 'page', 'pages'), if (d.genre != null) d.genre!].join(' · ');
-        List<Widget> full(BuildContext? sheet) => [
-              _BookRow(
-                source: source,
-                book: d.book,
-                subtitle: facts,
-                below: _BigNumber('${d.waitingDays}', 'days waiting', color: cs.primary),
-                onTap: () => open(sheet, d.book.bookId),
-              ),
-            ];
-        return _Content(
-          tile: column([
-            Text(d.book.title ?? 'Untitled', maxLines: 1, overflow: TextOverflow.ellipsis, style: strong),
-            const SizedBox(height: 2),
-            _BigNumber('${d.waitingDays}', 'days waiting', color: cs.primary),
-          ]),
-          wide: column(full(null)),
           detail: full,
         );
 
@@ -605,7 +409,6 @@ class DashboardTile extends StatelessWidget {
 
     return switch (type) {
       DashboardWidgetType.highlightOfTheDay => empty('Highlight passages while reading to see them here'),
-      DashboardWidgetType.longWait => empty("No books waiting. You've started everything!"),
       _ => empty('Nothing to show yet'),
     };
   }
@@ -836,8 +639,6 @@ class _SeeAll extends StatelessWidget {
       );
 }
 
-String _basedOn(int books) => 'Based on ${_plural(books, 'book', 'books')}';
-String _trim(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
 
 class _Heading extends StatelessWidget {
   final IconData icon;
@@ -886,14 +687,13 @@ class _BigNumber extends StatelessWidget {
   final String number;
   final String label;
   final double size;
-  final Color? color;
-  const _BigNumber(this.number, this.label, {this.size = 22, this.color});
+  const _BigNumber(this.number, this.label, {this.size = 22});
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-      Text(number, style: TextStyle(fontSize: size, height: 1.1, fontWeight: FontWeight.w700, color: color ?? cs.onSurface)),
+      Text(number, style: TextStyle(fontSize: size, height: 1.1, fontWeight: FontWeight.w700, color: cs.onSurface)),
       const SizedBox(width: 6),
       Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant))),
     ]);
@@ -932,28 +732,6 @@ class _ProgressLine extends StatelessWidget {
         const SizedBox(width: 6),
         Text(label, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ]);
-}
-
-class _ScoreRow extends StatelessWidget {
-  final String label;
-  final int score;
-  final String? value;
-  final Color? color;
-  const _ScoreRow({required this.label, required this.score, this.value, this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(children: [
-        SizedBox(width: 52, child: Text(label, textAlign: TextAlign.right, style: muted)),
-        const SizedBox(width: 10),
-        Expanded(child: _Bar(score / 100, color: color)),
-        if (value != null) ...[const SizedBox(width: 10), SizedBox(width: 84, child: Text(value!, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted))],
-      ]),
-    );
-  }
 }
 
 class _StreakBanner extends StatelessWidget {
@@ -1003,34 +781,6 @@ class _StreakBanner extends StatelessWidget {
         Text('Last 7 days', style: muted),
       ]),
     ]);
-  }
-}
-
-class _RhythmBars extends StatelessWidget {
-  final ReadingRhythmData data;
-  final double height;
-  const _RhythmBars(this.data, {required this.height});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final max = data.maxSeconds;
-    return SizedBox(
-      height: height,
-      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        for (final day in data.days)
-          Expanded(
-            child: Container(
-              height: day.seconds > 0 && max > 0 ? (height * day.seconds / max).clamp(3, height).toDouble() : 3,
-              margin: const EdgeInsets.symmetric(horizontal: 1),
-              decoration: BoxDecoration(
-                color: day.seconds > 0 ? cs.primary.withValues(alpha: 0.7) : cs.onSurface.withValues(alpha: 0.08),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(2)),
-              ),
-            ),
-          ),
-      ]),
-    );
   }
 }
 

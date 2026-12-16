@@ -95,12 +95,12 @@ void main() {
       DashboardWidgetType.readingStreak,
       DashboardWidgetType.readingGoal,
       DashboardWidgetType.monthlyChallenge,
-      DashboardWidgetType.readingDna,
+      DashboardWidgetType.highlightOfTheDay,
     ]);
     await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
     await tester.pumpAndSettle();
 
-    expect(server.asked.single, ['reading-streak', 'reading-goal', 'monthly-challenge', 'reading-dna']);
+    expect(server.asked.single, ['reading-streak', 'reading-goal', 'monthly-challenge', 'highlight-of-the-day']);
     expect(tester.widget<Text>(find.byKey(const Key('dashboard-streak-count'))).data, '23');
     expect(find.text('days streak'), findsOneWidget);
     expect(find.text('Best: 41 days'), findsOneWidget);
@@ -111,18 +111,18 @@ void main() {
     expect(find.text('Reading Goal 2026'), findsOneWidget);
     expect(find.text('of 60'), findsOneWidget);
     expect(find.text('Genre Hopper'), findsOneWidget);
-    expect(find.text('"Night Owl Epic Specialist"'), findsOneWidget);
+    expect(find.textContaining('The Beauty of the House'), findsOneWidget);
 
     final streak = tester.getRect(tile(DashboardWidgetType.readingStreak));
     final goal = tester.getRect(tile(DashboardWidgetType.readingGoal));
     final challenge = tester.getRect(tile(DashboardWidgetType.monthlyChallenge));
-    final dna = tester.getRect(tile(DashboardWidgetType.readingDna));
+    final highlight = tester.getRect(tile(DashboardWidgetType.highlightOfTheDay));
     expect(goal.top, greaterThan(streak.bottom));
     expect(goal.top, challenge.top);
     expect(goal.height, challenge.height);
     expect(goal.width, lessThan(streak.width / 2));
     // The odd one out fills its row.
-    expect(dna.width, streak.width);
+    expect(highlight.width, streak.width);
   });
 
   testWidgets('hidden widgets are not asked for, and showing one loads it', (tester) async {
@@ -133,11 +133,11 @@ void main() {
     expect(server.asked.single, ['reading-streak']);
     expect(tile(DashboardWidgetType.readingGoal), findsNothing);
 
-    await prefs.save([DashboardWidgetType.readingStreak, DashboardWidgetType.longWait], DashboardWidgetType.values.toSet()
-      ..removeAll([DashboardWidgetType.readingStreak, DashboardWidgetType.longWait]));
+    await prefs.save([DashboardWidgetType.readingStreak, DashboardWidgetType.highlightOfTheDay], DashboardWidgetType.values.toSet()
+      ..removeAll([DashboardWidgetType.readingStreak, DashboardWidgetType.highlightOfTheDay]));
     await tester.pumpAndSettle();
-    expect(server.asked.last, ['reading-streak', 'long-wait']);
-    expect(find.text('498'), findsOneWidget);
+    expect(server.asked.last, ['reading-streak', 'highlight-of-the-day']);
+    expect(find.textContaining('The Beauty of the House'), findsOneWidget);
 
     await prefs.save(prefs.order, DashboardWidgetType.values.toSet());
     await tester.pumpAndSettle();
@@ -184,9 +184,9 @@ void main() {
     expect(find.text('of 60'), findsOneWidget);
 
     server.answer = () => dashboardBatch(goal: 100);
-    await prefs.save(prefs.order, all.difference({DashboardWidgetType.readingStreak, DashboardWidgetType.longWait}));
+    await prefs.save(prefs.order, all.difference({DashboardWidgetType.readingStreak, DashboardWidgetType.highlightOfTheDay}));
     await tester.pumpAndSettle();
-    expect(server.asked.last, ['reading-streak', 'long-wait']);
+    expect(server.asked.last, ['reading-streak', 'highlight-of-the-day']);
 
     await prefs.save(prefs.order, all.difference({DashboardWidgetType.readingStreak, DashboardWidgetType.readingGoal}));
     await tester.pumpAndSettle();
@@ -271,21 +271,18 @@ void main() {
               {'type': 'reading-streak', 'failed': false, 'data': {'currentStreak': 0, 'longestStreak': 0, 'lastSevenDays': []}},
               {'type': 'currently-reading', 'failed': false, 'data': {'books': []}},
               {'type': 'highlight-of-the-day', 'failed': false, 'data': null},
-              {'type': 'long-wait', 'failed': false, 'data': null},
             ],
           };
     final prefs = await prefsShowing([
       DashboardWidgetType.readingStreak,
       DashboardWidgetType.currentlyReading,
       DashboardWidgetType.highlightOfTheDay,
-      DashboardWidgetType.longWait,
     ]);
     await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
     await tester.pumpAndSettle();
     expect(find.text('Read today to start your streak'), findsOneWidget);
     expect(find.text('No books in progress. Start reading one to see it here.'), findsOneWidget);
     expect(find.text('Highlight passages while reading to see them here'), findsOneWidget);
-    expect(find.text("No books waiting. You've started everything!"), findsOneWidget);
   });
 
   testWidgets('Pick for Me shows one book, Again shows the next, and Listen or Read starts it', (tester) async {
@@ -543,7 +540,7 @@ void main() {
 
   testWidgets('pressing and holding a widget changes its size or hides it', (tester) async {
     final server = FakeServer();
-    final prefs = await prefsShowing([DashboardWidgetType.readingStreak, DashboardWidgetType.readingGoal, DashboardWidgetType.readingDna]);
+    final prefs = await prefsShowing([DashboardWidgetType.readingStreak, DashboardWidgetType.readingGoal, DashboardWidgetType.monthlyChallenge]);
     await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
     await tester.pumpAndSettle();
     final full = tester.getRect(tile(DashboardWidgetType.readingStreak)).width;
@@ -605,7 +602,7 @@ void main() {
       expect(find.byType(DashboardTile), findsNWidgets(DashboardWidgetType.values.length), reason: size.id);
       expect(tester.takeException(), isNull, reason: size.id);
     }
-    expect(find.text('Moby-Dick'), findsWidgets);
+    expect(find.text('Piranesi'), findsWidgets);
   });
 
   testWidgets('every tile opens its fuller card', (tester) async {
@@ -706,14 +703,14 @@ void main() {
     expect(find.text('Reading Streak'), findsOneWidget);
     expect(find.text('Out Tuesday'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('customize-widget-eye-reading-dna')));
+    await tester.tap(find.byKey(const Key('customize-widget-eye-monthly-challenge')));
     await tester.pump();
-    expect(draft.hidden, contains(DashboardWidgetType.readingDna));
-    expect(prefs.hidden, isNot(contains(DashboardWidgetType.readingDna)));
+    expect(draft.hidden, contains(DashboardWidgetType.monthlyChallenge));
+    expect(prefs.hidden, isNot(contains(DashboardWidgetType.monthlyChallenge)));
 
-    await tester.tap(find.byKey(const Key('customize-widget-eye-reading-dna')));
+    await tester.tap(find.byKey(const Key('customize-widget-eye-monthly-challenge')));
     await tester.pump();
-    expect(draft.hidden, isNot(contains(DashboardWidgetType.readingDna)));
+    expect(draft.hidden, isNot(contains(DashboardWidgetType.monthlyChallenge)));
 
     draft.move(2, 0);
     draft.toggle(DashboardWidgetType.readingStreak);
@@ -758,7 +755,7 @@ void main() {
 
   testWidgets('an untouched Widgets tab follows choices read after it opened and saves nothing over them', (tester) async {
     SharedPreferences.setMockInitialValues({
-      'stacks_dashboard_widgets_test|ann': '{"order":["long-wait","reading-streak"],"hidden":["reading-streak"]}',
+      'stacks_dashboard_widgets_test|ann': '{"order":["highlight-of-the-day","reading-streak"],"hidden":["reading-streak"]}',
     });
     final prefs = DashboardPrefs();
     final draft = StacksWidgetDraft(prefs);
@@ -767,12 +764,12 @@ void main() {
 
     await tester.runAsync(() => prefs.load('test|ann'));
     await tester.pump();
-    expect(draft.order.first, DashboardWidgetType.longWait);
-    expect(tester.getTopLeft(find.text('The Long Wait')).dy, lessThan(tester.getTopLeft(find.text('Reading Streak')).dy));
+    expect(draft.order.first, DashboardWidgetType.highlightOfTheDay);
+    expect(tester.getTopLeft(find.text('Highlight of the Day')).dy, lessThan(tester.getTopLeft(find.text('Reading Streak')).dy));
 
     await draft.save();
     expect(draft.changed, isFalse);
-    expect(prefs.order.first, DashboardWidgetType.longWait);
+    expect(prefs.order.first, DashboardWidgetType.highlightOfTheDay);
     expect(prefs.hidden, {DashboardWidgetType.readingStreak});
   });
 
