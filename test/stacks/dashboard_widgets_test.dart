@@ -4,6 +4,7 @@ import 'package:absorb/services/api_service.dart';
 import 'package:absorb/stacks/home/dashboard_prefs.dart';
 import 'package:absorb/stacks/home/dashboard_tiles.dart';
 import 'package:absorb/stacks/home/dashboard_widgets.dart';
+import 'package:absorb/stacks/home/start_book.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -31,6 +32,13 @@ void main() {
 
       final highlight = results[DashboardWidgetType.highlightOfTheDay]!.data as HighlightOfTheDayData;
       expect((highlight.book.title, highlight.book.bookId, highlight.chapterTitle), ('Piranesi', 1, 'Part 3'));
+
+      final picks = (results[DashboardWidgetType.pickForMe]!.data as PickForMeData).books;
+      expect(picks.map((b) => (b.book.title, b.reason, b.seriesText)), [
+        ('The Final Empire', PickReason.wantToRead, 'Mistborn #1'),
+        ('The Well of Ascension', PickReason.nextInSeries, 'Mistborn #2'),
+      ]);
+      expect(picks.first.authors, ['Brandon Sanderson']);
 
       final releases = results[DashboardWidgetType.upcomingReleases]!.data as UpcomingReleasesData;
       expect((releases.items.length, releases.moreCount), (3, 2));
@@ -86,6 +94,64 @@ void main() {
     expect(dashboardReleaseDay('2026-12-15', DateTime(2026, 12, 15, 9)), 'Today');
     expect(dashboardReleaseDay('2026-12-15', DateTime(2026, 12, 11)), 'Dec 15');
     expect(dashboardReleaseDay('nope', DateTime(2026, 12, 11)), '');
+  });
+
+  test('Pick for Me reasons and lengths read as the website card', () {
+    PickForMeBook book(Map<String, dynamic> j) => PickForMeBook.fromJson({'bookId': 1, 'title': 'X', ...j});
+    expect(pickForMeReason(book({'reason': 'rated', 'rating': 4.5})), 'Rated 4.5 of 5 and still waiting');
+    expect(pickForMeReason(book({'reason': 'short'})), 'Short enough for one evening');
+    expect(pickForMeReason(book({'reason': 'next-in-series', 'seriesName': 'Mistborn'})), 'Next in Mistborn');
+    expect(pickForMeReason(book({'reason': 'want-to-read'})), 'On your want to read list');
+    expect(pickForMeReason(book({'reason': 'longest-wait', 'waitingDays': 1})), '1 day on your shelf, longer than any other');
+    expect(pickForMeReason(book({'reason': 'something-new', 'waitingDays': 300})), '300 days on your shelf, longer than any other');
+
+    expect(pickForMeLength(book({'pageCount': 541, 'secondsTotal': 54000})), '541 pages, about 15h');
+    expect(pickForMeLength(book({'pageCount': 120})), '120 pages');
+    expect(pickForMeLength(book({'secondsTotal': 1500})), 'About 25m');
+    expect(pickForMeLength(book({'secondsTotal': 5500})), 'About 2h');
+    expect(pickForMeLength(book({})), '');
+    expect(book({'seriesName': 'Dune'}).seriesText, 'Dune');
+  });
+
+  test('a library item has audio when it has a length, and an ebook the app can open', () {
+    expect(stacksBookFormats(null), (audio: false, ebook: false));
+    expect(
+      stacksBookFormats({
+        'media': {'duration': 3600, 'ebookFile': {'ebookFormat': 'epub'}},
+      }),
+      (audio: true, ebook: true),
+    );
+    expect(
+      stacksBookFormats({
+        'media': {'duration': 0},
+        'libraryFiles': [
+          {'metadata': {'filename': 'cover.jpg'}},
+        ],
+      }),
+      (audio: false, ebook: false),
+    );
+  });
+
+  test('Start opens the main file, and Listen or Read the format asked for', () {
+    StartWay way(String? format, {bool audio = true, bool read = true, StartWay? prefer}) =>
+        stacksStartWay(fileFormat: format, hasAudio: audio, canRead: read, prefer: prefer);
+    expect(way('m4b'), StartWay.listen);
+    expect(way('epub'), StartWay.read);
+    expect(way('M4B', audio: false), StartWay.read);
+    expect(way('epub', read: false), StartWay.listen);
+    expect(way(null), StartWay.listen);
+    expect(way(null, audio: false, read: false), StartWay.details);
+    expect(way('m4b', prefer: StartWay.read), StartWay.read);
+    expect(way('epub', prefer: StartWay.listen), StartWay.listen);
+    expect(way('epub', audio: false, prefer: StartWay.listen), StartWay.read);
+  });
+
+  test('a pick without a file list guesses its one format from the main file', () {
+    PickForMeBook book(Map<String, dynamic> j) => PickForMeBook.fromJson({'bookId': 1, ...j});
+    expect(pickForMeGuessFormats(book({'fileFormat': 'mp3'})), (audio: true, ebook: false));
+    expect(pickForMeGuessFormats(book({'fileFormat': 'epub'})), (audio: false, ebook: true));
+    expect(pickForMeGuessFormats(book({})), (audio: false, ebook: false));
+    expect(pickForMeGuessFormats(book({'fileFormat': 'epub', 'audioFileId': 3, 'ebookFileId': null})), (audio: true, ebook: false));
   });
 
   group('saved choices', () {
@@ -174,6 +240,41 @@ void main() {
 
       expect(await api.stacksDashboardWidgets(const []), {'items': <dynamic>[]});
       expect(calls, hasLength(1));
+    });
+
+    test('asks for Pick for Me on its own, and an older server only costs that widget', () async {
+      final sent = <Object?>[];
+      final mock = MockClient((req) async {
+        final body = jsonDecode(req.body) as Map<String, dynamic>;
+        sent.add(body['widgets']);
+        if ((body['widgets'] as List).contains('pick-for-me')) {
+          return http.Response(jsonEncode({'statusCode': 400, 'message': ['each value in widgets must be one of the following values']}), 400,
+              headers: {'content-type': 'application/json'});
+        }
+        return http.Response(jsonEncode(dashboardBatch()), 200, headers: {'content-type': 'application/json'});
+      });
+      final api = BookOrbitApiService(baseUrl: 'http://orbit.test', token: '', httpClient: mock);
+
+      final results = parseDashboardWidgets(await api.stacksDashboardWidgets(['reading-streak', 'pick-for-me']));
+      expect(sent, unorderedEquals([
+        ['reading-streak'],
+        ['pick-for-me'],
+      ]));
+      expect(results[DashboardWidgetType.readingStreak]!.data, isA<ReadingStreakData>());
+      final pick = results[DashboardWidgetType.pickForMe]!;
+      expect((pick.unsupported, pick.failed, pick.data), (true, false, null));
+    });
+
+    test('a Pick for Me request that breaks for another reason fails only that widget', () async {
+      final mock = MockClient((req) async {
+        if (req.body.contains('pick-for-me')) return http.Response('{}', 500, headers: {'content-type': 'application/json'});
+        return http.Response(jsonEncode(dashboardBatch()), 200, headers: {'content-type': 'application/json'});
+      });
+      final api = BookOrbitApiService(baseUrl: 'http://orbit.test', token: '', httpClient: mock);
+
+      final results = parseDashboardWidgets(await api.stacksDashboardWidgets(['reading-goal', 'pick-for-me']));
+      expect(results[DashboardWidgetType.readingGoal]!.data, isA<ReadingGoalData>());
+      expect((results[DashboardWidgetType.pickForMe]!.failed, results[DashboardWidgetType.pickForMe]!.unsupported), (true, false));
     });
 
     test('saves the reading goal without losing the website widget choices', () async {

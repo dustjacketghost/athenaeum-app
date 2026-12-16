@@ -16,6 +16,7 @@ const dashboardDefaultOrder = [
   DashboardWidgetType.currentlyReading,
   DashboardWidgetType.readingGoal,
   DashboardWidgetType.upcomingReleases,
+  DashboardWidgetType.pickForMe,
   DashboardWidgetType.monthlyChallenge,
   DashboardWidgetType.highlightOfTheDay,
 ];

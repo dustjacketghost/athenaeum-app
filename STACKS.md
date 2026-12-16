@@ -180,6 +180,18 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   a widget to pick its size or hide it, or use the size chip in Customize Home's
   Widgets tab. Sizes are kept with the other widget choices on the phone; the
   website's widgets have fixed sizes, so there is nothing to share with it.
+- **Pick for Me** (2026-12-16). The website's Pick for Me card is a Home
+  widget, and a wand button at the top of the Library opens the same picks in
+  a sheet (`lib/stacks/home/pick_for_me_button.dart`, hook in
+  `library_screen.dart`). One book at a time with why it was picked; Again
+  shows the next. Listen (headphones) and Read (open book) show for the
+  formats the book has, and Start for a book with neither
+  (`lib/stacks/home/start_book.dart` plays the audiobook or opens the reader).
+  A series is only offered at book 1, or at your next book once you have
+  started it (the server's rule). The widget is asked for in a batch of its
+  own, because a server older than its December 2026 update turns down a whole
+  batch over an id it does not know; such a server shows "Needs the latest
+  website update". The wand is Hads' pick for the `dices` Lucide icon.
 - **Out Tuesday follows Book Requests** (2026-12-14). The Out Tuesday widget
   lists the books you requested or follow on Book Requests that come out on the
   coming Tuesday (today on a Tuesday), with "In library" once a book has

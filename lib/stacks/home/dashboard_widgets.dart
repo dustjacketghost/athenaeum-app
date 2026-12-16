@@ -17,7 +17,8 @@ enum DashboardWidgetType {
   readingGoal('reading-goal'),
   monthlyChallenge('monthly-challenge'),
   highlightOfTheDay('highlight-of-the-day'),
-  upcomingReleases('upcoming-releases');
+  upcomingReleases('upcoming-releases'),
+  pickForMe('pick-for-me');
 
   final String id;
   const DashboardWidgetType(this.id);
@@ -31,7 +32,7 @@ enum DashboardWidgetType {
 }
 
 /// The server takes at most one of each widget in a batch.
-const dashboardWidgetBatchMax = 13;
+const dashboardWidgetBatchMax = 14;
 
 class DashboardBook {
   final int bookId;
@@ -183,13 +184,104 @@ class UpcomingReleasesData {
       );
 }
 
+/// Why Pick for Me chose a book, as the server says.
+enum PickReason {
+  longestWait('longest-wait'),
+  rated('rated'),
+  short('short'),
+  nextInSeries('next-in-series'),
+  wantToRead('want-to-read');
+
+  final String id;
+  const PickReason(this.id);
+
+  static PickReason fromId(Object? id) => values.firstWhere((r) => r.id == id, orElse: () => longestWait);
+}
+
+/// The website reader's audio formats (packages/types READER_OPENABLE_FORMATS).
+const pickForMeAudioFormats = {'m4b', 'mp3', 'm4a', 'opus', 'ogg', 'flac', 'aac', 'wav'};
+
+/// How Pick for Me's Start opens a book: play it, read it, or show its page.
+enum StartWay { listen, read, details }
+
+/// One Pick for Me book. A book in a series is only ever its first book, or
+/// the reader's next one in a series they have started (the server's rule).
+class PickForMeBook {
+  final DashboardBook book;
+  final List<String> authors;
+  final PickReason reason;
+  final int waitingDays;
+  final double? rating;
+  final int? pageCount;
+
+  /// How long the whole book takes, null when its length is unknown.
+  final int? secondsTotal;
+  final String? seriesName;
+  final String? seriesIndex;
+
+  /// The book's main file, which Start opens.
+  final String? fileFormat;
+
+  /// Whether the book has an audiobook file and an ebook file, as a newer
+  /// server says. Null when it does not say.
+  final bool? hasAudioFile;
+  final bool? hasEbookFile;
+  const PickForMeBook({
+    required this.book,
+    this.authors = const [],
+    this.reason = PickReason.longestWait,
+    this.waitingDays = 0,
+    this.rating,
+    this.pageCount,
+    this.secondsTotal,
+    this.seriesName,
+    this.seriesIndex,
+    this.fileFormat,
+    this.hasAudioFile,
+    this.hasEbookFile,
+  });
+
+  factory PickForMeBook.fromJson(Map<String, dynamic> j) => PickForMeBook(
+        book: DashboardBook.fromJson(j),
+        authors: _strings(j['authors']),
+        reason: PickReason.fromId(j['reason']),
+        waitingDays: _int(j['waitingDays']),
+        rating: j['rating'] is num ? (j['rating'] as num).toDouble() : null,
+        pageCount: _intOrNull(j['pageCount']),
+        secondsTotal: _intOrNull(j['secondsTotal']),
+        seriesName: _strOrNull(j['seriesName']),
+        seriesIndex: _strOrNull(j['seriesIndex']),
+        fileFormat: _strOrNull(j['fileFormat']),
+        hasAudioFile: j.containsKey('audioFileId') ? j['audioFileId'] != null : null,
+        hasEbookFile: j.containsKey('ebookFileId') ? j['ebookFileId'] != null : null,
+      );
+
+  /// "Mistborn #1", or just the series name when the book has no number.
+  String? get seriesText {
+    final name = seriesName;
+    if (name == null) return null;
+    return seriesIndex == null ? name : '$name #$seriesIndex';
+  }
+}
+
+class PickForMeData {
+  final List<PickForMeBook> books;
+  const PickForMeData({this.books = const []});
+
+  factory PickForMeData.fromJson(Map<String, dynamic> j) =>
+      PickForMeData(books: [for (final b in _maps(j['books'])) PickForMeBook.fromJson(b)]);
+}
+
 /// One widget's answer. [failed] is the server saying that widget alone broke;
 /// [data] is null when it failed, was left out, or has nothing to show (no
 /// highlight yet, no book waiting, no New Releases access).
 class DashboardWidgetResult {
   final bool failed;
   final Object? data;
-  const DashboardWidgetResult({this.failed = false, this.data});
+
+  /// The server is older than this widget, so it cannot answer for it yet.
+  final bool unsupported;
+  const DashboardWidgetResult({this.failed = false, this.data, this.unsupported = false});
 }
 
 Object? _parseWidget(DashboardWidgetType type, Map<String, dynamic> j) => switch (type) {
@@ -199,6 +291,7 @@ Object? _parseWidget(DashboardWidgetType type, Map<String, dynamic> j) => switch
       DashboardWidgetType.monthlyChallenge => MonthlyChallengeData.fromJson(j),
       DashboardWidgetType.highlightOfTheDay => HighlightOfTheDayData.fromJson(j),
       DashboardWidgetType.upcomingReleases => UpcomingReleasesData.fromJson(j),
+      DashboardWidgetType.pickForMe => PickForMeData.fromJson(j),
     };
 
 /// Reads the batch answer. A widget the server did not answer for is absent, and
@@ -212,6 +305,7 @@ Map<DashboardWidgetType, DashboardWidgetResult> parseDashboardWidgets(Map<String
     final failed = item['failed'] == true;
     out[type] = DashboardWidgetResult(
       failed: failed,
+      unsupported: item['unsupported'] == true,
       data: failed || raw is! Map ? null : _parseWidget(type, Map<String, dynamic>.from(raw)),
     );
   }

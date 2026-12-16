@@ -57,6 +57,7 @@ import '../stacks/rating/cover_rating_pill.dart';
 import '../widgets/new_list_flow.dart';
 import '../widgets/cover_glow.dart';
 import '../widgets/adaptive_modal.dart';
+import '../stacks/home/pick_for_me_button.dart';
 
 /// Responsive grid column count based on available width and the cover size
 /// setting; scales up on tablets/iPads.
@@ -3451,6 +3452,7 @@ class LibraryScreenState extends State<LibraryScreen>
                               ),
                             ),
                           ),
+                        if (!lib.isPodcastLibrary) const StacksPickForMeButton(),
                         // Holds the row at the select button's height on
                         // tabs without it, so the search bar doesn't jump.
                         if (!canSelectItems) const SizedBox(height: 48),
