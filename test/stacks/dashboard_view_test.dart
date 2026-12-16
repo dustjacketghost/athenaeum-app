@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:absorb/providers/auth_provider.dart';
+import 'package:absorb/services/api_service.dart';
 import 'package:absorb/stacks/home/dashboard_prefs.dart';
 import 'package:absorb/stacks/home/dashboard_tiles.dart';
 import 'package:absorb/stacks/home/dashboard_view.dart';
@@ -9,7 +11,10 @@ import 'package:absorb/stacks/home/shelf_panel.dart';
 import 'package:absorb/stacks/home/widget_customize.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'dashboard_fixture.dart';
@@ -18,6 +23,14 @@ Widget host(Widget child) => MaterialApp(
       theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF7C6FBF), brightness: Brightness.dark)),
       home: Scaffold(body: SingleChildScrollView(child: child)),
     );
+
+class _SignedIn extends AuthProvider {
+  _SignedIn(this.api);
+  final ApiService api;
+
+  @override
+  ApiService? get apiService => api;
+}
 
 class FakeServer {
   final asked = <List<String>>[];
@@ -389,6 +402,52 @@ void main() {
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(find.text('The Final Empire'), findsOneWidget);
+  });
+
+  testWidgets('the Library button shows on a BookOrbit server only', (tester) async {
+    Future<void> pumpWith(AuthProvider auth) => tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+          value: auth,
+          child: const MaterialApp(home: Scaffold(body: StacksPickForMeButton())),
+        ));
+    await pumpWith(AuthProvider());
+    expect(find.byKey(const Key('library-pick-for-me')), findsNothing);
+    final orbit = BookOrbitApiService(baseUrl: 'http://orbit.test', token: '', httpClient: MockClient((_) async => http.Response('{}', 404)));
+    await pumpWith(_SignedIn(orbit));
+    expect(find.byKey(const Key('library-pick-for-me')), findsOneWidget);
+    expect(find.byTooltip('Pick for Me'), findsOneWidget);
+  });
+
+  testWidgets('the Library button sheet starts the book, opens its page, and falls back to the page', (tester) async {
+    final server = FakeServer();
+    Future<void> openSheet(DashboardSource source) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(onPressed: () => showPickForMeSheet(context, source), child: const Text('open')),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    await openSheet(server.source);
+    await tester.tap(find.byKey(const Key('pick-for-me-read')));
+    await tester.pumpAndSettle();
+    expect(server.started, [(7, StartWay.read)]);
+    expect(find.byType(PickForMeSheet), findsNothing);
+
+    await openSheet(server.source);
+    await tester.tap(find.byWidgetPredicate((w) => w.runtimeType.toString() == '_BookCover'));
+    await tester.pumpAndSettle();
+    expect(server.opened, [7]);
+
+    final base = server.source;
+    await openSheet(DashboardSource(load: base.load, coverUrl: base.coverUrl, openBook: base.openBook));
+    await tester.tap(find.byKey(const Key('pick-for-me-listen')));
+    await tester.pumpAndSettle();
+    expect(server.opened, [7, 7]);
+    expect(server.started, [(7, StartWay.read)]);
   });
 
   testWidgets('Pick for Me on an older server says it needs the website update, and an empty one says so', (tester) async {

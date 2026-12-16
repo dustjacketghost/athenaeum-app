@@ -125,6 +125,25 @@ void main() {
     expect(book({'seriesName': 'Dune'}).seriesText, 'Dune');
   });
 
+  test('a library item has audio when it has a length, and an ebook the app can open', () {
+    expect(stacksBookFormats(null), (audio: false, ebook: false));
+    expect(
+      stacksBookFormats({
+        'media': {'duration': 3600, 'ebookFile': {'ebookFormat': 'epub'}},
+      }),
+      (audio: true, ebook: true),
+    );
+    expect(
+      stacksBookFormats({
+        'media': {'duration': 0},
+        'libraryFiles': [
+          {'metadata': {'filename': 'cover.jpg'}},
+        ],
+      }),
+      (audio: false, ebook: false),
+    );
+  });
+
   test('Start opens the main file, and Listen or Read the format asked for', () {
     StartWay way(String? format, {bool audio = true, bool read = true, StartWay? prefer}) =>
         stacksStartWay(fileFormat: format, hasAudio: audio, canRead: read, prefer: prefer);
