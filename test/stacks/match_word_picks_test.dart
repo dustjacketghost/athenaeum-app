@@ -290,6 +290,158 @@ void main() {
     });
   });
 
+  group('deciding words', () {
+    setUp(() => AgeGroupMemory.reset());
+
+    Future<List<MatchUpdate>> open(WidgetTester tester, _MatchApi api, {List<String> tags = const ['Cozy']}) async {
+      _tallScreen(tester);
+      final applied = <MatchUpdate>[];
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: BookOrbitMatchView(
+            api: api,
+            itemId: 'bo-7',
+            current: const MatchCurrent(
+              title: 'The Hollow Crown',
+              authors: ['Ada Vale'],
+              isbn: '9780000000001',
+              genres: ['Fantasy'],
+            ),
+            currentTags: tags,
+            onApply: (update) async {
+              applied.add(update);
+              return true;
+            },
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hardcover').first);
+      await tester.pumpAndSettle();
+      return applied;
+    }
+
+    Future<void> settleToasts(WidgetTester tester) async {
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('pick one, same as, exclude and left-out words', (tester) async {
+      final api = _MatchApi(
+        results: [
+          _result('hardcover', 'hc-1', genres: ['Teen', 'Fiction', 'Paranormal', 'Spicy', 'Romance']),
+        ],
+        translations: [
+          {'id': 1, 'word': 'Teen', 'action': 'pick', 'targets': ['Young Adult', 'Romance']},
+          {'id': 2, 'word': 'Fiction', 'action': 'drop', 'targets': []},
+        ],
+      );
+      final applied = await open(tester, api);
+
+      expect(find.text('Fiction'), findsOneWidget);
+      expect(find.text('PICK ONE'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('matchWordPick-teen')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('matchWordChoice-young adult')));
+      await tester.pumpAndSettle();
+      expect(find.text('Teen: Young Adult'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('matchWordUnknown-paranormal')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('wordDecideSame')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('wordDecideSearch')), 'drag');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('wordDecideTarget-romance')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('wordDecideTarget-dragons')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('wordDecideSave')));
+      await tester.pumpAndSettle();
+      expect(api.savedTranslations.single, {
+        'word': 'Paranormal',
+        'action': 'same',
+        'targets': ['Dragons'],
+      });
+      expect(find.byKey(const ValueKey('matchWordUnknown-paranormal')), findsNothing);
+      await settleToasts(tester);
+
+      await tester.tap(find.byKey(const ValueKey('matchWordUnknown-spicy')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('wordDecideExclude')));
+      await tester.pumpAndSettle();
+      expect(api.savedTranslations.last['action'], 'drop');
+      expect(find.text('Spicy'), findsOneWidget);
+      expect(find.byKey(const ValueKey('matchWordUnknown-spicy')), findsNothing);
+      await settleToasts(tester);
+
+      await tester.tap(find.byType(FilledButton).last);
+      await tester.pumpAndSettle();
+      final metadata = applied.single.metadata;
+      expect(metadata['ageGroupId'], 2);
+      expect(metadata['tags'], ['Cozy', 'Dragons']);
+      await settleToasts(tester);
+    });
+
+    testWidgets('a refused decision changes nothing', (tester) async {
+      final api = _MatchApi(failAdd: true);
+      await open(tester, api);
+      await tester.tap(find.byKey(const ValueKey('matchWordUnknown-vampires')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('wordDecideGenre')));
+      await tester.pumpAndSettle();
+      expect(find.text('Already on a list'), findsOneWidget);
+      expect(find.byKey(const ValueKey('matchWordUnknown-vampires')), findsOneWidget);
+      await settleToasts(tester);
+    });
+
+    testWidgets('Keep, Merge and Replace on picked words, Take all and Fill empty', (tester) async {
+      final api = _MatchApi();
+      final applied = await open(tester, api, tags: const []);
+      final genres = find.byKey(const Key('matchWordBox-genre'));
+      await tester.tap(find.descendant(of: genres, matching: find.byKey(const ValueKey('matchWord-genre-romance'))));
+      await tester.pumpAndSettle();
+      expect(find.text('Your picks'), findsOneWidget);
+
+      await tester.tap(find.text('Replace').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Keep').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Your picks'), findsNothing);
+
+      await tester.tap(find.text('Fill empty'));
+      await tester.pumpAndSettle();
+      final tagsCard = find.byKey(const Key('matchTagsCard'));
+      await tester.tap(find.descendant(of: tagsCard, matching: find.text('Keep')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Take all'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: tagsCard, matching: find.text('Merge')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(FilledButton).last);
+      await tester.pumpAndSettle();
+      expect(applied.single.metadata['tags'], ['Found Family']);
+      expect(applied.single.metadata['genres'], ['Fantasy', 'Romance', 'Dragons', 'Young Adult', 'Vampires']);
+      await settleToasts(tester);
+    });
+  });
+
+  test('targets put age groups first, then genres and tags A to Z', () {
+    final overview = TaxonomyOverview.fromJson({
+      'ageGroups': ['Adult'],
+      'words': [
+        {'name': 'Zombies', 'kind': 'tag'},
+        {'name': 'Romance', 'kind': 'genre'},
+        {'name': 'Cozy', 'kind': 'tag'},
+      ],
+    });
+    expect([for (final t in overview.targets) t.name], ['Adult', 'Romance', 'Cozy', 'Zombies']);
+    expect({const WordTarget('Cozy', WordKind.tag), const WordTarget('cozy', WordKind.tag)}, hasLength(1));
+  });
+
   test('a Book Dock file keeps a match\'s tags and age group', () {
     final next = BookOrbitMapper.dockMetadataPatch(
       {'title': 'A', 'tags': ['Old']},
@@ -311,11 +463,16 @@ void _tallScreen(WidgetTester tester) {
 }
 
 class _MatchApi extends BookOrbitApiService {
-  _MatchApi() : super(baseUrl: 'http://orbit.test', token: '', httpClient: MockClient(_handle)) {
+  _MatchApi({this.results, this.translations = const [], this.failAdd = false})
+      : super(baseUrl: 'http://orbit.test', token: '', httpClient: MockClient(_handle)) {
     _current = this;
   }
 
+  final List<MatchCandidate>? results;
+  final List<Map<String, dynamic>> translations;
+  final bool failAdd;
   final added = <(String, String)>[];
+  final savedTranslations = <Map<String, dynamic>>[];
   static _MatchApi? _current;
 
   static Future<http.Response> _handle(http.Request req) async {
@@ -356,13 +513,18 @@ class _MatchApi extends BookOrbitApiService {
                 {'id': 4, 'name': 'Found Family', 'kind': 'tag'},
                 {'id': 5, 'name': 'Cozy', 'kind': 'tag'},
               ],
-              'translations': [],
+              'translations': api.translations,
             }),
             200);
       case ('POST', '/api/v1/taxonomy-lists/words'):
         final body = jsonDecode(req.body) as Map<String, dynamic>;
+        if (api.failAdd) return http.Response(jsonEncode({'message': 'Already on a list'}), 409);
         api.added.add((body['name'] as String, body['kind'] as String));
         return http.Response(jsonEncode({'id': 9, 'name': body['name'], 'kind': body['kind']}), 201);
+      case ('PUT', '/api/v1/taxonomy-lists/translations'):
+        final body = jsonDecode(req.body) as Map<String, dynamic>;
+        api.savedTranslations.add(body);
+        return http.Response(jsonEncode({'id': 20 + api.savedTranslations.length, ...body}), 200);
     }
     return http.Response('{}', 200);
   }
@@ -383,6 +545,8 @@ class _MatchApi extends BookOrbitApiService {
     String? mediaKind,
     List<String>? mediaKinds,
   }) {
+    final own = results;
+    if (own != null) return Stream.fromIterable([for (final c in own) MatchSearchEvent.result(c)]);
     return Stream.fromIterable([
       MatchSearchEvent.result(_result('hardcover', 'hc-1',
           genres: ['Fantasy', 'Romance', 'Dragons', 'Young Adult', 'Vampires'], tags: ['Found Family'])),

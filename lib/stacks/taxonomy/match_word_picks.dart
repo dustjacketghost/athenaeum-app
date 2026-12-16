@@ -12,12 +12,6 @@ import 'taxonomy_lists.dart';
 /// Where a word goes on the book: its genres, its tags or its age group.
 enum WordKind { genre, tag, age }
 
-String wordKindName(WordKind kind) => switch (kind) {
-      WordKind.genre => 'genre',
-      WordKind.tag => 'tag',
-      WordKind.age => 'age',
-    };
-
 @immutable
 class WordTarget {
   final String name;
