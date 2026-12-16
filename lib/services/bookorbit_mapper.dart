@@ -610,6 +610,9 @@ class BookOrbitMapper {
     if (abs.containsKey('authors')) out['authors'] = names(abs['authors']);
     if (abs.containsKey('narrators')) out['narrators'] = names(abs['narrators']);
     if (abs.containsKey('genres')) out['genres'] = names(abs['genres']);
+    // Fork: a match's tags and age group.
+    if (abs.containsKey('tags')) out['tags'] = names(abs['tags']);
+    if (abs['ageGroupId'] is int) out['ageGroupId'] = abs['ageGroupId'];
     if (abs.containsKey('series')) {
       final series = [
         for (final s in (abs['series'] as List<dynamic>? ?? const []).whereType<Map>())

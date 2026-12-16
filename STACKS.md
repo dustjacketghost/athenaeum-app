@@ -308,6 +308,22 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   `lib/stacks/taxonomy/taxonomy_lists.dart`, `taxonomy_picker_sheet.dart` and
   `age_group_chooser.dart`. The library filter's genre and tag lists now read
   up to 500 genres and 1,000 tags instead of the 100 most used.
+- **Single genre and tag words from search results** (2026-12-16). In the
+  editor's Match tab, comparing a result shows the Genres row's words from
+  every likely result in one list (the website's word picker, website PR
+  #247) in place of Absorb's whole-row "other sources" list, and adds a Tags
+  row. Each word has small site marks, is grouped by where the lists send it
+  (Genres, Tags, Age group, Pick one, Not on your lists) and is picked or
+  unpicked with a tap; a sparkles button picks the words two or more sites
+  agree on (its label shows on long press). Accounts with
+  `manage_metadata_config` can tap a word that isn't on the lists to add it
+  as a genre or tag, make it the same as list words, or exclude it, saved to
+  the lists at once (`POST /taxonomy-lists/words`,
+  `PUT /taxonomy-lists/translations`). Keep / Merge / Replace still apply.
+  Apply writes the picked genres, tags and age group (Book Dock files too).
+  Code in `lib/stacks/taxonomy/match_word_picks.dart`,
+  `match_word_picker.dart` and `match_tags_card.dart`, hooked into
+  `lib/widgets/bookorbit_match_view.dart`.
 
 ## Installing on a phone
 
