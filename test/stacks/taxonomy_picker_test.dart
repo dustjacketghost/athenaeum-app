@@ -12,6 +12,7 @@ import 'package:absorb/stacks/taxonomy/age_groups.dart';
 import 'package:absorb/stacks/taxonomy/taxonomy_lists.dart';
 import 'package:absorb/stacks/taxonomy/taxonomy_picker_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -48,11 +49,12 @@ class _EditorApi extends BookOrbitApiService {
         );
 
   final saved = <(Map<String, dynamic>, List<String>?)>[];
+  final results = <bool>[];
 
   @override
   Future<bool> updateItemMedia(String itemId, Map<String, dynamic> media, {List<String>? tags}) async {
     saved.add((media, tags));
-    return true;
+    return results.isEmpty ? true : results.removeAt(0);
   }
 }
 
@@ -172,6 +174,23 @@ void main() {
       await tester.pump();
       expect(changes.last.$1, ['Romance']);
       expect(changes.last.$2, ['LGBT']);
+    });
+
+    testWidgets('a tag word typed into Genres still counts as off the genre list', (tester) async {
+      final changes = await open(tester, genres: ['Cozy']);
+      await tester.tap(find.byTooltip('Remove Cozy'));
+      await tester.pump();
+      expect(changes.last.$1, isEmpty);
+    });
+
+    testWidgets('screen readers can toggle a word', (tester) async {
+      final handle = tester.ensureSemantics();
+      final changes = await open(tester);
+      final node = tester.getSemantics(find.byKey(const ValueKey('picker-word-Fantasy')));
+      tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id, SemanticsAction.tap);
+      await tester.pump();
+      expect(changes.last.$1, ['Fantasy']);
+      handle.dispose();
     });
 
     testWidgets('a new word can be added to a list and ticked', (tester) async {
@@ -345,6 +364,29 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 5));
       expect(api.saved.single.$1.containsKey('ageGroupId'), isFalse);
+    });
+
+    testWidgets('after a failed save the age group is sent again, even when switched back', (tester) async {
+      final api = await pump(tester);
+      Future<void> save() async {
+        await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 5));
+      }
+
+      await tester.tap(find.byKey(const ValueKey('age-group-choice-2')));
+      await tester.pump();
+      api.results.add(false);
+      await save();
+      expect(api.saved.last.$1['ageGroupId'], 2);
+
+      await tester.tap(find.byKey(const ValueKey('age-group-choice-1')));
+      await tester.pump();
+      await save();
+      expect(api.saved.last.$1['ageGroupId'], 1);
+
+      await save();
+      expect(api.saved.last.$1.containsKey('ageGroupId'), isFalse);
     });
 
     testWidgets('no Browse while the lists are off', (tester) async {

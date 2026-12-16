@@ -150,8 +150,8 @@ class _TaxonomyPickerSheetState extends State<TaxonomyPickerSheet> {
     final shownTags = _lists.tags.where((w) => matchesQuery(w, _query)).toList();
     final groups = groupTags(shownTags, _lists.tagGroups);
     final offList = [
-      for (final w in _genres) if (!_lists.holds(w)) (word: w, field: 'genre'),
-      for (final w in _tags) if (!_lists.holds(w)) (word: w, field: 'tag'),
+      for (final w in _genres) if (!hasWord(_lists.genres, w)) (word: w, field: 'genre'),
+      for (final w in _tags) if (!hasWord(_lists.tags, w)) (word: w, field: 'tag'),
     ];
     final newWord = _newWord;
     final genreCount = _countOn(_lists.genres, _genres);
@@ -330,6 +330,7 @@ class _WordPill extends StatelessWidget {
       button: true,
       selected: on,
       label: word,
+      onTap: onTap,
       excludeSemantics: true,
       child: Material(
         key: ValueKey('picker-word-$word'),

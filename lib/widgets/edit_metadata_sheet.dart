@@ -389,6 +389,8 @@ class _MetadataEditViewState extends State<MetadataEditView>
   bool _canManageLists = false;
   int? _ageGroupId;
   int? _ageGroupLoaded;
+  // False after a Save that failed: the server may or may not hold the new group.
+  bool _ageGroupKnown = true;
 
   // Encode tab
   String _encodeCodec = 'aac';
@@ -885,7 +887,8 @@ class _MetadataEditViewState extends State<MetadataEditView>
     };
     if (!api.isBookOrbit || _explicit != _explicitLoaded) update['explicit'] = _explicit;
     final sentExplicit = update['explicit'] as bool?;
-    final sendAgeGroup = api.isBookOrbit && !widget.isBookDock && _ageGroupId != _ageGroupLoaded;
+    final sendAgeGroup =
+        api.isBookOrbit && !widget.isBookDock && (!_ageGroupKnown || _ageGroupId != _ageGroupLoaded);
     if (sendAgeGroup) update['ageGroupId'] = _ageGroupId;
     final sentAgeGroup = _ageGroupId;
 
@@ -925,7 +928,10 @@ class _MetadataEditViewState extends State<MetadataEditView>
 
     bool ok = await api.updateItemMedia(widget.itemId, update, tags: tags);
     if (sentExplicit != null) _explicitLoaded = ok ? sentExplicit : null;
-    if (sendAgeGroup && ok) _ageGroupLoaded = sentAgeGroup;
+    if (sendAgeGroup) {
+      _ageGroupLoaded = sentAgeGroup;
+      _ageGroupKnown = ok;
+    }
     final savedFile = _coverFilePath;
     final savedLink = _coverFilePath == null ? _pendingCoverLink : null;
 
@@ -2341,8 +2347,11 @@ class _MetadataEditViewState extends State<MetadataEditView>
     }
     setState(() {
       _allSeries = names('series');
-      _allGenres = names('genres');
-      _allTags = names('tags');
+      // Athenaeum: while the website's lists are on, they are the suggestions.
+      if (!_lists.fromLists) {
+        _allGenres = names('genres');
+        _allTags = names('tags');
+      }
     });
   }
 
