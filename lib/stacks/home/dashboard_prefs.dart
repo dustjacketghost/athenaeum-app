@@ -9,32 +9,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'dashboard_widgets.dart';
 
-/// The website's widgets, with the fuller half switched off to start with so
-/// the phone's shelves are not pushed far down the screen.
+/// The website's widgets, with Highlight of the Day switched off to start with
+/// so the phone's shelves are not pushed far down the screen.
 const dashboardDefaultOrder = [
   DashboardWidgetType.readingStreak,
   DashboardWidgetType.currentlyReading,
   DashboardWidgetType.readingGoal,
   DashboardWidgetType.upcomingReleases,
   DashboardWidgetType.monthlyChallenge,
-  DashboardWidgetType.readingDna,
   DashboardWidgetType.highlightOfTheDay,
-  DashboardWidgetType.neglectedGems,
-  DashboardWidgetType.readingRhythm,
-  DashboardWidgetType.diversityScore,
-  DashboardWidgetType.libraryOverview,
-  DashboardWidgetType.yearProjection,
-  DashboardWidgetType.longWait,
 ];
 
 const dashboardDefaultHidden = {
   DashboardWidgetType.highlightOfTheDay,
-  DashboardWidgetType.neglectedGems,
-  DashboardWidgetType.readingRhythm,
-  DashboardWidgetType.diversityScore,
-  DashboardWidgetType.libraryOverview,
-  DashboardWidgetType.yearProjection,
-  DashboardWidgetType.longWait,
 };
 
 /// Small is half the width, as two tiles share a row. Wide fills the row.
