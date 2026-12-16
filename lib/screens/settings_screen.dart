@@ -45,6 +45,7 @@ import '../screens/server_notifications_screen.dart';
 import '../services/achievements.dart';
 import '../services/bookorbit_notification_socket.dart';
 import '../services/api_service.dart';
+import '../stacks/player/button_shape_setting.dart';
 import '../stacks/releases/new_releases_screen.dart';
 import '../stacks/releases/new_releases_hold.dart';
 import '../stacks/status/cover_status_badge.dart';
@@ -392,6 +393,7 @@ class SettingsScreenState extends State<SettingsScreen> {
   String _coverSize = 'medium';
   String _cardButtonFill = 'subtle';
   String _cardButtonShape = '';
+  bool _cardIconsOnly = false;
   // Per-library overrides shown in the Library section, scoped to whichever
   // library is currently selected (scales to accounts with many libraries -
   // no giant list, just "whatever you're browsing right now").
@@ -723,11 +725,13 @@ class SettingsScreenState extends State<SettingsScreen> {
     final bookMode = await PlayerSettings.getBookQueueMode();
     final podMode = await PlayerSettings.getPodcastQueueMode();
     final qpId = await PlayerSettings.getQueuePlaylistId();
+    final iconsOnly = await PlayerSettings.getCardIconsOnly();
     if (mounted) {
       setState(() {
         _bookQueueMode = bookMode;
         _podcastQueueMode = podMode;
         _queuePlaylistId = qpId;
+        _cardIconsOnly = iconsOnly;
       });
     }
   }
@@ -1438,6 +1442,7 @@ class SettingsScreenState extends State<SettingsScreen> {
     final coverSize = await PlayerSettings.getCoverSize();
     final cardButtonFill = await PlayerSettings.getCardButtonFill();
     final cardButtonShape = await PlayerSettings.getCardButtonShape();
+    final cardIconsOnly = await PlayerSettings.getCardIconsOnly();
     final bookBarChapterMarks = await PlayerSettings.getBookBarChapterMarks();
     final chapterButtonsOnBar = await PlayerSettings.getChapterButtonsOnBar();
     final cardTitleUnderCover = await PlayerSettings.getCardTitleUnderCover();
@@ -1629,6 +1634,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       _coverSize = coverSize;
       _cardButtonFill = cardButtonFill;
       _cardButtonShape = cardButtonShape;
+      _cardIconsOnly = cardIconsOnly;
       _bookBarChapterMarks = bookBarChapterMarks;
       _chapterButtonsOnBar = chapterButtonsOnBar;
       _cardTitleUnderCover = cardTitleUnderCover;
@@ -3819,7 +3825,9 @@ class SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           // The glass look has its own bar of buttons, and a TV its own row.
-          if (!glassCard && !AppPlatform.isTv)
+          if (!glassCard &&
+              !AppPlatform.isTv &&
+              showButtonShapeSetting(buttonFill: _cardButtonFill, iconsOnly: _cardIconsOnly))
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Column(
@@ -4154,7 +4162,12 @@ class SettingsScreenState extends State<SettingsScreen> {
                 await PlayerSettings.setCardIconsOnly(false);
                 await PlayerSettings.setCardMoreInline(false);
                 await PlayerSettings.setCardButtonShape('');
-                if (mounted) setState(() => _cardButtonShape = '');
+                if (mounted) {
+                  setState(() {
+                    _cardButtonShape = '';
+                    _cardIconsOnly = false;
+                  });
+                }
                 if (mounted) showOverlayToast(context, l.buttonGridReset, icon: Icons.restart_alt_rounded);
               } : null,
               icon: Icon(Icons.restart_alt_rounded, size: 16, color: cs.onSurfaceVariant),
