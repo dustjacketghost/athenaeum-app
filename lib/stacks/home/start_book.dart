@@ -83,7 +83,7 @@ Future<void> stacksStartBook(BuildContext context, int bookId, {String? fileForm
       );
       if (error != null) {
         final ctx = rootNavigatorKey.currentContext;
-        if (ctx != null) showErrorToast(ctx, error);
+        if (ctx != null && ctx.mounted) showErrorToast(ctx, error);
       }
       lib.refreshLocalProgress();
   }
