@@ -21,6 +21,10 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   "ATHENAEUM" line over each page's title (`lib/stacks/brand/brand_line.dart`,
   used by `lib/widgets/absorb_page_header.dart`). On Home it sits beside the
   top buttons, over the greeting.
+  The Library header measures its own height
+  (`lib/stacks/layout/measured_height.dart`, 2026-12-16) instead of Absorb's
+  fixed heights, which left no room for this line and cut the search bar in
+  half.
 - **Own app identity.** A `stacks` Android build flavor with the app id
   `com.hadsdawson.stacks` (kept after the GitHub account rename so installed copies keep updating), the name "Athenaeum", and its own launcher and
   splash icons (`android/app/src/stacks/res`, made by
