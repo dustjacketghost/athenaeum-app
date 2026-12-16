@@ -54,6 +54,7 @@ import '../services/user_account_service.dart';
 import '../l10n/app_localizations.dart';
 import 'smart_scope_editor_screen.dart';
 import '../stacks/rating/cover_rating_pill.dart';
+import '../stacks/layout/measured_height.dart';
 import '../widgets/new_list_flow.dart';
 import '../widgets/cover_glow.dart';
 import '../widgets/adaptive_modal.dart';
@@ -472,6 +473,10 @@ class LibraryScreenState extends State<LibraryScreen>
   /// SearchBar element is destroyed, and the keyboard drops.
   final _searchBarKey = GlobalKey();
   Timer? _debounce;
+
+  // Athenaeum: the header's measured height, in and out of search.
+  late final _headerHeights = StacksHeaderHeights(onChange: _rebuild);
+  void _rebuild() => setState(() {});
 
   /// Whether the search bar has active text.
   bool get isSearchActive => _searchController.text.trim().isNotEmpty;
@@ -3359,12 +3364,11 @@ class LibraryScreenState extends State<LibraryScreen>
       // (we already wrap the whole NestedScrollView in
       // SafeArea above).
       primary: false,
-      toolbarHeight: _isInSearchMode
-          ? 112
-          : ((_filter != LibraryFilter.none ||
-                    _seriesFilter != SeriesFilter.none)
-                ? 160
-                : 148),
+      toolbarHeight: _headerHeights.toolbarHeight(
+        searching: _isInSearchMode,
+        filtered: _filter != LibraryFilter.none ||
+            _seriesFilter != SeriesFilter.none,
+      ),
       backgroundColor: clearPage ? Colors.transparent : scaffoldBg,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
@@ -3377,7 +3381,11 @@ class LibraryScreenState extends State<LibraryScreen>
           fit: StackFit.expand,
           children: [
             Positioned.fill(child: headerBackground),
-            Column(
+            StacksMeasuredHeight(
+              onHeight: useSharedFocus
+                  ? _headerHeights.listenerFor(searching: _isInSearchMode)
+                  : null,
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 AbsorbPageHeader(
@@ -3579,6 +3587,7 @@ class LibraryScreenState extends State<LibraryScreen>
                 // Item count + filter badge row
                 if (!_isInSearchMode) _buildInfoRow(cs, tt, l),
               ],
+            ),
             ),
           ],
         ),
