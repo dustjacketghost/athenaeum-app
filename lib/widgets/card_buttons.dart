@@ -91,11 +91,20 @@ Color _buttonFill(BuildContext context, ColorScheme cs, Color tint, double norma
 }
 
 /// A card button's edge; Clear drops it with the fill, and so does a button
-/// filled with the cover's tone.
-Color _buttonEdge(BuildContext context, Color tint, double normal, double eink) =>
-    PlayerSettings.cardButtonFill == 'clear' || CardTones.fillOf(context) != null || GlassBarScope.of(context)
-        ? Colors.transparent
-        : tint.withValues(alpha: _inkAlpha(normal, eink));
+/// filled with the cover's tone. A round button keeps a faint ring on Clear:
+/// with neither fill nor edge it is a bare icon, the same as a pill, so the
+/// Button shape setting would show no change.
+Color _buttonEdge(BuildContext context, Color tint, double normal, double eink) {
+  if (CardTones.fillOf(context) != null || GlassBarScope.of(context)) return Colors.transparent;
+  if (PlayerSettings.cardButtonFill == 'clear') {
+    if (RoundButtonSlot.maybeOf(context) == null) return Colors.transparent;
+    return tint.withValues(alpha: _inkAlpha(math.max(normal, _clearRoundEdgeAlpha), eink));
+  }
+  return tint.withValues(alpha: _inkAlpha(normal, eink));
+}
+
+/// The least strength of a round button's ring on Clear.
+const double _clearRoundEdgeAlpha = 0.18;
 
 /// Wrapper that gives any child a press-down opacity+scale effect.
 class Pressable extends StatefulWidget {
