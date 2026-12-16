@@ -7,6 +7,9 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/bookorbit_match.dart';
+import '../stacks/taxonomy/match_tags_card.dart';
+import '../stacks/taxonomy/match_word_picker.dart';
+import '../stacks/taxonomy/match_word_picks.dart';
 import 'overlay_toast.dart';
 
 typedef MatchUpdate = ({Map<String, dynamic> metadata, String? coverUrl});
@@ -23,6 +26,9 @@ class BookOrbitMatchView extends StatefulWidget {
   final Map<String, String> coverHeaders;
   final bool isAudiobook;
 
+  /// Athenaeum: the book's tags, for the Tags row.
+  final List<String> currentTags;
+
   /// Saves the picked values; true when it worked.
   final Future<bool> Function(MatchUpdate update) onApply;
 
@@ -35,6 +41,7 @@ class BookOrbitMatchView extends StatefulWidget {
     this.currentCoverUrl,
     this.coverHeaders = const {},
     this.isAudiobook = true,
+    this.currentTags = const [],
   });
 
   @override
@@ -62,10 +69,17 @@ class _BookOrbitMatchViewState extends State<BookOrbitMatchView> with AutomaticK
   bool _onlyDifferences = true;
   final Set<MatchField> _othersOpen = {};
   bool _applying = false;
+  // Athenaeum: genre and tag words picked one by one, and the Tags row.
+  late final _words = MatchWordPicks(widget.api)..addListener(_wordsChanged);
+
+  void _wordsChanged() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void initState() {
     super.initState();
+    _words.load();
     widget.api.bookMatchProviders().then((list) {
       if (mounted && list != null) setState(() => _providers = list);
     });
@@ -75,6 +89,7 @@ class _BookOrbitMatchViewState extends State<BookOrbitMatchView> with AutomaticK
   @override
   void dispose() {
     _search?.cancel();
+    _words.dispose();
     _titleCtrl.dispose();
     _authorCtrl.dispose();
     _isbnCtrl.dispose();
@@ -150,22 +165,28 @@ class _BookOrbitMatchViewState extends State<BookOrbitMatchView> with AutomaticK
         MatchField.genres => l.genresLabel,
       };
 
-  int get _pickCount => _picks.length + (_coverPick != null ? 1 : 0);
+  int get _pickCount => _picks.length + (_coverPick != null ? 1 : 0) + _words.pickCount;
 
   Future<void> _apply() async {
     final l = AppLocalizations.of(context)!;
     setState(() => _applying = true);
-    final ok = await widget.onApply(buildMatchUpdate(
+    final whole = buildMatchUpdate(
       widget.current,
       _picks,
       cover: _coverPick,
       mergeGenres: _mergeGenres,
+    );
+    final ok = await widget.onApply((
+      metadata: _words.applyTo(whole.metadata,
+          book: widget.current, currentTags: widget.currentTags, mergeGenres: _mergeGenres),
+      coverUrl: whole.coverUrl,
     ));
     if (!mounted) return;
     setState(() {
       _applying = false;
       if (ok) {
         _picks.clear();
+        _words.clear();
         _coverPick = null;
         _active = null;
       }
@@ -431,8 +452,15 @@ class _BookOrbitMatchViewState extends State<BookOrbitMatchView> with AutomaticK
             OutlinedButton(
               onPressed: () => setState(() {
                 for (final f in actionable) {
-                  // A value already picked from another result stays.
+                  // A value already picked from another result stays, and so do genre words picked one by one.
+                  if (f == MatchField.genres && _words.picksFor(WordKind.genre) != null) continue;
                   if (classifyField(widget.current, active, f) == DiffKind.fill) _picks.putIfAbsent(f, () => active);
+                }
+                if (widget.currentTags.isEmpty &&
+                    _words.tagsWhole == null &&
+                    _words.picksFor(WordKind.tag) == null &&
+                    candidateWords(active, WordKind.tag).isNotEmpty) {
+                  _words.takeTags(active);
                 }
               }),
               child: Text(l.bomatchFillEmpty),
@@ -441,8 +469,10 @@ class _BookOrbitMatchViewState extends State<BookOrbitMatchView> with AutomaticK
               onPressed: () => setState(() {
                 for (final f in actionable) {
                   _picks[f] = active;
+                  if (f == MatchField.genres) _words.dropPicks(WordKind.genre);
                 }
                 if (active.coverUrl.isNotEmpty) _coverPick = active;
+                if (candidateWords(active, WordKind.tag).isNotEmpty) _words.takeTags(active);
               }),
               child: Text(l.bomatchTakeAll),
             ),
@@ -454,6 +484,15 @@ class _BookOrbitMatchViewState extends State<BookOrbitMatchView> with AutomaticK
           ]),
           const SizedBox(height: 8),
           for (final f in fields) _fieldCard(context, active, f, alternatives),
+          if (showMatchTags(_words, [active, ...alternatives], widget.currentTags))
+            MatchTagsCard(
+              words: _words,
+              active: active,
+              alternatives: alternatives,
+              currentTags: widget.currentTags,
+              providerKeys: _providerOrder,
+              providerLabel: _providerLabel,
+            ),
         ]),
       ),
       SafeArea(
@@ -477,6 +516,11 @@ class _BookOrbitMatchViewState extends State<BookOrbitMatchView> with AutomaticK
   bool _showField(MatchField f, MatchCandidate active, List<MatchCandidate> alternatives) {
     final kind = classifyField(widget.current, active, f);
     if (_picks.containsKey(f)) return true;
+    if (f == MatchField.genres &&
+        (_words.picksFor(WordKind.genre) != null ||
+            offersNewWords([active, ...alternatives], WordKind.genre, widget.current.genres))) {
+      return true;
+    }
     if (_onlyDifferences) return isActionable(kind);
     return kind != DiffKind.missing ||
         currentValue(widget.current, f).isNotEmpty ||
@@ -547,7 +591,8 @@ class _BookOrbitMatchViewState extends State<BookOrbitMatchView> with AutomaticK
     final picked = _picks[f];
     final fromOther = picked != null && picked.key != active.key;
     final now = currentValue(widget.current, f);
-    final incoming = candidateValue(picked ?? active, f);
+    final wordPicks = f == MatchField.genres ? _words.picksFor(WordKind.genre) : null;
+    final incoming = wordPicks != null ? wordPicks.map((p) => p.word).join(', ') : candidateValue(picked ?? active, f);
     final others = otherValues(f, active, alternatives);
     final (kindLabel, kindColor) = switch (kind) {
       DiffKind.fill => (l.bomatchKindNew, Colors.green),
@@ -557,12 +602,12 @@ class _BookOrbitMatchViewState extends State<BookOrbitMatchView> with AutomaticK
       DiffKind.missing => (l.bomatchKindNone, cs.onSurfaceVariant),
     };
     final maxLines = f == MatchField.description ? 6 : 3;
-    final decision = picked == null
+    final decision = picked == null && wordPicks == null
         ? 'keep'
         : f == MatchField.genres
             ? (_mergeGenres ? 'merge' : 'replace')
             : 'use';
-    final canUse = kind != DiffKind.missing || fromOther;
+    final canUse = kind != DiffKind.missing || fromOther || wordPicks != null;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -570,7 +615,8 @@ class _BookOrbitMatchViewState extends State<BookOrbitMatchView> with AutomaticK
       decoration: BoxDecoration(
         color: cs.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: picked != null ? cs.primary.withValues(alpha: 0.5) : Colors.transparent),
+        border: Border.all(
+            color: picked != null || wordPicks != null ? cs.primary.withValues(alpha: 0.5) : Colors.transparent),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -591,7 +637,8 @@ class _BookOrbitMatchViewState extends State<BookOrbitMatchView> with AutomaticK
               decoration: picked != null && f != MatchField.genres ? TextDecoration.lineThrough : null,
             )),
         const SizedBox(height: 6),
-        Text(_providerLabel((picked ?? active).provider), style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
+        Text(wordPicks != null ? 'Your picks' : _providerLabel((picked ?? active).provider),
+            style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
         Text(incoming.isEmpty ? l.bomatchEmpty : incoming, maxLines: maxLines, overflow: TextOverflow.ellipsis,
             style: tt.bodySmall?.copyWith(fontWeight: FontWeight.w600)),
         if (canUse) ...[
@@ -610,7 +657,14 @@ class _BookOrbitMatchViewState extends State<BookOrbitMatchView> with AutomaticK
             selected: {decision},
             onSelectionChanged: (s) => setState(() {
               final next = s.first;
-              if (next == 'keep') {
+              if (wordPicks != null) {
+                // Picked words stay picked: the control only switches merging and replacing, or drops them.
+                if (next == 'keep') {
+                  _words.dropPicks(WordKind.genre);
+                } else {
+                  _mergeGenres = next == 'merge';
+                }
+              } else if (next == 'keep') {
                 _picks.remove(f);
               } else {
                 _picks[f] = picked ?? active;
@@ -619,7 +673,20 @@ class _BookOrbitMatchViewState extends State<BookOrbitMatchView> with AutomaticK
             }),
           ),
         ],
-        if (others.isNotEmpty) ...[
+        if (f == MatchField.genres)
+          MatchWordBox(
+            controller: _words,
+            row: WordKind.genre,
+            sources: [active, ...alternatives],
+            selection: _words.selection(WordKind.genre, picked),
+            providerKeys: _providerOrder,
+            providerLabel: _providerLabel,
+            onPicks: (next) => setState(() {
+              _picks.remove(MatchField.genres);
+              _words.setPicks(WordKind.genre, next);
+            }),
+          )
+        else if (others.isNotEmpty) ...[
           const SizedBox(height: 4),
           TextButton(
             style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),

@@ -27,4 +27,19 @@ extension StacksTaxonomyApi on BookOrbitApiService {
         final saved = raw is Map ? raw['name'] : null;
         return saved is String && saved.isNotEmpty ? saved : name;
       });
+
+  /// `GET /taxonomy-lists`: every list word with its kind, the translations
+  /// and the age group names. Only for accounts that may change the lists.
+  Future<Map<String, dynamic>> stacksTaxonomyOverview() => _stacks(() async {
+        final raw = await _boGet('/taxonomy-lists');
+        return raw is Map ? Map<String, dynamic>.from(raw) : const <String, dynamic>{};
+      });
+
+  /// `PUT /taxonomy-lists/translations`: [word] becomes [targets] (`same`) or
+  /// is left off every book (`drop`). Answers the saved translation.
+  Future<Map<String, dynamic>> stacksSaveTranslation(String word, String action, List<String> targets) =>
+      _stacks(() async {
+        final raw = await _boPut('/taxonomy-lists/translations', {'word': word, 'action': action, 'targets': targets});
+        return raw is Map ? Map<String, dynamic>.from(raw) : const <String, dynamic>{};
+      });
 }

@@ -296,7 +296,9 @@ class _MetadataEditViewState extends State<MetadataEditView>
   Future<bool> _applyBookOrbitMatch(MatchUpdate update) async {
     final api = context.read<AuthProvider>().apiService;
     if (api == null) return false;
-    final saved = update.metadata.isEmpty || await api.updateItemMedia(widget.itemId, update.metadata);
+    final tags = update.metadata['tags'];
+    final saved = update.metadata.isEmpty ||
+        await api.updateItemMedia(widget.itemId, update.metadata, tags: tags is List ? tags.cast<String>() : null);
     var ok = saved;
     if (saved && update.coverUrl != null) {
       ok = await api.updateItemCoverUrl(widget.itemId, update.coverUrl!, coverSlot: _coverSlot);
@@ -334,10 +336,13 @@ class _MetadataEditViewState extends State<MetadataEditView>
       'language': _languageCtrl,
       'isbn': _isbnCtrl,
       'genres': _genresCtrl,
+      'tags': _tagsCtrl,
     };
     fields.forEach((key, ctrl) {
       if (m.containsKey(key)) ctrl.text = joined(m[key]);
     });
+    final ageGroupId = m['ageGroupId'];
+    if (ageGroupId is int) _ageGroupId = _ageGroupLoaded = ageGroupId;
     final series = m['series'];
     if (series is List) {
       final previous = List.of(_seriesRows);
@@ -1505,6 +1510,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
         currentCoverUrl: api.getCoverUrl(widget.itemId, width: null, coverSlot: _coverSlot),
         coverHeaders: api.mediaHeaders,
         isAudiobook: !widget.isEbookOnly,
+        currentTags: splitWords(_tagsCtrl.text),
         onApply: _applyBookOrbitMatch,
       );
     }
