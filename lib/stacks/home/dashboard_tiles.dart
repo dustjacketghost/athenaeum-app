@@ -731,6 +731,7 @@ class _PickForMeCardState extends State<PickForMeCard> {
 
     final large = widget.size == DashboardWidgetSize.large;
     if (book.hasAudioFile == null && book.hasEbookFile == null) _askFormats(book.book.bookId);
+    final compact = FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14), visualDensity: VisualDensity.compact);
     final formats = _formats[book.book.bookId] ?? pickForMeGuessFormats(book);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -760,6 +761,7 @@ class _PickForMeCardState extends State<PickForMeCard> {
               if (formats.audio)
                 FilledButton.icon(
                   key: const Key('pick-for-me-listen'),
+                  style: compact,
                   onPressed: () => widget.onStart(book, StartWay.listen),
                   icon: const Icon(LucideIcons.headphones, size: 15),
                   label: const Text('Listen'),
@@ -767,6 +769,7 @@ class _PickForMeCardState extends State<PickForMeCard> {
               if (formats.ebook)
                 (formats.audio ? FilledButton.tonalIcon : FilledButton.icon)(
                   key: const Key('pick-for-me-read'),
+                  style: compact,
                   onPressed: () => widget.onStart(book, StartWay.read),
                   icon: const Icon(LucideIcons.bookOpen, size: 15),
                   label: const Text('Read'),
@@ -782,6 +785,7 @@ class _PickForMeCardState extends State<PickForMeCard> {
                 IconButton.outlined(
                   key: const Key('pick-for-me-again'),
                   tooltip: 'Again',
+                  visualDensity: VisualDensity.compact,
                   onPressed: _again,
                   icon: Icon(LucideIcons.dices, size: 16, color: cs.primary),
                 )
