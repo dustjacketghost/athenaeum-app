@@ -17,6 +17,7 @@ import '../../screens/book_requests_screen.dart';
 import 'dashboard_prefs.dart';
 import 'dashboard_tiles.dart';
 import 'dashboard_widgets.dart';
+import 'start_book.dart';
 
 /// What the dashboard needs from the server, so it can be tried with made-up answers.
 class DashboardSource {
@@ -29,6 +30,13 @@ class DashboardSource {
   /// Names the server and account, so a cover kept on the phone is never shown for another one.
   final String? cacheScope;
   final void Function(BuildContext context, int bookId)? openBook;
+
+  /// Pick for Me's Start: plays or opens the book's main file, or the
+  /// format [prefer] names (Listen or Read).
+  final void Function(BuildContext context, PickForMeBook book, {StartWay? prefer})? startBook;
+
+  /// Whether a book has an audiobook and an ebook, for Pick for Me's Listen and Read.
+  final Future<({bool audio, bool ebook})> Function(int bookId)? formatsOf;
   final void Function(BuildContext context)? openRequests;
 
   const DashboardSource({
@@ -39,6 +47,8 @@ class DashboardSource {
     this.headers = const {},
     this.cacheScope,
     this.openBook,
+    this.startBook,
+    this.formatsOf,
     this.openRequests,
   });
 
@@ -50,6 +60,9 @@ class DashboardSource {
         headers: api.mediaHeaders,
         cacheScope: cacheScope,
         openBook: (context, id) => showBookDetailSheet(context, '$id'),
+        startBook: (context, book, {prefer}) =>
+            stacksStartBook(context, book.book.bookId, fileFormat: book.fileFormat, prefer: prefer),
+        formatsOf: (id) async => stacksBookFormats(await api.getLibraryItem('$id')),
         openRequests: (context) => BookRequestsScreen.open(context, openList: true),
       );
 }

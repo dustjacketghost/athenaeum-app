@@ -4,6 +4,7 @@ import 'package:absorb/stacks/home/dashboard_prefs.dart';
 import 'package:absorb/stacks/home/dashboard_tiles.dart';
 import 'package:absorb/stacks/home/dashboard_view.dart';
 import 'package:absorb/stacks/home/dashboard_widgets.dart';
+import 'package:absorb/stacks/home/pick_for_me_button.dart';
 import 'package:absorb/stacks/home/shelf_panel.dart';
 import 'package:absorb/stacks/home/widget_customize.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +23,7 @@ class FakeServer {
   final asked = <List<String>>[];
   final opened = <int>[];
   final goals = <int>[];
+  final started = <(int, StartWay?)>[];
   var requestsOpened = 0;
   Map<String, dynamic> Function() answer = dashboardBatch;
   Object? error;
@@ -41,6 +43,7 @@ class FakeServer {
         coverUrl: (_) => null,
         saveGoal: (books) async => goals.add(books),
         openBook: (_, id) => opened.add(id),
+        startBook: (_, book, {prefer}) => started.add((book.book.bookId, prefer)),
         openRequests: (_) => requestsOpened++,
       );
 }
@@ -270,6 +273,145 @@ void main() {
     expect(find.text('No books in progress. Start reading one to see it here.'), findsOneWidget);
     expect(find.text('Highlight passages while reading to see them here'), findsOneWidget);
     expect(find.text("No books waiting. You've started everything!"), findsOneWidget);
+  });
+
+  testWidgets('Pick for Me shows one book, Again shows the next, and Listen or Read starts it', (tester) async {
+    final server = FakeServer();
+    final prefs = await prefsShowing([DashboardWidgetType.pickForMe]);
+    await prefs.setSize(DashboardWidgetType.pickForMe, DashboardWidgetSize.wide);
+    await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('The Final Empire'), findsOneWidget);
+    expect(find.text('Mistborn #1'), findsOneWidget);
+    expect(find.text('On your want to read list'), findsOneWidget);
+    expect(find.text('541 pages, about 15h'), findsOneWidget);
+    expect(find.text('1 of 2'), findsOneWidget);
+
+    expect(find.byKey(const Key('pick-for-me-start')), findsNothing);
+    await tester.tap(find.byKey(const Key('pick-for-me-read')));
+    await tester.pumpAndSettle();
+    expect(server.started, [(7, StartWay.read)]);
+
+    await tester.tap(find.byKey(const Key('pick-for-me-again')));
+    await tester.pumpAndSettle();
+    expect(find.text('The Well of Ascension'), findsOneWidget);
+    expect(find.text('Next in Mistborn'), findsOneWidget);
+    expect(find.text('2 of 2'), findsOneWidget);
+
+    // An m4b with no file list from the server: Listen alone, with its headphones.
+    expect(find.byKey(const Key('pick-for-me-read')), findsNothing);
+    expect(find.descendant(of: find.byKey(const Key('pick-for-me-listen')), matching: find.byIcon(LucideIcons.headphones)), findsOneWidget);
+    await tester.tap(find.byKey(const Key('pick-for-me-listen')));
+    await tester.pumpAndSettle();
+    expect(server.started.last, (8, StartWay.listen));
+
+    await tester.tap(find.byKey(const Key('pick-for-me-again')));
+    await tester.pumpAndSettle();
+    expect(find.text('The Final Empire'), findsOneWidget);
+  });
+
+  testWidgets('a small Pick for Me tile keeps Again, and its card opens the book', (tester) async {
+    final server = FakeServer();
+    final prefs = await prefsShowing([DashboardWidgetType.pickForMe]);
+    await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+    expect(find.text('Mistborn #1'), findsNothing);
+    await tester.tap(find.byKey(const Key('pick-for-me-again')));
+    await tester.pumpAndSettle();
+    expect(find.text('The Well of Ascension'), findsOneWidget);
+
+    await tester.tap(find.text('The Well of Ascension'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('dashboard-detail-pick-for-me')), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byKey(const Key('dashboard-detail-pick-for-me')), matching: find.byKey(const Key('pick-for-me-listen'))));
+    await tester.pumpAndSettle();
+    expect(server.started, [(7, StartWay.listen)]);
+    expect(find.byKey(const Key('dashboard-detail-pick-for-me')), findsNothing);
+  });
+
+  testWidgets('without the server naming its files, Pick for Me asks the app which formats a book has', (tester) async {
+    final asked = <int>[];
+    final server = FakeServer()
+      ..answer = () => {
+            'items': [
+              {
+                'type': 'pick-for-me',
+                'failed': false,
+                'data': {
+                  'books': [
+                    {'bookId': 5, 'title': 'Both', 'hasCover': false, 'fileFormat': 'epub', 'reason': 'short'},
+                  ],
+                },
+              },
+            ],
+          };
+    final base = server.source;
+    final source = DashboardSource(
+      load: base.load,
+      coverUrl: base.coverUrl,
+      startBook: base.startBook,
+      formatsOf: (id) async {
+        asked.add(id);
+        return (audio: true, ebook: true);
+      },
+    );
+    final prefs = await prefsShowing([DashboardWidgetType.pickForMe]);
+    await prefs.setSize(DashboardWidgetType.pickForMe, DashboardWidgetSize.wide);
+    await tester.pumpWidget(host(StacksDashboard(source: source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+    expect(asked, [5]);
+    expect(find.byKey(const Key('pick-for-me-listen')), findsOneWidget);
+    expect(find.byKey(const Key('pick-for-me-read')), findsOneWidget);
+  });
+
+  testWidgets('the Library sheet shows the same picks and starts one', (tester) async {
+    final server = FakeServer();
+    final started = <(int, StartWay?)>[];
+    await tester.pumpWidget(host(PickForMeSheet(
+      source: server.source,
+      onOpen: (_) {},
+      onStart: (book, prefer) => started.add((book.book.bookId, prefer)),
+    )));
+    await tester.pumpAndSettle();
+    expect(server.asked, [
+      ['pick-for-me'],
+    ]);
+    expect(find.text('The Final Empire'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('pick-for-me-listen')));
+    expect(started, [(7, StartWay.listen)]);
+
+    final failing = FakeServer()..error = Exception('offline');
+    await tester.pumpWidget(host(PickForMeSheet(key: UniqueKey(), source: failing.source, onOpen: (_) {}, onStart: (_, __) {})));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load'), findsOneWidget);
+    failing.error = null;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('The Final Empire'), findsOneWidget);
+  });
+
+  testWidgets('Pick for Me on an older server says it needs the website update, and an empty one says so', (tester) async {
+    final server = FakeServer()
+      ..answer = () => {
+            'items': [
+              {'type': 'pick-for-me', 'failed': false, 'unsupported': true, 'data': null},
+            ],
+          };
+    final prefs = await prefsShowing([DashboardWidgetType.pickForMe]);
+    await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+    expect(find.text('Needs the latest website update'), findsOneWidget);
+
+    final empty = FakeServer()
+      ..answer = () => {
+            'items': [
+              {'type': 'pick-for-me', 'failed': false, 'data': {'books': []}},
+            ],
+          };
+    await tester.pumpWidget(host(StacksDashboard(key: UniqueKey(), source: empty.source, scope: 'test|ann', prefs: prefs)));
+    await tester.pumpAndSettle();
+    expect(find.text('Every book here has been opened.'), findsOneWidget);
   });
 
   testWidgets('wide and large widgets fill their row and show more', (tester) async {

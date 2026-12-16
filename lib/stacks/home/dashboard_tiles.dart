@@ -26,6 +26,7 @@ import 'dashboard_widgets.dart';
       DashboardWidgetType.yearProjection => (icon: LucideIcons.trendingUp, name: 'Year Projection'),
       DashboardWidgetType.longWait => (icon: LucideIcons.clock, name: 'The Long Wait'),
       DashboardWidgetType.upcomingReleases => (icon: LucideIcons.calendarClock, name: 'Out Tuesday'),
+      DashboardWidgetType.pickForMe => (icon: LucideIcons.dices, name: 'Pick for Me'),
     };
 
 const _flameOrange = Color(0xFFF97316);
@@ -103,7 +104,9 @@ class DashboardTile extends StatelessWidget {
     final r = result;
     final failed = r == null ? loadFailed : r.failed;
     final content = r == null || failed ? null : _content(context, r.data);
-    final Widget body = failed
+    final Widget body = r != null && r.unsupported
+        ? _Note('Needs the latest website update')
+        : failed
         ? _Note('Could not load')
         : r == null
             ? const _Skeleton()
@@ -578,6 +581,26 @@ class DashboardTile extends StatelessWidget {
           ]),
           detail: full,
         );
+
+      case PickForMeData d:
+        if (d.books.isEmpty) return empty('Every book here has been opened.');
+        PickForMeCard pick(BuildContext? sheet, DashboardWidgetSize size) => PickForMeCard(
+              source: source,
+              books: d.books,
+              size: size,
+              onOpen: (bookId) => open(sheet, bookId),
+              onStart: (book, prefer) {
+                if (sheet != null) Navigator.of(sheet).pop();
+                final start = source.startBook;
+                start == null ? source.openBook?.call(context, book.book.bookId) : start(context, book, prefer: prefer);
+              },
+            );
+        return _Content(
+          tile: pick(null, DashboardWidgetSize.small),
+          wide: pick(null, DashboardWidgetSize.wide),
+          large: pick(null, DashboardWidgetSize.large),
+          detail: (sheet) => [pick(sheet, DashboardWidgetSize.large)],
+        );
     }
 
     return switch (type) {
@@ -585,6 +608,190 @@ class DashboardTile extends StatelessWidget {
       DashboardWidgetType.longWait => empty("No books waiting. You've started everything!"),
       _ => empty('Nothing to show yet'),
     };
+  }
+}
+
+/// The website's Pick for Me words for why a book was picked.
+String pickForMeReason(PickForMeBook book) => switch (book.reason) {
+      PickReason.rated => 'Rated ${_trim(book.rating ?? 0)} of 5 and still waiting',
+      PickReason.short => 'Short enough for one evening',
+      PickReason.nextInSeries => 'Next in ${book.seriesName ?? 'the series'}',
+      PickReason.wantToRead => 'On your want to read list',
+      PickReason.longestWait => '${_plural(book.waitingDays, 'day', 'days')} on your shelf, longer than any other',
+    };
+
+/// "541 pages, about 15h", as long as the website's card reads.
+String pickForMeLength(PickForMeBook book) {
+  final seconds = book.secondsTotal;
+  final rounded = seconds == null || seconds <= 0 ? null : ((seconds / 3600).round() * 3600 == 0 ? seconds : (seconds / 3600).round() * 3600);
+  final time = rounded == null ? null : dashboardDuration(rounded);
+  final pages = book.pageCount;
+  if (pages != null && pages > 0 && time != null) return '${_plural(pages, 'page', 'pages')}, about $time';
+  if (pages != null && pages > 0) return _plural(pages, 'page', 'pages');
+  return time == null ? '' : 'About $time';
+}
+
+/// What a pick holds before the app has looked: the server's audiobook and
+/// ebook files when it names them, else the main file's kind.
+({bool audio, bool ebook}) pickForMeGuessFormats(PickForMeBook book) {
+  if (book.hasAudioFile != null || book.hasEbookFile != null) {
+    return (audio: book.hasAudioFile ?? false, ebook: book.hasEbookFile ?? false);
+  }
+  final format = book.fileFormat?.toLowerCase();
+  if (format == null) return (audio: false, ebook: false);
+  final audio = pickForMeAudioFormats.contains(format);
+  return (audio: audio, ebook: !audio);
+}
+
+/// Pick for Me: one book at a time, and Again shows the next of the day's picks.
+class PickForMeCard extends StatefulWidget {
+  final DashboardSource source;
+  final List<PickForMeBook> books;
+  final DashboardWidgetSize size;
+  final ValueChanged<int> onOpen;
+  final void Function(PickForMeBook book, StartWay? prefer) onStart;
+  const PickForMeCard(
+      {super.key, required this.source, required this.books, required this.size, required this.onOpen, required this.onStart});
+
+  @override
+  State<PickForMeCard> createState() => _PickForMeCardState();
+}
+
+class _PickForMeCardState extends State<PickForMeCard> {
+  int _at = 0;
+
+  /// Which formats each shown book has, asked once per book.
+  final Map<int, ({bool audio, bool ebook})> _formats = {};
+  final Set<int> _asked = {};
+
+  void _again() => setState(() => _at++);
+
+  void _askFormats(int bookId) {
+    final formatsOf = widget.source.formatsOf;
+    if (formatsOf == null || widget.size == DashboardWidgetSize.small || !_asked.add(bookId)) return;
+    formatsOf(bookId).then((formats) {
+      if (mounted) setState(() => _formats[bookId] = formats);
+    }, onError: (_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final books = widget.books;
+    final book = books[_at % books.length];
+    final small = widget.size == DashboardWidgetSize.small;
+    final muted = TextStyle(fontSize: small ? 11 : 12, color: cs.onSurfaceVariant);
+    final credit = [if (book.authors.isNotEmpty) book.authors.join(', '), if (!small) ?book.seriesText];
+    final length = pickForMeLength(book);
+    final reason = Text(pickForMeReason(book),
+        key: const Key('pick-for-me-reason'),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: small ? 11.5 : 13, height: 1.3, fontWeight: FontWeight.w600, color: cs.onSurface));
+    final again = books.length > 1
+        ? (small
+            ? IconButton(
+                key: const Key('pick-for-me-again'),
+                tooltip: 'Again',
+                visualDensity: VisualDensity.compact,
+                onPressed: _again,
+                icon: Icon(LucideIcons.dices, size: 16, color: cs.primary),
+              )
+            : OutlinedButton.icon(
+                key: const Key('pick-for-me-again'),
+                onPressed: _again,
+                icon: const Icon(LucideIcons.dices, size: 15),
+                label: const Text('Again'),
+              ))
+        : null;
+    final position = books.length > 1 ? Text('${_at % books.length + 1} of ${books.length}', style: muted) : null;
+
+    if (small) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _BookCover(source: widget.source, book: book.book, width: 34),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(book.book.title ?? 'Untitled',
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 2),
+              reason,
+            ]),
+          ),
+        ]),
+        if (again != null)
+          Row(children: [
+            if (position != null) position,
+            const Spacer(),
+            again,
+          ]),
+      ]);
+    }
+
+    final large = widget.size == DashboardWidgetSize.large;
+    if (book.hasAudioFile == null && book.hasEbookFile == null) _askFormats(book.book.bookId);
+    final formats = _formats[book.book.bookId] ?? pickForMeGuessFormats(book);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        GestureDetector(
+          onTap: () => widget.onOpen(book.book.bookId),
+          child: _BookCover(source: widget.source, book: book.book, width: large ? 96 : 72),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Text(book.book.title ?? 'Untitled',
+                    key: const Key('pick-for-me-title'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: large ? 17 : 15, fontWeight: FontWeight.w700)),
+              ),
+              if (position != null) Padding(padding: const EdgeInsets.only(left: 8, top: 2), child: position),
+            ]),
+            for (final line in credit) Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+            const SizedBox(height: 6),
+            reason,
+            if (length.isNotEmpty) Text(length, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 6, children: [
+              if (formats.audio)
+                FilledButton.icon(
+                  key: const Key('pick-for-me-listen'),
+                  onPressed: () => widget.onStart(book, StartWay.listen),
+                  icon: const Icon(LucideIcons.headphones, size: 15),
+                  label: const Text('Listen'),
+                ),
+              if (formats.ebook)
+                (formats.audio ? FilledButton.tonalIcon : FilledButton.icon)(
+                  key: const Key('pick-for-me-read'),
+                  onPressed: () => widget.onStart(book, StartWay.read),
+                  icon: const Icon(LucideIcons.bookOpen, size: 15),
+                  label: const Text('Read'),
+                ),
+              if (!formats.audio && !formats.ebook)
+                FilledButton(
+                  key: const Key('pick-for-me-start'),
+                  onPressed: () => widget.onStart(book, null),
+                  child: const Text('Start'),
+                ),
+              // Beside Listen and Read, Again is the icon alone, so all three fit on one line.
+              if (again != null && formats.audio && formats.ebook)
+                IconButton.outlined(
+                  key: const Key('pick-for-me-again'),
+                  tooltip: 'Again',
+                  onPressed: _again,
+                  icon: Icon(LucideIcons.dices, size: 16, color: cs.primary),
+                )
+              else
+                ?again,
+            ]),
+          ]),
+        ),
+      ]),
+    ]);
   }
 }
 
