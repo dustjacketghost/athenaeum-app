@@ -452,7 +452,8 @@ class _BookOrbitMatchViewState extends State<BookOrbitMatchView> with AutomaticK
             OutlinedButton(
               onPressed: () => setState(() {
                 for (final f in actionable) {
-                  // A value already picked from another result stays.
+                  // A value already picked from another result stays, and so do genre words picked one by one.
+                  if (f == MatchField.genres && _words.picksFor(WordKind.genre) != null) continue;
                   if (classifyField(widget.current, active, f) == DiffKind.fill) _picks.putIfAbsent(f, () => active);
                 }
                 if (widget.currentTags.isEmpty &&

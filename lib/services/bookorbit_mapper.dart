@@ -495,7 +495,8 @@ class BookOrbitMapper {
         'libraryItemId': id,
         'metadata': metadata,
         'coverPath': '/bookorbit/dock/$fileId/cover',
-        'tags': const [],
+        // Fork: shown so a Match merge or a save keeps them.
+        'tags': _strings(m['tags']),
         'audioFiles': const [],
         'chapters': const [],
         'duration': duration,

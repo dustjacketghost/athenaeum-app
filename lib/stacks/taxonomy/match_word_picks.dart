@@ -400,6 +400,10 @@ class MatchWordPicks extends ChangeNotifier {
   TaxonomyOverview? overview;
   bool busy = false;
 
+  /// False until the lists have been asked for, so no word is sorted by
+  /// lists that haven't arrived.
+  bool ready = false;
+
   final Map<WordKind, List<MatchWordPick>> _picks = {};
 
   /// A whole result's tags taken for the Tags row, in place of single words.
@@ -412,7 +416,11 @@ class MatchWordPicks extends ChangeNotifier {
 
   Future<void> load() async {
     final api = this.api;
-    if (api is! BookOrbitApiService) return;
+    if (api is! BookOrbitApiService) {
+      ready = true;
+      notifyListeners();
+      return;
+    }
     try {
       final ageGroups = AgeGroupMemory.ensureLoaded(api);
       final results = await Future.wait<Object>([api.stacksGenrePolicy(), api.stacksCanManageLists()]);
@@ -429,6 +437,9 @@ class MatchWordPicks extends ChangeNotifier {
     } catch (e) {
       debugPrint('[Stacks] match word lists: $e');
     }
+    if (_disposed) return;
+    ready = true;
+    notifyListeners();
   }
 
   @override
@@ -468,6 +479,19 @@ class MatchWordPicks extends ChangeNotifier {
       _picks.remove(row);
     } else {
       _picks[row] = List.unmodifiable(words);
+    }
+    // A book keeps one age group, whichever row it was picked in.
+    final age = words.where((p) => p.kind == WordKind.age).firstOrNull;
+    if (age != null) {
+      for (final other in [..._picks.keys]) {
+        if (other == row) continue;
+        final kept = [for (final p in _picks[other]!) if (p.kind != WordKind.age) p];
+        if (kept.isEmpty) {
+          _picks.remove(other);
+        } else {
+          _picks[other] = List.unmodifiable(kept);
+        }
+      }
     }
     notifyListeners();
   }

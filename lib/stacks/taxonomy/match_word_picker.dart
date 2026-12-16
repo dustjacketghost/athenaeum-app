@@ -123,6 +123,7 @@ class _MatchWordBoxState extends State<MatchWordBox> {
     final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    if (!_c.ready) return const SizedBox.shrink();
     final bank = _c.bank(widget.row, widget.sources);
     if (bank.isEmpty) return const SizedBox.shrink();
     final agreed = agreedWords(bank);

@@ -442,6 +442,32 @@ void main() {
     expect({const WordTarget('Cozy', WordKind.tag), const WordTarget('cozy', WordKind.tag)}, hasLength(1));
   });
 
+  test('a book keeps one age group across both rows', () {
+    final c = _result('hardcover', '1');
+    final words = MatchWordPicks(null);
+    words.setPicks(WordKind.genre, [
+      MatchWordPick('Romance', WordKind.genre, [c]),
+      MatchWordPick('Young Adult', WordKind.age, [c]),
+    ]);
+    words.setPicks(WordKind.tag, [MatchWordPick('Adult', WordKind.age, [c])]);
+    expect([for (final p in words.picksFor(WordKind.genre)!) p.word], ['Romance']);
+    words.setPicks(WordKind.genre, [MatchWordPick('Teen', WordKind.age, [c])]);
+    expect(words.picksFor(WordKind.tag), isNull);
+    words.dispose();
+  });
+
+  test('a Book Dock item shows its tags', () {
+    final item = BookOrbitMapper.dockItem({
+      'id': 4,
+      'fileName': 'a.epub',
+      'selectedMetadata': {
+        'title': 'A',
+        'tags': ['Dragons'],
+      },
+    });
+    expect((item['media'] as Map)['tags'], ['Dragons']);
+  });
+
   test('a Book Dock file keeps a match\'s tags and age group', () {
     final next = BookOrbitMapper.dockMetadataPatch(
       {'title': 'A', 'tags': ['Old']},

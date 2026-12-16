@@ -3257,7 +3257,11 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
       final file = await _dockFile(fileId);
       final next = BookOrbitMapper.dockMetadataPatch(
         BookOrbitMapper.dockMetadata(file),
-        (body['metadata'] as Map?)?.cast<String, dynamic>() ?? const {},
+        <String, dynamic>{
+          ...?(body['metadata'] as Map?)?.cast<String, dynamic>(),
+          // Fork: the editor sends tags beside the metadata.
+          if (body['tags'] is List) 'tags': body['tags'],
+        },
       );
       return _json({'updated': true, 'libraryItem': await _saveDockMetadata(fileId, next)});
     }
