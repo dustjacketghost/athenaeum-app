@@ -10,7 +10,12 @@ import 'package:cached_network_image_platform_interface/cached_network_image_pla
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
+import '../services/api_service.dart';
 import '../services/bookorbit_match.dart';
+import '../stacks/taxonomy/age_group_chooser.dart';
+import '../stacks/taxonomy/age_groups.dart';
+import '../stacks/taxonomy/taxonomy_lists.dart';
+import '../stacks/taxonomy/taxonomy_picker_sheet.dart';
 import '../services/socket_service.dart';
 import '../screens/chapter_editor_screen.dart';
 import '../utils/desktop_workspace.dart';
@@ -104,6 +109,80 @@ class _MetadataEditViewState extends State<MetadataEditView>
   static const _providerKeys = ['audible', 'itunes', 'openlibrary'];
   // The server's own provider list, when it offers one (BookOrbit).
   List<Map<String, String>>? _serverProviders;
+
+  Future<void> _loadGenreTagLists() async {
+    final api = context.read<AuthProvider>().apiService;
+    if (api is! BookOrbitApiService) return;
+    if (!widget.isBookDock) unawaited(AgeGroupMemory.ensureLoaded(api));
+    try {
+      final results = await Future.wait([api.stacksGenrePolicy(), api.stacksCanManageLists()]);
+      if (!mounted) return;
+      final lists = GenreTagLists.fromJson(results[0] as Map<String, dynamic>);
+      setState(() {
+        _lists = lists;
+        _canManageLists = results[1] as bool;
+        if (lists.fromLists) {
+          _allGenres = lists.genres;
+          _allTags = lists.tags;
+        }
+      });
+    } catch (e) {
+      debugPrint('[Stacks] genre and tag lists: $e');
+    }
+  }
+
+  Future<void> _openTaxonomyPicker({required bool tags}) {
+    final api = context.read<AuthProvider>().apiService;
+    return showTaxonomyPicker(
+      context,
+      lists: _lists,
+      genres: splitWords(_genresCtrl.text),
+      tags: splitWords(_tagsCtrl.text),
+      startAtTags: tags,
+      onChanged: (genres, tags) {
+        _genresCtrl.text = joinWords(genres);
+        _tagsCtrl.text = joinWords(tags);
+      },
+      addWord: _canManageLists && api is BookOrbitApiService
+          ? (name, kind) async {
+              try {
+                final saved = await api.stacksAddListWord(name, kind);
+                if (mounted) {
+                  setState(() {
+                    _lists = _lists.withWord(saved, kind);
+                    _allGenres = _lists.genres;
+                    _allTags = _lists.tags;
+                  });
+                }
+                return saved;
+              } catch (e) {
+                debugPrint('[Stacks] add list word: $e');
+                return null;
+              }
+            }
+          : null,
+    );
+  }
+
+  /// A Genres or Tags box with a Browse button beside its label while the
+  /// website's lists are on.
+  Widget _taxonomyField(String label, TextEditingController ctrl, TextTheme tt, {required bool tags}) {
+    final l = AppLocalizations.of(context)!;
+    if (!_lists.fromLists) return _field(label, ctrl, tt, hint: l.commaSeparated);
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(child: _field(label, ctrl, tt, hint: l.commaSeparated)),
+      const SizedBox(width: 8),
+      Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: TextButton.icon(
+          key: Key(tags ? 'browseTagsButton' : 'browseGenresButton'),
+          onPressed: () => _openTaxonomyPicker(tags: tags),
+          icon: const Icon(Icons.grid_view_rounded, size: 18),
+          label: const Text('Browse'),
+        ),
+      ),
+    ]);
+  }
 
   Future<void> _loadServerProviders() async {
     final list = await context.read<AuthProvider>().apiService?.bookMatchProviders();
@@ -304,6 +383,13 @@ class _MetadataEditViewState extends State<MetadataEditView>
   List<String> _allGenres = [];
   List<String> _allTags = [];
 
+  // Athenaeum: the website's genre and tag lists (only while they are on),
+  // for the Browse picker, and the book's age group.
+  GenreTagLists _lists = GenreTagLists.off;
+  bool _canManageLists = false;
+  int? _ageGroupId;
+  int? _ageGroupLoaded;
+
   // Encode tab
   String _encodeCodec = 'aac';
   String _encodeBitrate = '128k';
@@ -344,6 +430,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
     });
     _loadFilterSuggestions();
     _loadServerProviders();
+    _loadGenreTagLists();
     _loadCoverSlots();
     _loadMatchProviderIds();
     final m = widget.metadata;
@@ -358,6 +445,10 @@ class _MetadataEditViewState extends State<MetadataEditView>
     _isbnCtrl = TextEditingController(text: m['isbn'] as String? ?? '');
     _languageCtrl = TextEditingController(text: m['language'] as String? ?? '');
     _explicit = _explicitLoaded = m['explicit'] == true;
+    _ageGroupId = _ageGroupLoaded = switch (m['ageGroupId']) {
+      final num id => id.toInt(),
+      _ => null,
+    };
     _abridged = m['abridged'] == true;
     _coverUrlCtrl = TextEditingController();
     _coverSearchTitleCtrl = TextEditingController(text: m['title'] as String? ?? '');
@@ -794,6 +885,9 @@ class _MetadataEditViewState extends State<MetadataEditView>
     };
     if (!api.isBookOrbit || _explicit != _explicitLoaded) update['explicit'] = _explicit;
     final sentExplicit = update['explicit'] as bool?;
+    final sendAgeGroup = api.isBookOrbit && !widget.isBookDock && _ageGroupId != _ageGroupLoaded;
+    if (sendAgeGroup) update['ageGroupId'] = _ageGroupId;
+    final sentAgeGroup = _ageGroupId;
 
     // Authors/narrators are arrays in ABS, not simple strings
     final authorText = _authorCtrl.text.trim();
@@ -831,6 +925,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
 
     bool ok = await api.updateItemMedia(widget.itemId, update, tags: tags);
     if (sentExplicit != null) _explicitLoaded = ok ? sentExplicit : null;
+    if (sendAgeGroup && ok) _ageGroupLoaded = sentAgeGroup;
     final savedFile = _coverFilePath;
     final savedLink = _coverFilePath == null ? _pendingCoverLink : null;
 
@@ -1731,9 +1826,14 @@ class _MetadataEditViewState extends State<MetadataEditView>
                 Expanded(child: _field(l.languageLabel, _languageCtrl, tt)),
               ]),
             ],
-            _field(l.genresLabel, _genresCtrl, tt, hint: l.commaSeparated),
+            if (context.read<AuthProvider>().apiService is BookOrbitApiService && !widget.isBookDock)
+              AgeGroupChooser(
+                value: _ageGroupId,
+                onChanged: (id) => setState(() => _ageGroupId = id),
+              ),
+            _taxonomyField(l.genresLabel, _genresCtrl, tt, tags: false),
             _suggestionChips(_genresCtrl, _allGenres, multi: true),
-            _field(l.tagsLabel, _tagsCtrl, tt, hint: l.commaSeparated),
+            _taxonomyField(l.tagsLabel, _tagsCtrl, tt, tags: true),
             _suggestionChips(_tagsCtrl, _allTags, multi: true),
             Row(children: [
               Expanded(child: _field(l.asinLabel, _asinCtrl, tt)),

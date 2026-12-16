@@ -2518,8 +2518,9 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
       if (items.length < 100 || series.length >= total) break;
     }
     final lists = await Future.wait([
-      _entityNames('genre'),
-      _entityNames('tag'),
+      // Fork: big libraries hold well over 100 tags; one page left the rarer ones out.
+      _entityNames('genre', pages: 5),
+      _entityNames('tag', pages: 10),
       _entityNames('narrator', pages: 20),
       _entityNames('language'),
       _entityNames('publisher', pages: 5),
@@ -3038,9 +3039,23 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     // Fork: the Explicit switch has an endpoint of its own.
     final explicit = (body['metadata'] as Map?)?['explicit'];
     final explicitChanged = explicit is bool && explicit != (detail['explicit'] == true);
-    if (changes.isEmpty && !explicitChanged) return {'updated': false, 'libraryItem': await _afterEdit(bookId)};
+    // Fork: so has the age group. Sent only when the editor offered it; null clears it.
+    final metadata = body['metadata'] as Map?;
+    final ageGroupId = switch (metadata?['ageGroupId']) {
+      final num id => id.toInt(),
+      _ => null,
+    };
+    final currentAgeGroup = switch (detail['ageGroupId']) {
+      final num id => id.toInt(),
+      _ => null,
+    };
+    final ageGroupChanged = metadata != null && metadata.containsKey('ageGroupId') && ageGroupId != currentAgeGroup;
+    if (changes.isEmpty && !explicitChanged && !ageGroupChanged) {
+      return {'updated': false, 'libraryItem': await _afterEdit(bookId)};
+    }
     if (changes.isNotEmpty) await _boPatch('/books/$bookId/metadata', changes);
     if (explicitChanged) await _boPut('/books/$bookId/explicit', {'explicit': explicit});
+    if (ageGroupChanged) await _boPut('/books/$bookId/age-group', {'ageGroupId': ageGroupId});
     return {'updated': true, 'libraryItem': await _afterEdit(bookId)};
   }
 

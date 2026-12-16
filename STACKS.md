@@ -271,6 +271,20 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   under a "Tags" bar with their count. The other chips sit under "Details".
   Settings > Library sets the badge and the genre pills to Text, Icon and text
   (the default) or Icon, saved on the phone.
+- **Genre and tag picker, Age group in the editor** (2026-12-16). While the
+  website's genre and tag lists are on (`GET /genre-policy` answers
+  `fromLists: true`), the editor's Genres and Tags boxes get a Browse button
+  that opens a bottom sheet copied from the website's pop-out panel: search,
+  the genres with their icons, the tags under their group headings, words on
+  the book that the lists don't hold (with a remove cross), and, for accounts
+  with `manage_metadata_config`, Add genre / Add tag for a searched word that
+  isn't on the lists (`POST /taxonomy-lists/words`). Ticks go straight into
+  the boxes. The typing suggestions under the boxes also come from the lists
+  then. BookOrbit books (not Book Dock files) get an Age group row of chips;
+  a change saves through `PUT /books/:id/age-group` in the same Save. Code in
+  `lib/stacks/taxonomy/taxonomy_lists.dart`, `taxonomy_picker_sheet.dart` and
+  `age_group_chooser.dart`. The library filter's genre and tag lists now read
+  up to 500 genres and 1,000 tags instead of the 100 most used.
 
 ## Installing on a phone
 
