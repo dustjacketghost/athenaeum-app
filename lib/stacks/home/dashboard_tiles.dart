@@ -611,9 +611,11 @@ class DashboardTile extends StatelessWidget {
   }
 }
 
+String _oneDecimal(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
+
 /// The website's Pick for Me words for why a book was picked.
 String pickForMeReason(PickForMeBook book) => switch (book.reason) {
-      PickReason.rated => 'Rated ${_trim(book.rating ?? 0)} of 5 and still waiting',
+      PickReason.rated => 'Rated ${_oneDecimal(book.rating ?? 0)} of 5 and still waiting',
       PickReason.short => 'Short enough for one evening',
       PickReason.nextInSeries => 'Next in ${book.seriesName ?? 'the series'}',
       PickReason.wantToRead => 'On your want to read list',
