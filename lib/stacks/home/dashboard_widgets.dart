@@ -15,15 +15,8 @@ enum DashboardWidgetType {
   readingStreak('reading-streak'),
   currentlyReading('currently-reading'),
   readingGoal('reading-goal'),
-  readingDna('reading-dna'),
   monthlyChallenge('monthly-challenge'),
   highlightOfTheDay('highlight-of-the-day'),
-  neglectedGems('neglected-gems'),
-  readingRhythm('reading-rhythm'),
-  diversityScore('diversity-score'),
-  libraryOverview('library-overview'),
-  yearProjection('year-projection'),
-  longWait('long-wait'),
   upcomingReleases('upcoming-releases');
 
   final String id;
@@ -106,43 +99,6 @@ class ReadingGoalData {
       );
 }
 
-class ReadingDnaTrait {
-  final int score;
-  final String label;
-  const ReadingDnaTrait(this.score, this.label);
-}
-
-class ReadingDnaData {
-  final String archetype;
-  final ReadingDnaTrait length, variety, rhythm, time, speed;
-  final int booksAnalyzed;
-  const ReadingDnaData({
-    required this.archetype,
-    required this.length,
-    required this.variety,
-    required this.rhythm,
-    required this.time,
-    required this.speed,
-    this.booksAnalyzed = 0,
-  });
-
-  /// The website shows the card only from five finished books.
-  bool get hasEnoughData => booksAnalyzed >= 5;
-
-  factory ReadingDnaData.fromJson(Map<String, dynamic> j) {
-    ReadingDnaTrait trait(String key) => ReadingDnaTrait(_int(j['${key}Score']).clamp(0, 100), '${j['${key}Label'] ?? ''}');
-    return ReadingDnaData(
-      archetype: '${j['archetype'] ?? ''}',
-      length: trait('length'),
-      variety: trait('variety'),
-      rhythm: trait('rhythm'),
-      time: trait('time'),
-      speed: trait('speed'),
-      booksAnalyzed: _int(j['booksAnalyzed']),
-    );
-  }
-}
-
 class MonthlyChallengeData {
   final String title;
   final String description;
@@ -172,125 +128,6 @@ class HighlightOfTheDayData {
         text: '${j['text'] ?? ''}',
         book: DashboardBook.fromJson(j, titleKey: 'bookTitle'),
         chapterTitle: _strOrNull(j['chapterTitle']),
-      );
-}
-
-class NeglectedGem {
-  final DashboardBook book;
-  final double rating;
-  final int waitingDays;
-  const NeglectedGem({required this.book, this.rating = 0, this.waitingDays = 0});
-
-  factory NeglectedGem.fromJson(Map<String, dynamic> j) =>
-      NeglectedGem(book: DashboardBook.fromJson(j), rating: _num(j['rating']), waitingDays: _int(j['waitingDays']));
-}
-
-class ReadingRhythmData {
-  /// Oldest first.
-  final List<({String date, int seconds})> days;
-  final int consistencyPercent;
-  final int avgSecondsPerDay;
-  final int activeDays;
-  const ReadingRhythmData({this.days = const [], this.consistencyPercent = 0, this.avgSecondsPerDay = 0, this.activeDays = 0});
-
-  int get maxSeconds => days.fold(0, (m, d) => d.seconds > m ? d.seconds : m);
-
-  factory ReadingRhythmData.fromJson(Map<String, dynamic> j) => ReadingRhythmData(
-        days: [for (final d in _maps(j['days'])) (date: '${d['date'] ?? ''}', seconds: _int(d['readingSeconds']))],
-        consistencyPercent: _int(j['consistencyPercent']),
-        avgSecondsPerDay: _int(j['avgSecondsPerDay']),
-        activeDays: _int(j['activeDays']),
-      );
-}
-
-class DiversityScoreData {
-  final int score;
-  final String label;
-  final int genreScore, authorScore, eraScore, languageScore;
-  final int booksAnalyzed;
-  const DiversityScoreData({
-    this.score = 0,
-    this.label = '',
-    this.genreScore = 0,
-    this.authorScore = 0,
-    this.eraScore = 0,
-    this.languageScore = 0,
-    this.booksAnalyzed = 0,
-  });
-
-  /// The website shows the card only from three finished books.
-  bool get hasEnoughData => booksAnalyzed >= 3;
-
-  factory DiversityScoreData.fromJson(Map<String, dynamic> j) => DiversityScoreData(
-        score: _int(j['score']),
-        label: '${j['label'] ?? ''}',
-        genreScore: _int(j['genreScore']).clamp(0, 100),
-        authorScore: _int(j['authorScore']).clamp(0, 100),
-        eraScore: _int(j['eraScore']).clamp(0, 100),
-        languageScore: _int(j['languageScore']).clamp(0, 100),
-        booksAnalyzed: _int(j['booksAnalyzed']),
-      );
-}
-
-class LibraryOverviewData {
-  final int totalBooks, totalAuthors, totalSeries;
-  final int totalStorageBytes;
-  final int booksAddedThisYear;
-  const LibraryOverviewData({
-    this.totalBooks = 0,
-    this.totalAuthors = 0,
-    this.totalSeries = 0,
-    this.totalStorageBytes = 0,
-    this.booksAddedThisYear = 0,
-  });
-
-  factory LibraryOverviewData.fromJson(Map<String, dynamic> j) => LibraryOverviewData(
-        totalBooks: _int(j['totalBooks']),
-        totalAuthors: _int(j['totalAuthors']),
-        totalSeries: _int(j['totalSeries']),
-        totalStorageBytes: _int(j['totalStorageBytes']),
-        booksAddedThisYear: _int(j['booksAddedThisYear']),
-      );
-}
-
-enum ProjectionTrend { up, down, stable }
-
-class YearProjectionData {
-  final int projectedBooks, projectedPages, projectedHours;
-  final int booksCompletedYtd;
-  final int daysRemaining;
-  final ProjectionTrend trend;
-  const YearProjectionData({
-    this.projectedBooks = 0,
-    this.projectedPages = 0,
-    this.projectedHours = 0,
-    this.booksCompletedYtd = 0,
-    this.daysRemaining = 0,
-    this.trend = ProjectionTrend.stable,
-  });
-
-  factory YearProjectionData.fromJson(Map<String, dynamic> j) => YearProjectionData(
-        projectedBooks: _int(j['projectedBooks']),
-        projectedPages: _int(j['projectedPages']),
-        projectedHours: _int(j['projectedHours']),
-        booksCompletedYtd: _int(j['booksCompletedYtd']),
-        daysRemaining: _int(j['daysRemaining']),
-        trend: switch (j['trend']) { 'up' => ProjectionTrend.up, 'down' => ProjectionTrend.down, _ => ProjectionTrend.stable },
-      );
-}
-
-class LongWaitData {
-  final DashboardBook book;
-  final int waitingDays;
-  final int? pageCount;
-  final String? genre;
-  const LongWaitData({required this.book, this.waitingDays = 0, this.pageCount, this.genre});
-
-  factory LongWaitData.fromJson(Map<String, dynamic> j) => LongWaitData(
-        book: DashboardBook.fromJson(j),
-        waitingDays: _int(j['waitingDays']),
-        pageCount: _intOrNull(j['pageCount']),
-        genre: _strOrNull(j['genre']),
       );
 }
 
@@ -359,15 +196,8 @@ Object? _parseWidget(DashboardWidgetType type, Map<String, dynamic> j) => switch
       DashboardWidgetType.readingStreak => ReadingStreakData.fromJson(j),
       DashboardWidgetType.currentlyReading => [for (final b in _maps(j['books'])) CurrentlyReadingBook.fromJson(b)],
       DashboardWidgetType.readingGoal => ReadingGoalData.fromJson(j),
-      DashboardWidgetType.readingDna => ReadingDnaData.fromJson(j),
       DashboardWidgetType.monthlyChallenge => MonthlyChallengeData.fromJson(j),
       DashboardWidgetType.highlightOfTheDay => HighlightOfTheDayData.fromJson(j),
-      DashboardWidgetType.neglectedGems => [for (final g in _maps(j['gems'])) NeglectedGem.fromJson(g)],
-      DashboardWidgetType.readingRhythm => ReadingRhythmData.fromJson(j),
-      DashboardWidgetType.diversityScore => DiversityScoreData.fromJson(j),
-      DashboardWidgetType.libraryOverview => LibraryOverviewData.fromJson(j),
-      DashboardWidgetType.yearProjection => YearProjectionData.fromJson(j),
-      DashboardWidgetType.longWait => LongWaitData.fromJson(j),
       DashboardWidgetType.upcomingReleases => UpcomingReleasesData.fromJson(j),
     };
 
