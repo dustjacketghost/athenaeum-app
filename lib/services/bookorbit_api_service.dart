@@ -6878,8 +6878,13 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
 
     final daysToFinish = <num>[];
     for (final b in rows(finished?['books'])) {
-      final start = DateTime.tryParse(b['startedOn'] as String? ?? '');
-      final end = DateTime.tryParse(b['endedOn'] as String? ?? '');
+      // Read as UTC dates, so a daylight saving change in between doesn't cost a day.
+      DateTime? date(Object? v) {
+        final d = DateTime.tryParse(v as String? ?? '');
+        return d == null ? null : DateTime.utc(d.year, d.month, d.day);
+      }
+
+      final start = date(b['startedOn']), end = date(b['endedOn']);
       if (start != null && end != null && !end.isBefore(start)) daysToFinish.add(end.difference(start).inDays + 1);
     }
 

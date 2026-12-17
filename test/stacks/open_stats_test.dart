@@ -28,6 +28,8 @@ BookOrbitApiService _server(List<String> asked) => BookOrbitApiService(
         'period': period,
         'books': [
           {'bookId': 1, 'startedOn': '2026-12-01', 'endedOn': '2026-12-10', 'listened': true},
+          {'bookId': 2, 'startedOn': '2026-03-07', 'endedOn': '2026-03-09', 'listened': true},
+          {'bookId': 3, 'startedOn': '2026-12-14', 'endedOn': '2026-12-15', 'listened': false},
         ],
         'months': [
           {'year': 2026, 'month': 11, 'count': 20},
@@ -107,7 +109,8 @@ void main() {
     expect(bo['goalBooks'], 125);
     expect(bo['started'], 73);
     expect(bo['medianSession'], 1800);
-    expect(bo['medianDaysToFinish'], 10);
+    // Mar 7 to 9 crosses the spring clock change and still counts 3 days.
+    expect(bo['medianDaysToFinish'], 3);
     expect(bo['peakHour'], 21);
     expect(bo['finishedMonths'], hasLength(2));
     // Devices only count the last 12 months.
