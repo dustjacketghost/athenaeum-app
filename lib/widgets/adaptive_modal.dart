@@ -51,7 +51,7 @@ Future<T?> showAppSheet<T>({
   // Opened from a player card under the Tonal background, the sheet wears
   // that card's book color, which is not always the playing book's.
   final cover = PopupCover.of(context);
-  if (WindowBackdrop.active && solid) {
+  if (WindowBackdrop.frost.value && solid) {
     final theme = PopupCover.themeFor(context);
     final sheetTheme = theme.bottomSheetTheme;
     final outline = shape ?? sheetTheme.shape;
@@ -244,18 +244,94 @@ abstract final class DesktopPointer {
 /// Marks which surface a modal's content is rendered in so shared content can
 /// adapt (hide drag handles, square off sheet corners) without new params.
 class ModalSurface extends InheritedWidget {
-  const ModalSurface({super.key, required this.desktop, required super.child});
+  const ModalSurface({
+    super.key,
+    required this.desktop,
+    this.closeButton = false,
+    this.framed = false,
+    required super.child,
+  });
 
   final bool desktop;
+
+  /// What is around the content already rounds it, on a phone too.
+  final bool framed;
+
+  /// The dialog's close button sits on the content's top right corner, so a
+  /// header there leaves room for it. See [SheetHeader].
+  final bool closeButton;
 
   static bool isDesktopOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ModalSurface>()?.desktop ??
       false;
 
+  static bool isFramed(BuildContext context) {
+    final surface = context.dependOnInheritedWidgetOfExactType<ModalSurface>();
+    return surface != null && (surface.desktop || surface.framed);
+  }
+
+  static bool hasCloseButton(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ModalSurface>()?.closeButton ??
+      false;
+
   @override
   bool updateShouldNotify(ModalSurface oldWidget) =>
-      oldWidget.desktop != desktop;
+      oldWidget.desktop != desktop || oldWidget.closeButton != closeButton || oldWidget.framed != framed;
 }
+
+/// A sheet's drag handle and the space around it. A desktop dialog has
+/// nothing to drag, so it is left out there.
+class SheetHandle extends StatelessWidget {
+  const SheetHandle({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      ModalSurface.isDesktopOf(context) ? const SizedBox.shrink() : child;
+}
+
+/// The top line of a sheet. On a desktop dialog it lines up with the close
+/// button and stops short of it; on a phone it is just [child].
+class SheetHeader extends StatelessWidget {
+  const SheetHeader({
+    super.key,
+    this.above = 0,
+    this.centered = false,
+    required this.child,
+  });
+
+  /// Space the sheet already leaves over this line.
+  final double above;
+
+  /// For a title in the middle: leaves the same room on both sides.
+  final bool centered;
+  final Widget child;
+
+  static const _room = 36.0;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ModalSurface.hasCloseButton(context)) return child;
+    return Padding(
+      padding: EdgeInsets.only(left: centered ? _room : 0, right: _room),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: math.max(0, 56 - above * 2)),
+        child: Align(
+          alignment: centered ? Alignment.center : Alignment.centerLeft,
+          heightFactor: 1,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Corners for a sheet that draws its own surface: rounded at the top on a
+/// phone, square in a desktop dialog, which rounds itself.
+BorderRadius sheetCorners(BuildContext context) => ModalSurface.isFramed(context)
+    ? BorderRadius.zero
+    : const BorderRadius.vertical(top: Radius.circular(24));
 
 /// Keeps sheet-style content draggable on mobile while giving it a finite,
 /// conventional dialog height on desktop. The same builder and scroll
@@ -383,6 +459,7 @@ Future<T?> showAdaptiveActionMenu<T>({
   bool isDismissible = true,
   bool showDragHandle = false,
   BoxConstraints? constraints,
+  Color? barrierColor,
 }) {
   if (isDesktopWorkspace(context)) {
     final anchor = DesktopPointer.recentPress;
@@ -409,6 +486,7 @@ Future<T?> showAdaptiveActionMenu<T>({
     isDismissible: isDismissible,
     showDragHandle: showDragHandle,
     constraints: constraints,
+    barrierColor: barrierColor,
     builder: (ctx) => ModalSurface(desktop: false, child: Builder(builder: builder)),
   );
 }
@@ -480,8 +558,8 @@ Future<T?> showDesktopModalDialog<T>({
           ),
         ),
       );
-  // With a window material on, the panel is frosted over what is behind it.
-  final frosted = WindowBackdrop.active;
+  // With the frosted look on, the panel is frosted over what is behind it.
+  final frosted = WindowBackdrop.frost.value;
   Widget surface(BuildContext dialogContext) => frosted
       ? FrostedPanel(fill: bg, child: body(dialogContext))
       : body(dialogContext);
@@ -641,42 +719,31 @@ class _DesktopDialogBodyState extends State<_DesktopDialogBody> {
     final cs = Theme.of(context).colorScheme;
     final content = ModalSurface(
       desktop: true,
+      closeButton: widget.closeButton,
       child: Builder(builder: widget.builder),
     );
     if (!widget.closeButton) return content;
-    return ModalSurface(
-      desktop: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            key: const ValueKey('desktop-dialog-chrome'),
-            height: 48,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Material(
-                  color: cs.surfaceContainerHighest.withValues(alpha: 0.85),
-                  shape: const CircleBorder(),
-                  clipBehavior: Clip.antiAlias,
-                  child: IconButton(
-                    key: const ValueKey('desktop-dialog-close-button'),
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      Icons.close_rounded,
-                      size: 20,
-                      color: cs.onSurfaceVariant,
-                    ),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Flexible(child: Builder(builder: widget.builder)),
-        ],
+    final close = Material(
+      color: cs.surfaceContainerHighest.withValues(alpha: 0.85),
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: IconButton(
+        key: const ValueKey('desktop-dialog-close-button'),
+        visualDensity: VisualDensity.compact,
+        icon: Icon(
+          Icons.close_rounded,
+          size: 20,
+          color: cs.onSurfaceVariant,
+        ),
+        onPressed: () => Navigator.of(context).pop(),
       ),
+    );
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        content,
+        Positioned(top: 8, right: 8, child: close),
+      ],
     );
   }
 }

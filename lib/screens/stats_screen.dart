@@ -17,11 +17,13 @@ import '../services/device_time_zone.dart';
 import '../services/scoped_prefs.dart';
 import '../services/user_account_service.dart';
 import '../utils/desktop_workspace.dart';
+import '../utils/stats_calendar.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/absorb_slider.dart';
 import '../widgets/adaptive_modal.dart';
 import '../widgets/finished_books_this_year_sheet.dart';
 import '../widgets/stats_charts.dart';
+import '../widgets/stats_tints.dart';
 import '../widgets/day_sessions_sheet.dart';
 import '../widgets/listening_session_card.dart';
 import '../widgets/overlay_toast.dart';
@@ -32,6 +34,8 @@ import 'year_review_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart' show BookOrbitApiService;
 import '../stacks/year_review/year_review_screen.dart' show YearReviewEntry;
+
+typedef _Split = ({double listening, double reading});
 
 class StatsScreen extends StatefulWidget {
   /// Opened as a page of its own, with no tab to come back through, so the
@@ -144,6 +148,9 @@ class _StatsScreenState extends State<StatsScreen>
     }
     return _extractDailyMap(stats);
   }
+
+  Map<String, dynamic> _kindDays(Object? days) =>
+      days is Map ? days.cast<String, dynamic>() : const {};
 
   int get _bookGoalOrServer {
     if (_bookGoal > 0) return _bookGoal;
@@ -514,8 +521,12 @@ class _StatsScreenState extends State<StatsScreen>
   Widget _buildContent(ColorScheme cs, TextTheme tt, AppLocalizations l) {
     final bo = _stats!['bookOrbit'] as Map<String, dynamic>?;
     final dailyMap = _countedDays(_stats!);
+    // The split by day can reach back less far than the totals do.
+    final everTotals = bo?['totals'] as Map?;
     final totalSeconds = bo != null
-        ? dailyMap.values.fold<double>(0, (sum, v) => sum + _safeNum(v))
+        ? everTotals != null && _media != 'all'
+            ? _safeNum(everTotals[_media])
+            : dailyMap.values.fold<double>(0, (sum, v) => sum + _safeNum(v))
         : _safeNum(_stats!['totalTime']);
     final hourValues = bo == null ? const <double>[] : _hourValues(bo['hours'] as List<dynamic>? ?? const []);
     final finishedMonths = bo == null ? const <({DateTime month, int count})>[] : _finishedMonths(bo);
@@ -531,6 +542,14 @@ class _StatsScreenState extends State<StatsScreen>
     final activeDays = _activeDayCount(dailyMap);
     final avgDaily = _averageDailySeconds(dailyMap);
     final topItems = _topItems();
+    // With both kinds showing, the totals say how much of each there was.
+    final listenDays = _kindDays(bo?['listenDays']);
+    final readDays = _kindDays(bo?['readDays']);
+    final bothKinds = _media == 'all' && listenDays.isNotEmpty && readDays.isNotEmpty;
+    double sumOf(Map<String, dynamic> days) =>
+        days.values.fold<double>(0, (sum, v) => sum + _safeNum(v));
+    _Split? splitOf(double Function(Map<String, dynamic>) count) =>
+        bothKinds ? (listening: count(listenDays), reading: count(readDays)) : null;
 
     if (!_statsHidden.contains('yearreview') &&
         _yirLoadedYear != _yirYear &&
@@ -542,7 +561,25 @@ class _StatsScreenState extends State<StatsScreen>
 
     final sections = <String, List<Widget>>{
       'hero': [
-        _heroStat(tt, cs, l, totalSeconds, bookOrbit: bo != null),
+        _heroStat(tt, cs, l, totalSeconds,
+            bookOrbit: bo != null,
+            split: bothKinds
+                ? everTotals != null
+                    ? (listening: _safeNum(everTotals['listening']), reading: _safeNum(everTotals['reading']))
+                    : (listening: sumOf(listenDays), reading: sumOf(readDays))
+                : null,
+            recent: [
+              for (final day in _lastNDays(dailyMap, 30))
+                if (bothKinds)
+                  (
+                    listening: _daySeconds(listenDays, day.fullLabel),
+                    reading: _daySeconds(readDays, day.fullLabel),
+                  )
+                else if (_media == 'reading')
+                  (listening: 0, reading: day.seconds)
+                else
+                  (listening: day.seconds, reading: 0),
+            ]),
         const SizedBox(height: 16),
       ],
       'goals': [
@@ -553,11 +590,11 @@ class _StatsScreenState extends State<StatsScreen>
       ],
       'periods': [
         Row(children: [
-          Expanded(child: _periodCard(tt, cs, l.statsToday, today, place: 0)),
+          Expanded(child: _periodCard(tt, cs, l.statsToday, today, place: 0, split: splitOf(_todaySeconds))),
           SizedBox(width: _expressive ? connectedGap : 8),
-          Expanded(child: _periodCard(tt, cs, l.statsThisWeek, thisWeek, place: 1)),
+          Expanded(child: _periodCard(tt, cs, l.statsThisWeek, thisWeek, place: 1, split: splitOf(_weekSeconds))),
           SizedBox(width: _expressive ? connectedGap : 8),
-          Expanded(child: _periodCard(tt, cs, l.statsThisMonth, thisMonth, place: 2)),
+          Expanded(child: _periodCard(tt, cs, l.statsThisMonth, thisMonth, place: 2, split: splitOf(_monthSeconds))),
         ]),
         const SizedBox(height: 24),
       ],
@@ -570,12 +607,17 @@ class _StatsScreenState extends State<StatsScreen>
               cs,
               Icons.local_fire_department_rounded,
               l.statsScreenStreakDays(streak),
-              l.statsCurrentStreak),
-          _statCard(tt, cs, Icons.emoji_events_rounded, l.statsScreenStreakDays(longestStreak), l.statsBestStreak),
-          _statCard(tt, cs, Icons.menu_book_rounded, '$_booksFinished', l.statsBooksFinished),
+              l.statsCurrentStreak,
+              tint: StatTint.streak),
+          _statCard(tt, cs, Icons.emoji_events_rounded, l.statsScreenStreakDays(longestStreak), l.statsBestStreak,
+              tint: StatTint.best),
+          _statCard(tt, cs, Icons.menu_book_rounded, '$_booksFinished', l.statsBooksFinished,
+              tint: StatTint.finished),
           if (_episodesFinished > 0)
-            _statCard(tt, cs, Icons.podcasts_rounded, '$_episodesFinished', l.statsEpisodesFinished),
+            _statCard(tt, cs, Icons.podcasts_rounded, '$_episodesFinished', l.statsEpisodesFinished,
+                tint: StatTint.episodes),
           _statCard(tt, cs, Icons.auto_stories_rounded, '$_booksFinishedThisYear', l.statsBooksThisYear,
+              tint: StatTint.year,
               onTap: _booksFinishedThisYear > 0
                   ? () async {
                       await showFinishedBooksThisYearSheet(context);
@@ -588,14 +630,18 @@ class _StatsScreenState extends State<StatsScreen>
                   : null),
           if (_episodesFinishedThisYear > 0)
             _statCard(tt, cs, Icons.graphic_eq_rounded, '$_episodesFinishedThisYear',
-                l.statsEpisodesThisYear),
-          _statCard(tt, cs, Icons.calendar_today_rounded, '$activeDays', l.statsDaysActive),
+                l.statsEpisodesThisYear,
+                tint: StatTint.saved),
+          _statCard(tt, cs, Icons.calendar_today_rounded, '$activeDays', l.statsDaysActive,
+              tint: StatTint.days),
           _statCard(tt, cs, Icons.speed_rounded,
-              _formatDuration(avgDaily), l.statsDailyAverage),
+              _formatDuration(avgDaily), l.statsDailyAverage,
+              tint: StatTint.pace),
           if (_timeSavedSeconds >= 60)
             _WideStat(
               child: _statCard(tt, cs, Icons.fast_forward_rounded, _formatDuration(_timeSavedSeconds),
                   l.statsTimeSavedLabel,
+                  tint: StatTint.saved,
                   subtitle: _timeSavedSince != null
                       ? l.statsTimeSavedSince(
                           MaterialLocalizations.of(context).formatMediumDate(_timeSavedSince!))
@@ -727,9 +773,26 @@ class _StatsScreenState extends State<StatsScreen>
                     AbsorbPageHeader(
                       title: l.statsTitle,
                       padding: EdgeInsets.only(top: isWide ? 24 : 12),
+                      actions: [
+                        if (bo != null && isWide) _mediaPicker(cs, l),
+                        IconButton(
+                          icon: Icon(Icons.ios_share_rounded, size: 20, color: cs.onSurfaceVariant),
+                          tooltip: l.yirShareStats,
+                          onPressed: () => contentNavigator(context).push(
+                              MaterialPageRoute<void>(builder: (_) => const YearReviewScreen())),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 24),
-                    if (bo != null) _mediaPicker(cs, tt, l, bo),
+                    SizedBox(height: isWide ? 24 : 16),
+                    if (bo != null && !isWide) ...[
+                      _mediaPicker(cs, l),
+                      const SizedBox(height: 16),
+                    ],
+                    if (bo != null && _zoneMismatch != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: _zoneNote(cs, tt, l, _zoneMismatch!),
+                      ),
                     for (final id in order)
                       if (!_statsHidden.contains(id)) ...sections[id]!,
                     if (_sessions.isNotEmpty) ...[
@@ -874,9 +937,9 @@ class _StatsScreenState extends State<StatsScreen>
   bool get _expressive => ExpressiveListItem.on;
 
   /// Shared card background used by the line chart and the heatmap.
-  BoxDecoration _cardDeco(ColorScheme cs) => _expressive
+  BoxDecoration _cardDeco(ColorScheme cs, [StatTint? tint]) => _expressive
       ? BoxDecoration(
-          color: cs.onSurface.withValues(alpha: 0.05),
+          color: StatsTints(cs).fill(tint, cs.onSurface.withValues(alpha: 0.05)),
           borderRadius: BorderRadius.circular(26),
         )
       : BoxDecoration(
@@ -964,18 +1027,19 @@ class _StatsScreenState extends State<StatsScreen>
                               child: Text(_formatDuration(values[i]),
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                      color: cs.onSurface.withValues(alpha: 0.35),
+                                      color: cs.onSurfaceVariant,
                                       fontSize: 8,
                                       fontWeight: FontWeight.w600))),
                         Container(
                           height: max(
                               (values[i] / barMax * anim).clamp(0.0, 1.0) * 72,
                               values[i] > 0 ? 4 : 2),
+                          constraints: const BoxConstraints(maxWidth: 72),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(5),
                             color: i == todayIdx
                                 ? cs.primary.withValues(alpha: 0.7)
-                                : cs.onSurface.withValues(alpha: 0.12),
+                                : StatsTints(cs).quietBar,
                           ),
                         ),
                       ]),
@@ -992,7 +1056,7 @@ class _StatsScreenState extends State<StatsScreen>
                     style: TextStyle(
                       color: i == todayIdx
                           ? cs.primary.withValues(alpha: 0.8)
-                          : cs.onSurface.withValues(alpha: 0.25),
+                          : cs.onSurfaceVariant,
                       fontSize: 10,
                       fontWeight:
                           i == todayIdx ? FontWeight.w600 : FontWeight.w400,
@@ -1114,29 +1178,28 @@ class _StatsScreenState extends State<StatsScreen>
     );
   }
 
-  Widget _mediaPicker(ColorScheme cs, TextTheme tt, AppLocalizations l, Map<String, dynamic> bo) {
-    final zone = _zoneMismatch;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SegmentedButton<String>(
-          segments: [
-            ButtonSegment(value: 'all', label: Text(l.statsMediaAll)),
-            ButtonSegment(
-                value: 'listening',
-                icon: const Icon(Icons.headphones_rounded, size: 16),
-                label: Text(l.statsMediaListening)),
-            ButtonSegment(
-                value: 'reading',
-                icon: const Icon(Icons.menu_book_rounded, size: 16),
-                label: Text(l.statsMediaReading)),
-          ],
-          selected: {_media},
-          showSelectedIcon: false,
-          onSelectionChanged: (s) => _setMedia(s.first),
-        ),
-        if (zone != null) _zoneNote(cs, tt, l, zone),
-      ]),
+  Widget _mediaPicker(ColorScheme cs, AppLocalizations l) {
+    return SegmentedButton<String>(
+      segments: [
+        ButtonSegment(value: 'all', label: Text(l.statsMediaAll)),
+        ButtonSegment(
+            value: 'listening',
+            icon: const Icon(Icons.headphones_rounded, size: 16),
+            label: Text(l.statsMediaListening)),
+        ButtonSegment(
+            value: 'reading',
+            icon: const Icon(Icons.menu_book_rounded, size: 16),
+            label: Text(l.statsMediaReading)),
+      ],
+      selected: {_media},
+      showSelectedIcon: false,
+      style: PlayerSettings.einkMode
+          ? null
+          : SegmentedButton.styleFrom(
+              side: BorderSide.none,
+              backgroundColor: cs.onSurface.withValues(alpha: 0.06),
+            ),
+      onSelectionChanged: (s) => _setMedia(s.first),
     );
   }
 
@@ -1184,7 +1247,7 @@ class _StatsScreenState extends State<StatsScreen>
                       borderRadius: BorderRadius.circular(2),
                       color: i == peak
                           ? cs.primary.withValues(alpha: 0.7)
-                          : cs.onSurface.withValues(alpha: 0.12),
+                          : StatsTints(cs).quietBar,
                     ),
                   ),
                 ),
@@ -1196,7 +1259,7 @@ class _StatsScreenState extends State<StatsScreen>
           for (final h in const [0, 6, 12, 18])
             Expanded(
               child: Text(hourLabel(h),
-                  style: TextStyle(color: cs.onSurface.withValues(alpha: 0.3), fontSize: 10)),
+                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 10)),
             ),
         ]),
       ]),
@@ -1240,18 +1303,19 @@ class _StatsScreenState extends State<StatsScreen>
                         padding: const EdgeInsets.only(bottom: 4),
                         child: Text('${months[i].count}',
                             style: TextStyle(
-                                color: cs.onSurface.withValues(alpha: 0.45),
+                                color: cs.onSurfaceVariant,
                                 fontSize: 9,
                                 fontWeight: FontWeight.w600)),
                       ),
                     Container(
                       height: max((months[i].count / max(maxCount, 1) * anim).clamp(0.0, 1.0) * 70,
                           months[i].count > 0 ? 4 : 2),
+                      constraints: const BoxConstraints(maxWidth: 48),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(4),
                         color: i == months.length - 1
                             ? cs.primary.withValues(alpha: 0.7)
-                            : cs.onSurface.withValues(alpha: months[i].count > 0 ? 0.3 : 0.12),
+                            : StatsTints(cs).quietBar,
                       ),
                     ),
                   ]),
@@ -1270,7 +1334,7 @@ class _StatsScreenState extends State<StatsScreen>
                   style: TextStyle(
                       color: i == months.length - 1
                           ? cs.primary.withValues(alpha: 0.8)
-                          : cs.onSurface.withValues(alpha: 0.3),
+                          : cs.onSurfaceVariant,
                       fontSize: 9)),
             ),
         ]),
@@ -1366,11 +1430,7 @@ class _StatsScreenState extends State<StatsScreen>
           style: tt.titleMedium?.copyWith(color: cs.onSurface, fontWeight: FontWeight.w700));
     }
     return Text(title,
-        style: tt.titleSmall?.copyWith(
-          color: cs.onSurface.withValues(alpha: 0.5),
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.5,
-        ));
+        style: tt.titleMedium?.copyWith(color: cs.onSurface, fontWeight: FontWeight.w700));
   }
 
   List<Widget> _yearReviewSection(ColorScheme cs, TextTheme tt) {
@@ -1680,14 +1740,16 @@ class _StatsScreenState extends State<StatsScreen>
     final projectedBooks = (_booksFinishedThisYear * daysInYear / dayOfYear).round();
     final onTrack = projectedBooks >= bookGoal;
 
+    final tints = StatsTints(cs);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: _expressive
-          ? _cardDeco(cs)
+          ? _cardDeco(cs, StatTint.finished)
           : BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              color: cs.onSurface.withValues(alpha: 0.03),
-              border: Border.all(color: cs.onSurface.withValues(alpha: 0.06)),
+              color: tints.fill(StatTint.finished, cs.onSurface.withValues(alpha: 0.03)),
+              border: Border.all(
+                  color: tints.border(StatTint.finished, cs.onSurface.withValues(alpha: 0.06))),
             ),
       child: Column(children: [
         for (var i = 0; i < activeGoals.length; i++) ...[
@@ -1760,7 +1822,7 @@ class _StatsScreenState extends State<StatsScreen>
   // --- HERO STAT ---
 
   Widget _heroStat(TextTheme tt, ColorScheme cs, AppLocalizations l, double totalSeconds,
-      {bool bookOrbit = false}) {
+      {bool bookOrbit = false, _Split? split, required List<_Split> recent}) {
     final audioOnly = !bookOrbit || _media == 'listening';
     final label = !bookOrbit
         ? l.statsTotalListeningTime
@@ -1772,63 +1834,123 @@ class _StatsScreenState extends State<StatsScreen>
     final hours = (totalSeconds / 3600).floor();
     final minutes = ((totalSeconds % 3600) / 60).floor();
     final anim = _animValue.value;
+    final tints = StatsTints(cs);
+    final tint = bookOrbit && _media == 'reading' ? StatTint.reading : StatTint.listening;
+    final gray = cs.onSurface.withValues(alpha: 0.05);
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
-      decoration: _expressive
-          ? BoxDecoration(
-              borderRadius: BorderRadius.circular(34),
-              color: cs.onSurface.withValues(alpha: 0.05),
-            )
-          : BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              color: cs.onSurface.withValues(alpha: 0.03),
-              border: Border.all(color: cs.onSurface.withValues(alpha: 0.05)),
-            ),
-      child: Column(children: [
+    return LayoutBuilder(builder: (context, constraints) {
+      final wide = constraints.maxWidth >= 720;
+      final big = tt.displayLarge?.copyWith(
+          fontWeight: FontWeight.w800,
+          color: cs.onSurface,
+          fontSize: wide ? 88 : 68,
+          letterSpacing: -2,
+          height: 1);
+      final unit = tt.headlineMedium?.copyWith(
+          color: tints.icon(tint), fontWeight: FontWeight.w600, fontSize: wide ? 32 : 26);
+
+      final total = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label,
-            style: tt.labelSmall?.copyWith(
-              color: cs.onSurface.withValues(alpha: 0.35),
-              letterSpacing: 2,
-              fontWeight: FontWeight.w500,
-              fontSize: 10,
-            )),
-        const SizedBox(height: 14),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Text('${(hours * anim).round()}',
-                style: tt.displayLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: cs.onSurface,
-                    fontSize: 52,
-                    height: 1)),
-            const SizedBox(width: 2),
-            Text(l.statsHoursUnit,
-                style: tt.titleLarge?.copyWith(
-                    color: cs.onSurface.withValues(alpha: 0.3),
-                    fontWeight: FontWeight.w300)),
-            const SizedBox(width: 12),
-            Text('${(minutes * anim).round()}',
-                style: tt.displayLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: cs.onSurface,
-                    fontSize: 52,
-                    height: 1)),
-            const SizedBox(width: 2),
-            Text(l.statsMinutesUnit,
-                style: tt.titleLarge?.copyWith(
-                    color: cs.onSurface.withValues(alpha: 0.3),
-                    fontWeight: FontWeight.w300)),
-          ],
-        ),
+            style: tt.labelMedium?.copyWith(
+                color: cs.onSurfaceVariant, letterSpacing: 1.5, fontWeight: FontWeight.w600)),
         const SizedBox(height: 10),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text('${(hours * anim).round()}', style: big),
+              const SizedBox(width: 4),
+              Text(l.statsHoursUnit, style: unit),
+              const SizedBox(width: 16),
+              Text('${(minutes * anim).round()}', style: big),
+              const SizedBox(width: 4),
+              Text(l.statsMinutesUnit, style: unit),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
         Text(_daysEquivalent(totalSeconds, l, audio: audioOnly),
-            style: tt.bodySmall
-                ?.copyWith(color: cs.onSurface.withValues(alpha: 0.25))),
-      ]),
+            style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+        if (split != null) ...[
+          const SizedBox(height: 22),
+          ListenReadBar(listening: split.listening, reading: split.reading, height: 14, grow: anim),
+          const SizedBox(height: 12),
+          Row(children: [
+            _splitLabel(cs, tt, l, l.statsMediaListening, split.listening, split, StatTint.listening),
+            const SizedBox(width: 12),
+            _splitLabel(cs, tt, l, l.statsMediaReading, split.reading, split, StatTint.reading,
+                align: TextAlign.end),
+          ]),
+        ],
+      ]);
+
+      final days = recent.any((d) => d.listening + d.reading > 0)
+          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              ListenReadDays(days: recent, height: wide ? 150 : 72, grow: anim),
+              const SizedBox(height: 10),
+              Text(l.statsLast30Days,
+                  textAlign: wide ? TextAlign.end : TextAlign.start,
+                  style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+            ])
+          : null;
+
+      final wash = flatNotifier.value
+          ? null
+          : tints.heroWash(tint, split != null ? StatTint.reading : tint, gray);
+      return Container(
+        padding: EdgeInsets.all(wide ? 32 : 22),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(_expressive ? 34 : 24),
+          // A fill under the gradient would fade it by its own opacity.
+          color: wash == null ? tints.fill(tint, gray) : null,
+          gradient: wash,
+          border: _expressive ? null : Border.all(color: tints.border(tint, cs.onSurface.withValues(alpha: 0.06))),
+        ),
+        child: days == null
+            ? total
+            : wide
+                ? Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Expanded(child: total),
+                    const SizedBox(width: 56),
+                    Expanded(child: days),
+                  ])
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    total,
+                    const SizedBox(height: 24),
+                    days,
+                  ]),
+      );
+    });
+  }
+
+  Widget _splitLabel(ColorScheme cs, TextTheme tt, AppLocalizations l, String label, double seconds,
+      _Split split, StatTint tint, {TextAlign align = TextAlign.start}) {
+    final percent = (seconds / (split.listening + split.reading) * 100).round();
+    return Expanded(
+      child: Text.rich(
+        TextSpan(children: [
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Container(
+              width: 8,
+              height: 8,
+              margin: const EdgeInsetsDirectional.only(end: 8),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: StatsTints(cs).icon(tint)),
+            ),
+          ),
+          TextSpan(text: '$label  '),
+          TextSpan(
+            text: '${(seconds / 3600).round()}${l.statsHoursUnit}',
+            style: TextStyle(color: cs.onSurface, fontWeight: FontWeight.w700),
+          ),
+          TextSpan(text: '  $percent%'),
+        ]),
+        textAlign: align,
+        style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+      ),
     );
   }
 
@@ -1869,38 +1991,43 @@ class _StatsScreenState extends State<StatsScreen>
 
   Widget _statCard(TextTheme tt, ColorScheme cs, IconData icon,
       String value, String label,
-      {VoidCallback? onTap, String? subtitle, Widget? trailing}) {
+      {VoidCallback? onTap, String? subtitle, Widget? trailing, StatTint? tint}) {
     final isTappable = onTap != null;
+    final tints = StatsTints(cs);
     return Builder(builder: (context) {
     // Its corners as one of a joined group of cards, when it is in one.
     final cell = ExpressiveCell.cornersOf(context);
     final corners = cell ?? BorderRadius.circular(14);
     final card = Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
       decoration: BoxDecoration(
-        color: cs.onSurface.withValues(alpha: cell != null ? 0.05 : 0.04),
+        color: tints.fill(tint, cs.onSurface.withValues(alpha: cell != null ? 0.05 : 0.04)),
         borderRadius: corners,
         border: cell != null
             ? null
-            : Border.all(color: cs.onSurface.withValues(alpha: 0.06)),
+            : Border.all(color: tints.border(tint, cs.onSurface.withValues(alpha: 0.06))),
       ),
       child: Row(children: [
         Container(
-          width: 36,
-          height: 36,
+          width: 40,
+          height: 40,
           decoration: BoxDecoration(
-            color: cs.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(cell != null ? 18 : 10),
+            color: tints.iconFill(tint),
+            borderRadius: BorderRadius.circular(cell != null ? 20 : 12),
           ),
-          child: Icon(icon, color: cs.onSurfaceVariant, size: 18),
+          child: Icon(icon, color: tints.icon(tint), size: 22),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
         Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(value,
-              style: tt.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700, color: cs.onSurface, height: 1)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(value,
+                style: tt.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800, color: cs.onSurface, height: 1.1)),
+          ),
           const SizedBox(height: 2),
           // A second note shares the label's line, so the card stays as
           // tall as the ones beside it.
@@ -1914,8 +2041,7 @@ class _StatsScreenState extends State<StatsScreen>
             ]),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: tt.labelSmall?.copyWith(
-                color: cs.onSurface.withValues(alpha: 0.35), fontSize: 11),
+            style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant, fontSize: 11),
           ),
         ])),
         if (trailing != null) trailing,
@@ -1940,27 +2066,40 @@ class _StatsScreenState extends State<StatsScreen>
   // --- PERIOD CARD ---
 
   Widget _periodCard(
-      TextTheme tt, ColorScheme cs, String label, double seconds, {required int place}) {
+      TextTheme tt, ColorScheme cs, String label, double seconds, {required int place, _Split? split}) {
+    final tints = StatsTints(cs);
+    final tint = _media == 'reading' ? StatTint.reading : StatTint.listening;
     return Container(
-      padding: EdgeInsets.symmetric(vertical: _expressive ? 18 : 14, horizontal: 10),
+      padding: EdgeInsets.symmetric(vertical: 18, horizontal: 10),
       decoration: _expressive
           ? BoxDecoration(
-              color: cs.onSurface.withValues(alpha: 0.05),
+              color: tints.fill(tint, cs.onSurface.withValues(alpha: 0.05)),
               borderRadius: connectedCorners(place, 3, columns: 3).resolve(Directionality.of(context)),
             )
           : BoxDecoration(
-              color: cs.onSurface.withValues(alpha: 0.04),
+              color: tints.fill(tint, cs.onSurface.withValues(alpha: 0.04)),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: cs.onSurface.withValues(alpha: 0.06)),
+              border: Border.all(color: tints.border(tint, cs.onSurface.withValues(alpha: 0.06))),
             ),
       child: Column(children: [
-        Text(_formatDuration(seconds),
-            style: tt.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700, color: cs.onSurface, height: 1)),
-        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(_formatDuration(seconds),
+              style: tt.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800, color: cs.onSurface, height: 1)),
+        ),
+        const SizedBox(height: 6),
         Text(label,
-            style: tt.labelSmall?.copyWith(
-                color: cs.onSurface.withValues(alpha: 0.35), fontSize: 10)),
+            textAlign: TextAlign.center,
+            style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
+        if (split != null) ...[
+          const SizedBox(height: 10),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 180),
+            child: ListenReadBar(
+                listening: split.listening, reading: split.reading, height: 6, grow: _animValue.value),
+          ),
+        ],
       ]),
     );
   }
@@ -2003,18 +2142,19 @@ class _StatsScreenState extends State<StatsScreen>
                                   style: TextStyle(
                                       color: isSelected
                                           ? cs.primary
-                                          : cs.onSurface.withValues(alpha: 0.35),
+                                          : cs.onSurfaceVariant,
                                       fontSize: 9,
                                       fontWeight: FontWeight.w600))),
                         Container(
                           height: max(ratio * 80, d.seconds > 0 ? 4 : 2),
+                          constraints: const BoxConstraints(maxWidth: 72),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(dense ? 2 : 5),
                             color: isSelected
                                 ? cs.primary
                                 : isToday
                                     ? cs.primary.withValues(alpha: 0.7)
-                                    : cs.onSurface.withValues(alpha: 0.12),
+                                    : StatsTints(cs).quietBar,
                           ),
                         ),
                       ]),
@@ -2033,7 +2173,7 @@ class _StatsScreenState extends State<StatsScreen>
                     style: TextStyle(
                       color: data[i].fullLabel == _dateKey(DateTime.now())
                           ? cs.primary.withValues(alpha: 0.8)
-                          : cs.onSurface.withValues(alpha: 0.25),
+                          : cs.onSurfaceVariant,
                       fontSize: 10,
                       fontWeight: data[i].fullLabel == _dateKey(DateTime.now())
                           ? FontWeight.w600
@@ -2131,7 +2271,7 @@ class _StatsScreenState extends State<StatsScreen>
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: tt.labelSmall?.copyWith(
-                          color: cs.onSurface.withValues(alpha: 0.3),
+                          color: cs.onSurfaceVariant,
                           fontSize: 10)),
               ])),
           const SizedBox(width: 12),
@@ -2299,8 +2439,8 @@ class _StatsScreenState extends State<StatsScreen>
   double _monthSeconds(Map<String, dynamic> dailyMap) {
     final now = DateTime.now();
     double total = 0;
-    for (int i = 0; i < 30; i++) {
-      total += _daySeconds(dailyMap, _dateKey(now.subtract(Duration(days: i))));
+    for (final day in calendarMonthDays(now)) {
+      total += _daySeconds(dailyMap, _dateKey(day));
     }
     return total;
   }

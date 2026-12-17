@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../stacks/site_icons.dart';
 import '../tv/tv_focus_ring.dart';
@@ -20,6 +21,7 @@ import '../services/api_service.dart';
 import '../services/audio_player_service.dart';
 import '../services/bookmark_service.dart';
 import '../services/chromecast_service.dart';
+import '../services/jump_undo.dart';
 import '../services/download_service.dart';
 import '../services/ebook_annotation_service.dart';
 import '../services/lyrics_service.dart';
@@ -27,6 +29,8 @@ import '../services/transcription_service.dart';
 import '../services/equalizer_service.dart';
 import '../services/playback_history_service.dart';
 import '../services/narrated_books.dart';
+import '../services/narration_service.dart';
+import '../services/transcript_line_store.dart';
 import '../services/scoped_prefs.dart';
 import '../services/screen_wake.dart';
 import '../services/sleep_timer_service.dart';
@@ -36,6 +40,7 @@ import '../stacks/status/read_status_button.dart';
 import '../stacks/status/reading_status.dart';
 import '../utils/read_status.dart';
 import 'absorb_slider.dart';
+import 'absorbing_card.dart';
 import 'absorbing_shared.dart';
 import 'adaptive_modal.dart';
 import 'book_detail_sheet.dart';
@@ -74,9 +79,6 @@ double _inkAlpha(double normal, double eink) =>
 /// the tint laid over it when the button is lit.
 Color _buttonFill(BuildContext context, ColorScheme cs, Color tint, double normal, double eink,
     {bool neutral = false}) {
-  if (GlassBarScope.of(context)) {
-    return neutral ? Colors.transparent : tint.withValues(alpha: 0.24);
-  }
   final tone = CardTones.fillOf(context);
   if (tone != null) {
     return neutral ? tone : Color.alphaBlend(tint.withValues(alpha: 0.3), tone);
@@ -93,7 +95,7 @@ Color _buttonFill(BuildContext context, ColorScheme cs, Color tint, double norma
 /// A card button's edge; Clear drops it with the fill, and so does a button
 /// filled with the cover's tone.
 Color _buttonEdge(BuildContext context, Color tint, double normal, double eink) =>
-    PlayerSettings.cardButtonFill == 'clear' || CardTones.fillOf(context) != null || GlassBarScope.of(context)
+    PlayerSettings.cardButtonFill == 'clear' || CardTones.fillOf(context) != null
         ? Colors.transparent
         : tint.withValues(alpha: _inkAlpha(normal, eink));
 
@@ -325,102 +327,6 @@ class _TimerGrowRowState extends State<_TimerGrowRow> {
       );
 }
 
-/// How tall a button is inside the glass bar, and how big its icon.
-const double _barButton = 40;
-const double _barIcon = 22;
-
-/// The card's buttons under the iOS glass look: one glass bar holding them
-/// all in a single row. Up to six share the width; past that the row slides
-/// sideways, fading at whichever end has more to show.
-class _GlassButtonBar extends StatefulWidget {
-  final List<Widget> children;
-  final double buttonHeight;
-
-  const _GlassButtonBar({required this.children, required this.buttonHeight});
-
-  @override
-  State<_GlassButtonBar> createState() => _GlassButtonBarState();
-}
-
-class _GlassButtonBarState extends State<_GlassButtonBar> {
-  static const _fits = 6;
-  final _scroll = ScrollController();
-  bool _moreBefore = false;
-  bool _moreAfter = true;
-
-  void _onScroll() {
-    if (!_scroll.hasClients) return;
-    final pos = _scroll.position;
-    final before = pos.pixels > 2;
-    final after = pos.pixels < pos.maxScrollExtent - 2;
-    if (before != _moreBefore || after != _moreAfter) {
-      setState(() {
-        _moreBefore = before;
-        _moreAfter = after;
-      });
-    }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _scroll.addListener(_onScroll);
-  }
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final n = widget.children.length;
-    final Widget row;
-    if (n <= _fits) {
-      row = Row(children: [for (final child in widget.children) Expanded(child: child)]);
-    } else {
-      row = LayoutBuilder(builder: (context, constraints) {
-        // Five and a half show, so the cut one says there are more.
-        final slot = constraints.maxWidth / 5.5;
-        final rtl = Directionality.of(context) == TextDirection.rtl;
-        final fadeStart = rtl ? _moreAfter : _moreBefore;
-        final fadeEnd = rtl ? _moreBefore : _moreAfter;
-        return SizedBox(
-          height: widget.buttonHeight,
-          child: ShaderMask(
-            blendMode: BlendMode.dstIn,
-            shaderCallback: (rect) => LinearGradient(
-              colors: [
-                fadeStart ? Colors.transparent : Colors.black,
-                Colors.black,
-                Colors.black,
-                fadeEnd ? Colors.transparent : Colors.black,
-              ],
-              stops: const [0, 0.14, 0.84, 1],
-            ).createShader(rect),
-            child: ListView(
-              controller: _scroll,
-              scrollDirection: Axis.horizontal,
-              physics: const ClampingScrollPhysics(),
-              padding: EdgeInsets.zero,
-              children: [
-                for (final child in widget.children) SizedBox(width: slot, child: child),
-              ],
-            ),
-          ),
-        );
-      });
-    }
-    return Container(
-      padding: const EdgeInsets.all(3),
-      clipBehavior: Clip.antiAlias,
-      decoration: glassDecoration(context),
-      child: GlassBarScope(child: row),
-    );
-  }
-}
-
 // ─── WIDE GLASS BUTTON (for 2-column grid) ─────────────────
 
 /// Marks a card button drawn round. What a pill says by filling up or
@@ -508,10 +414,9 @@ class CardWideButton extends StatelessWidget {
     if (child != null) return child!;
     final cs = Theme.of(context).colorScheme;
     final enabled = isActive || alwaysEnabled;
-    final inBar = GlassBarScope.of(context);
-    final iconSize = inBar ? _barIcon : (compact ? 13.0 : (large ? 20.0 : 16.0));
+    final iconSize = compact ? 13.0 : (large ? 20.0 : 16.0);
     final fontSize = compact ? 10.0 : (large ? 13.0 : 11.0);
-    final vPad = inBar ? (_barButton - _barIcon - 2) / 2 : (compact ? 8.0 : (large ? 14.0 : 10.0));
+    final vPad = compact ? 8.0 : (large ? 14.0 : 10.0);
     final radius = compact ? 10.0 : (large ? 14.0 : 12.0);
     final showIconOnly = compact || iconsOnly;
     final fgColor = highlighted
@@ -650,9 +555,8 @@ class CardSleepButtonInline extends StatelessWidget {
         }
 
         // Same height as the other buttons: icon, padding and border.
-        final inBar = GlassBarScope.of(context);
-        final h = inBar ? _barButton : (compact ? 31.0 : (large ? 50.0 : 38.0));
-        final iconSz = inBar ? _barIcon : (compact ? 13.0 : (large ? 20.0 : 16.0));
+        final h = compact ? 31.0 : (large ? 50.0 : 38.0);
+        final iconSz = compact ? 13.0 : (large ? 20.0 : 16.0);
         final fontSize = compact ? 10.0 : (large ? (active && isTime ? 15.0 : 14.0) : (active && isTime ? 13.0 : 12.0));
         final radius = compact ? 10.0 : (large ? 14.0 : 12.0);
         // Grown into a pill by its row, there is room for the icon as well.
@@ -780,9 +684,8 @@ class CardDownloadButtonInline extends StatelessWidget {
         }
 
         // Same height as the other buttons: icon, padding and border.
-        final inBar = GlassBarScope.of(context);
-        final h = inBar ? _barButton : (compact ? 31.0 : (large ? 50.0 : 38.0));
-        final iconSz = inBar ? _barIcon : (compact ? 13.0 : (large ? 20.0 : 16.0));
+        final h = compact ? 31.0 : (large ? 50.0 : 38.0);
+        final iconSz = compact ? 13.0 : (large ? 20.0 : 16.0);
         final fontSize = compact ? 10.0 : (large ? 14.0 : 12.0);
         final radius = compact ? 10.0 : (large ? 14.0 : 12.0);
         // Round, a download fills a ring and a saved book has the whole one.
@@ -915,12 +818,11 @@ class _CardBookmarkButtonInlineState extends State<CardBookmarkButtonInline> {
     final cp = widget.compact;
     final lg = widget.large;
     final active = widget.isActive || _isCasting;
-    final inBar = GlassBarScope.of(context);
-    final iconSz = inBar ? _barIcon : (cp ? 13.0 : (lg ? 22.0 : 18.0));
+    final iconSz = cp ? 13.0 : (lg ? 22.0 : 18.0);
     final fontSize = cp ? 10.0 : (lg ? 14.0 : 12.0);
     // Same height as the other buttons: it came out a little shorter when it
     // sized itself from its own icon and padding.
-    final h = inBar ? _barButton : (cp ? 31.0 : (lg ? 50.0 : 38.0));
+    final h = cp ? 31.0 : (lg ? 50.0 : 38.0);
     final radius = cp ? 10.0 : (lg ? 14.0 : 12.0);
     final sh = widget.short;
     final label = cp ? (_count > 0 ? '$_count' : l.bookmark) : sh ? l.bookmarks : (_count > 0 ? l.bookmarksWithCount(_count) : l.bookmark);
@@ -1028,9 +930,8 @@ class _CardSpeedButtonInlineState extends State<CardSpeedButtonInline> {
     final cs = Theme.of(context).colorScheme;
     final cast = ChromecastService();
     // Same height as the other buttons: icon, padding and border.
-    final inBar = GlassBarScope.of(context);
-    final h = inBar ? _barButton : (widget.compact ? 31.0 : (widget.large ? 50.0 : 38.0));
-    final iconSz = inBar ? _barIcon : (widget.compact ? 13.0 : (widget.large ? 20.0 : 16.0));
+    final h = widget.compact ? 31.0 : (widget.large ? 50.0 : 38.0);
+    final iconSz = widget.compact ? 13.0 : (widget.large ? 20.0 : 16.0);
     final fontSize = widget.compact ? 10.0 : (widget.large ? 15.0 : 13.0);
     final radius = widget.compact ? 10.0 : (widget.large ? 14.0 : 12.0);
     return ListenableBuilder(
@@ -1402,13 +1303,13 @@ class _SimpleBookmarkSheetState extends State<SimpleBookmarkSheet> {
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).bottomSheetTheme.backgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: sheetCorners(context),
         border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.2), width: 1)),
       ),
       child: Column(children: [
-        Padding(padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Container(width: 40, height: 4, decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2)))),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Row(children: [
+        SheetHandle(child: Padding(padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Container(width: 40, height: 4, decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2))))),
+        SheetHeader(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Row(children: [
           if (_onHighlights) const SizedBox(width: 36) else RemoteTap(
             onTap: () {
               final next = _sort == 'newest' ? 'position'
@@ -1448,7 +1349,7 @@ class _SimpleBookmarkSheetState extends State<SimpleBookmarkSheet> {
             decoration: popupControl(context, fill: _accent.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
             child: Icon(Icons.add_rounded, color: _accent, size: 20),
           )),
-        ])),
+        ]))),
         const SizedBox(height: 8),
         Expanded(child: _onHighlights
             ? _highlightList(tt, cs, l)
@@ -1502,9 +1403,9 @@ class _SimpleBookmarkSheetState extends State<SimpleBookmarkSheet> {
                           if (isActive || _isCasting) {
                             final seekDur = Duration(seconds: position.round());
                             if (_isCasting) {
-                              ChromecastService().seekTo(seekDur);
+                              JumpUndo.around(() => ChromecastService().seekTo(seekDur), casting: true);
                             } else {
-                              await widget.player.seekTo(seekDur);
+                              await JumpUndo.around(() => widget.player.seekTo(seekDur));
                               if (!widget.player.isPlaying) widget.player.play();
                             }
                           } else {
@@ -1805,7 +1706,7 @@ class _MoreMenuSheetState extends State<MoreMenuSheet> {
               Stack(
                 alignment: Alignment.center,
                 children: [
-                  Container(width: 40, height: 4, decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2))),
+                  SheetHandle(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2)))),
                   Align(
                     alignment: Alignment.centerRight,
                     child: RemoteTap(
@@ -1889,10 +1790,6 @@ class _MoreMenuSheetState extends State<MoreMenuSheet> {
                 ),
               ]),
             ),
-            // The glass bar picks icons or names by how many buttons there
-            // are and always carries More, so neither switch applies there.
-            // The desktop player always carries More too.
-            if (!glassCard)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
               child: Wrap(spacing: 8, runSpacing: 4, children: [
@@ -2164,16 +2061,12 @@ class CardActionDelegate {
   final bool iconsOnly;
   final bool moreInline;
   final List<String> buttonOrder;
+  /// Off on the desktop player, which has the chapters in its side panel.
   final bool showChaptersAction;
   /// The desktop player, which always carries More among its buttons.
   final bool desktopRow;
   /// Round buttons with their names under them in place of the pill grid.
   final bool roundButtons;
-  /// What the chapters button does in place of opening the chapters sheet.
-  final void Function(Color accent, TextTheme tt)? onChaptersTap;
-  /// A tap on the chapters button counts as inside this group, so what it
-  /// opens can close on a tap anywhere else without the button reopening it.
-  final Object? chaptersTapGroup;
   final VoidCallback removeFromAbsorbing;
   final VoidCallback? onRemoveExtra;
   final void Function(List<String>, int) onReorder;
@@ -2186,6 +2079,14 @@ class CardActionDelegate {
   final VoidCallback? onReadAlongTap;
   // Dawson's Stacks: "Who is...?" and "What just happened?" while listening.
   final VoidCallback? onListeningHelpTap;
+
+  /// The words of a narrated book's EPUB, from the book's details, for the
+  /// card to show. Null leaves Read along to the reader.
+  final Future<List<TranscriptLine>?> Function(Map<String, dynamic> item)? bookWords;
+
+  /// The card has the words up, with its buttons folded away: More lists
+  /// every one of them.
+  final bool allInMore;
 
   CardActionDelegate({
     required this.context,
@@ -2214,8 +2115,6 @@ class CardActionDelegate {
     this.showChaptersAction = true,
     this.desktopRow = false,
     this.roundButtons = false,
-    this.onChaptersTap,
-    this.chaptersTapGroup,
     required this.removeFromAbsorbing,
     this.onRemoveExtra,
     required this.onReorder,
@@ -2225,7 +2124,90 @@ class CardActionDelegate {
     this.onFindInEbookTap,
     this.onReadAlongTap,
     this.onListeningHelpTap,
+    this.bookWords,
+    this.allInMore = false,
   });
+
+  String get _wordsKey => episodeId != null ? '$itemId-$episodeId' : itemId;
+
+  bool get _wordsShowing => LyricsService.instance.isOn && LyricsService.instance.activeKey == _wordsKey;
+
+  // Desktop and TV have the reader for this, and a browser can't transcribe.
+  bool get _wordsOnCard => !desktopRow && !AppPlatform.isTv && !kIsWeb && bookWords != null;
+
+  /// Read along: the words on the card itself. A book that reads itself aloud
+  /// has them ready, any other book's are transcribed.
+  Future<void> _tapReadAlong() async {
+    if (!_wordsOnCard) {
+      onReadAlongTap?.call();
+      return;
+    }
+    if (!_wordsShowing && await PlayerSettings.getReadAlongInReader()) {
+      onReadAlongTap?.call();
+      return;
+    }
+    if (!context.mounted) return;
+    await _followOrTranscribe();
+  }
+
+  static bool _lookingForWords = false;
+
+  /// The words from the book's narrated EPUB when it has one that goes with
+  /// its audio, and a transcript for any other book.
+  Future<void> _followOrTranscribe() async {
+    if (_wordsShowing || episodeId != null || !_wordsOnCard) return _toggleLyrics();
+    if (_lookingForWords) return;
+    _lookingForWords = true;
+    final l = AppLocalizations.of(context)!;
+    final narrated = _narratedEbook;
+    final api = context.read<AuthProvider>().apiService;
+    Future<Map<String, dynamic>?> look() => NarrationService.instance.itemToFollow(api, itemId);
+    try {
+      // A book known to have one starts at once and looks while it does.
+      final known = narrated || hasReadAlongEbook(item) || NarrationService.readAlongBesideAudio(item);
+      final book = known ? null : await look();
+      if (!context.mounted) return;
+      if (known || book != null) {
+        if (!await _loadHere()) return;
+        Future<List<TranscriptLine>?> words() async {
+          final from = book ?? await look() ?? (narrated ? item : null);
+          return from == null ? null : bookWords!(from);
+        }
+
+        if (await LyricsService.instance.followBook(words) || !context.mounted) return;
+        if (narrated) {
+          showOverlayToast(context, l.lyricsNoWords, icon: Icons.auto_stories_rounded);
+          return;
+        }
+      }
+    } finally {
+      _lookingForWords = false;
+    }
+    return _toggleLyrics();
+  }
+
+  /// Has this card's book loaded in the player, paused when it wasn't.
+  Future<bool> _loadHere() async {
+    if (LyricsService.playerKey() == _wordsKey) return true;
+    if (!context.mounted) return false;
+    final api = context.read<AuthProvider>().apiService;
+    if (api == null) return false;
+    final error = await player.playItem(
+      api: api,
+      itemId: itemId,
+      episodeId: episodeId,
+      title: title,
+      author: author ?? '',
+      coverUrl: coverUrl,
+      totalDuration: duration,
+      chapters: chapters,
+      libraryId: item['libraryId'] as String?,
+      loadOnly: true,
+    );
+    if (error == null) return true;
+    if (context.mounted) showOverlayToast(context, error, icon: Icons.error_outline_rounded);
+    return false;
+  }
 
   bool get _readAlongInstead =>
       isEbookEpub && episodeId == null && onReadAlongTap != null;
@@ -2249,6 +2231,7 @@ class CardActionDelegate {
   List<String> get _shownOrder {
     final narrated = _narratedEbook;
     return buttonOrder.where((id) {
+      if (!showChaptersAction && id == 'chapters') return false;
       if (narrated && id == 'findinebook') return false;
       if (id == 'listenhelp' &&
           (episodeId != null || onListeningHelpTap == null || !_onBookOrbit || !context.read<AuthProvider>().bookOrbitMayUseReadingHelp)) {
@@ -2274,8 +2257,9 @@ class CardActionDelegate {
   Future<void> _toggleLyrics() async {
     final l = AppLocalizations.of(context)!;
     if (LyricsService.instance.isOn) {
+      final here = _wordsShowing;
       LyricsService.instance.disable();
-      return;
+      if (here) return;
     }
     if (!await PlayerSettings.getTranscriptionEnabled()) {
       if (context.mounted) {
@@ -2284,8 +2268,7 @@ class CardActionDelegate {
       }
       return;
     }
-    final cardKey = episodeId != null ? '$itemId-$episodeId' : itemId;
-    if (!TranscriptionService.instance.canTranscribeBook(cardKey)) {
+    if (!TranscriptionService.instance.canTranscribeBook(_wordsKey)) {
       if (context.mounted) {
         await promptDownloadForTranscription(context,
             itemId: itemId,
@@ -2324,29 +2307,7 @@ class CardActionDelegate {
     // The transcript is for THIS card's book. When something else (or
     // nothing) is loaded, load it paused with no session - the runway builds
     // while it sits ready, and pressing play is still the user's move.
-    if (LyricsService.playerKey() != cardKey) {
-      if (!context.mounted) return;
-      final api = context.read<AuthProvider>().apiService;
-      if (api == null) return;
-      final error = await player.playItem(
-        api: api,
-        itemId: itemId,
-        episodeId: episodeId,
-        title: title,
-        author: author ?? '',
-        coverUrl: coverUrl,
-        totalDuration: duration,
-        chapters: chapters,
-        libraryId: item['libraryId'] as String?,
-        loadOnly: true,
-      );
-      if (error != null) {
-        if (context.mounted) {
-          showOverlayToast(context, error, icon: Icons.error_outline_rounded);
-        }
-        return;
-      }
-    }
+    if (!await _loadHere()) return;
     await LyricsService.instance.enableForCurrent();
   }
 
@@ -2382,36 +2343,14 @@ class CardActionDelegate {
         .take(showAll ? order.length : count)
         .where((id) => !showAll || id != '_more')
         .where((id) => !showAll || buttonDefById(id) != null)
-        .where((id) => showChaptersAction || id != 'chapters')
         .toList();
-    // The glass bar has no More chip under it, so More rides at its end.
-    final glassBar = glassCard && !showAll;
-    if (!glassBar && !showAll && roundButtons) return [buildRoundActions(accent, tt)];
-    if ((glassBar || (desktopRow && !showAll)) && !ids.contains('_more')) ids.add('_more');
+    if (!showAll && roundButtons) return [buildRoundActions(accent, tt)];
+    if (desktopRow && !showAll && !ids.contains('_more')) ids.add('_more');
     final n = ids.length;
     if (n == 0) return [];
 
     final compact = false;
     final short = iconsOnly || n >= 3;
-
-    if (glassBar) {
-      // Up to three have room for their names; more than that are icons.
-      final icons = n > 3;
-      return [
-        _GlassButtonBar(
-          buttonHeight: _barButton,
-          children: [
-            for (final id in ids)
-              KeyedSubtree(
-                key: ValueKey('card-action-$id'),
-                child: id == '_more'
-                    ? _buildInlineMoreButton(accent, short: short, icons: icons, inBar: true)
-                    : buildCardButton(id, accent, tt, short: short, iconsOnly: icons),
-              ),
-          ],
-        ),
-      ];
-    }
 
     final table = iconsOnly ? _iconRows : _labelRows;
     final rowSizes = showAll
@@ -2496,7 +2435,7 @@ class CardActionDelegate {
     final cs = Theme.of(context).colorScheme;
     final ids = _shownOrder
         .take(visibleButtonCount)
-        .where((id) => id == '_more' || ((showChaptersAction || id != 'chapters') && buttonDefById(id) != null))
+        .where((id) => id == '_more' || buttonDefById(id) != null)
         .toList();
     if (desktopRow && !ids.contains('_more')) ids.add('_more');
     if (ids.isEmpty) return const SizedBox.shrink();
@@ -2604,16 +2543,16 @@ class CardActionDelegate {
     );
   }
 
-  Widget _buildInlineMoreButton(Color accent, {bool compact = false, bool short = false, bool? icons, bool inBar = false}) {
+  Widget _buildInlineMoreButton(Color accent, {bool compact = false, bool short = false, bool? icons}) {
     final iconsOnly = icons ?? this.iconsOnly;
     final cs = Theme.of(context).colorScheme;
     final l = AppLocalizations.of(context)!;
     final large = MediaQuery.sizeOf(context).height > 700;
     // Same height as the other buttons: icon, padding and border.
-    final h = inBar ? _barButton : (compact ? 31.0 : (large ? 50.0 : 38.0));
-    final iconSz = inBar ? _barIcon : (compact ? 13.0 : (large ? 20.0 : 16.0));
+    final h = compact ? 31.0 : (large ? 50.0 : 38.0);
+    final iconSz = compact ? 13.0 : (large ? 20.0 : 16.0);
     final fontSize = compact ? 10.0 : (large ? 13.0 : 11.0);
-    final vPad = inBar ? (_barButton - _barIcon - 2) / 2 : (compact ? 8.0 : (large ? 14.0 : 10.0));
+    final vPad = compact ? 8.0 : (large ? 14.0 : 10.0);
     final radius = compact ? 10.0 : (large ? 14.0 : 12.0);
     return ListenableBuilder(
       listenable: ChromecastService(),
@@ -2621,7 +2560,7 @@ class CardActionDelegate {
       // doesn't, so More came out with every corner rounded.
       builder: (slotContext, __) {
         final castActive = ChromecastService().isCasting &&
-            !buttonOrder.take(visibleCount).contains('cast');
+            !_shownOrder.take(visibleCount).contains('cast');
         final iconColor = castActive ? accent : cs.onSurfaceVariant;
         final moreIcon = castActive ? Icons.cast_connected_rounded : Icons.more_horiz_rounded;
         return Pressable(
@@ -2670,17 +2609,13 @@ class CardActionDelegate {
     final l = AppLocalizations.of(context)!;
     switch (id) {
       case 'chapters':
-        final openChapters = onChaptersTap;
-        final button = CardWideButton(
+        return CardWideButton(
           icon: Icons.list_rounded, label: l.chapters,
           accent: accent, isActive: true, alwaysEnabled: true, large: large, compact: compact, iconsOnly: iconsOnly,
           onTap: chapters.isEmpty
               ? _showNoChapters
-              : openChapters != null
-                  ? () => openChapters(accent, tt)
-                  : () => showChapters(context, accent, tt),
+              : () => showChapters(context, accent, tt),
         );
-        return chaptersTapGroup == null ? button : TapRegion(groupId: chaptersTapGroup, child: button);
       case 'speed':
         return CardWideButton(
           icon: Icons.speed_rounded, label: l.speed,
@@ -2838,7 +2773,8 @@ class CardActionDelegate {
             icon: Icons.auto_stories_rounded,
             label: l.readAlong,
             accent: accent, isActive: true, alwaysEnabled: true, large: large, compact: compact, iconsOnly: iconsOnly,
-            onTap: () => onReadAlongTap?.call(),
+            highlighted: _wordsShowing,
+            onTap: _tapReadAlong,
           );
         }
         // Usable with nothing playing: the handler hot-loads this card's
@@ -2847,8 +2783,8 @@ class CardActionDelegate {
           icon: Icons.subtitles_rounded,
           label: l.lyricsMode,
           accent: accent, isActive: true, alwaysEnabled: true, large: large, compact: compact, iconsOnly: iconsOnly,
-          highlighted: LyricsService.instance.isOn,
-          onTap: _toggleLyrics,
+          highlighted: _wordsShowing,
+          onTap: _followOrTranscribe,
         );
       case readStatusButtonId:
         return ReadStatusCardButton(
@@ -2879,8 +2815,6 @@ class CardActionDelegate {
           onTap: () {
             Navigator.pop(ctx);
             if (chapters.isEmpty) { _showNoChapters(); return; }
-            final openChapters = onChaptersTap;
-            if (openChapters != null) { openChapters(accent, tt); return; }
             showChapters(context, accent, tt);
           },
         );
@@ -3088,7 +3022,7 @@ class CardActionDelegate {
             label: l.readAlong, accent: accent,
             onTap: () {
               Navigator.pop(ctx);
-              onReadAlongTap?.call();
+              _tapReadAlong();
             },
           );
         }
@@ -3097,7 +3031,7 @@ class CardActionDelegate {
           label: l.lyricsMode, accent: accent,
           onTap: () {
             Navigator.pop(ctx);
-            _toggleLyrics();
+            _followOrTranscribe();
           },
         );
       default:
@@ -3105,11 +3039,19 @@ class CardActionDelegate {
     }
   }
 
+  /// Phones share this saved order, so a chapters button left out of the
+  /// edit list here goes back to the place it had.
+  List<String> _withHiddenChapters(List<String> edited) {
+    final at = buttonOrder.indexOf('chapters');
+    if (showChaptersAction || at < 0 || edited.contains('chapters')) return edited;
+    return [...edited]..insert(at.clamp(0, edited.length), 'chapters');
+  }
+
   void showMoreMenu(Color accent, TextTheme tt) {
     final count = visibleButtonCount;
     final overflowIds = _shownOrder
-        .skip(count)
-        .where((id) => id != '_more' && (showChaptersAction || id != 'chapters'))
+        .skip(allInMore ? 0 : count)
+        .where((id) => id != '_more')
         .toList();
     showAdaptiveActionMenu(
       context: context,
@@ -3119,11 +3061,11 @@ class CardActionDelegate {
       isScrollControlled: true,
       builder: (ctx) => MoreMenuSheet(
         overflowIds: overflowIds,
-        allIds: buttonOrder,
+        allIds: showChaptersAction ? buttonOrder : buttonOrder.where((id) => id != 'chapters').toList(),
         visibleCount: count,
         accent: accent,
         buildItem: (id) => buildMoreMenuItem(id, popupAccent(ctx, accent), tt, ctx),
-        onReorder: (order, newCount) => onReorder(order, newCount),
+        onReorder: (order, newCount) => onReorder(_withHiddenChapters(order), newCount),
         readAlongLabel: _readAlongInstead,
         desktopRow: desktopRow,
       ),
@@ -3246,42 +3188,66 @@ class CardActionDelegate {
       openTvBook(context, {...item, 'id': itemId});
       return;
     }
+    // The buttons carry the card's own context, which a search of what is
+    // above it would step right over.
+    final at = context;
+    final card = at is StatefulElement && at.state is AbsorbingCardState
+        ? at.state as AbsorbingCardState
+        : at.findAncestorStateOfType<AbsorbingCardState>();
+    if (card != null && card.turnToDetails()) return;
     if (episodeId != null || isPodcastEpisode) {
-      final episode = await _resolveEpisode();
-      if (context.mounted) EpisodeDetailSheet.show(context, item, episode);
+      final (show, episode) = await _resolveEpisode();
+      if (context.mounted) EpisodeDetailSheet.show(context, show, episode);
     } else {
       showBookDetailSheet(context, itemId);
     }
   }
 
-  Future<Map<String, dynamic>> _resolveEpisode() async {
+  /// The show and episode the details pop-up opens on, the server's full
+  /// copies when the card only has a thin one.
+  Future<(Map<String, dynamic>, Map<String, dynamic>)> _resolveEpisode() async {
     final epId = episodeId ?? player.currentEpisodeId;
     final episodes = _media['episodes'] as List<dynamic>? ?? [];
     for (final ep in episodes) {
-      if (ep is Map<String, dynamic> && ep['id'] == epId) return ep;
+      if (ep is Map<String, dynamic> &&
+          ep['id'] == epId &&
+          '${ep['description'] ?? ''}'.trim().isNotEmpty) {
+        return (item, ep);
+      }
     }
+    // A card's own copy of the episode is often thin (one built from a
+    // download keeps only the title and length), so without a description
+    // the server's full episode is worth the wait.
     final cachedEpisode = recentEpisode;
     if (cachedEpisode != null &&
-        (epId == null || cachedEpisode['id'] == epId)) {
-      return cachedEpisode;
+        (epId == null || cachedEpisode['id'] == epId) &&
+        '${cachedEpisode['description'] ?? ''}'.trim().isNotEmpty) {
+      return (item, cachedEpisode);
     }
     final api = context.read<AuthProvider>().apiService;
     if (api != null) {
-      final fullItem = await api.getLibraryItem(itemId);
-      if (fullItem != null) {
-        final media = fullItem['media'] as Map<String, dynamic>? ?? {};
-        final eps = media['episodes'] as List<dynamic>? ?? [];
-        for (final ep in eps) {
-          if (ep is Map<String, dynamic> && ep['id'] == epId) return ep;
+      try {
+        final fullItem = await api.getLibraryItem(itemId);
+        if (fullItem != null) {
+          final media = fullItem['media'] as Map<String, dynamic>? ?? {};
+          final eps = media['episodes'] as List<dynamic>? ?? [];
+          for (final ep in eps) {
+            if (ep is Map<String, dynamic> && ep['id'] == epId) {
+              return ({...item, ...fullItem}, ep);
+            }
+          }
         }
-      }
+      } catch (_) {}
     }
-    if (cachedEpisode != null) return cachedEpisode;
-    return {
+    for (final ep in episodes) {
+      if (ep is Map<String, dynamic> && ep['id'] == epId) return (item, ep);
+    }
+    if (cachedEpisode != null) return (item, cachedEpisode);
+    return (item, <String, dynamic>{
       'id': epId,
       'title': player.currentEpisodeTitle,
       'duration': player.totalDuration,
-    };
+    });
   }
 }
 
@@ -3458,11 +3424,11 @@ class _PlaybackHistorySheetBodyState extends State<_PlaybackHistoryBody>
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).bottomSheetTheme.backgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: sheetCorners(context),
         border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.2), width: 1)),
       ),
       child: Column(children: [
-        Padding(
+        SheetHandle(child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Container(
             width: 40, height: 4,
@@ -3471,8 +3437,8 @@ class _PlaybackHistorySheetBodyState extends State<_PlaybackHistoryBody>
               borderRadius: BorderRadius.circular(2),
             ),
           ),
-        ),
-        Padding(
+        )),
+        SheetHeader(child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(children: [
             const SizedBox(width: 48),
@@ -3504,7 +3470,7 @@ class _PlaybackHistorySheetBodyState extends State<_PlaybackHistoryBody>
                   : null,
             ),
           ]),
-        ),
+        )),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: TabBar(
@@ -3643,9 +3609,9 @@ class _PlaybackHistorySheetBodyState extends State<_PlaybackHistoryBody>
             below: link(older),
             onTap: widget.isActive
                 ? () {
-                    widget.player.seekTo(
-                      Duration(seconds: event.positionSeconds.round()),
-                    );
+                    JumpUndo.around(() => widget.player.seekTo(
+                          Duration(seconds: event.positionSeconds.round()),
+                        ));
                     Navigator.pop(futureContext);
                     showOverlayToast(
                       widget.parentCtx,

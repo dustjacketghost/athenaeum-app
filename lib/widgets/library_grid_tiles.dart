@@ -19,9 +19,12 @@ import '../services/download_service.dart';
 import '../services/ebook_cache.dart';
 import 'absorbing_shared.dart';
 import 'book_detail_sheet.dart';
+import 'book_details_card.dart';
 import 'books_sheet_shared.dart' show coverGridTextScale, coverGridDecodeWidth;
 import 'episode_list_sheet.dart';
 import 'hover_cover_actions.dart';
+import 'library_list_row.dart';
+import '../utils/duration_format.dart';
 import '../services/upcoming_releases_service.dart';
 import 'series_books_sheet.dart';
 import 'author_books_sheet.dart';
@@ -44,8 +47,12 @@ class GridBookTile extends StatefulWidget {
   final bool selected;
   final VoidCallback? onSelectionToggle;
 
+  /// Drawn as a list row instead of a cover tile.
+  final bool row;
+
   const GridBookTile({
     super.key,
+    this.row = false,
     required this.item,
     this.coverAspectRatio = 1.0,
     this.sequenceBadge,
@@ -115,6 +122,9 @@ class _GridBookTileState extends State<GridBookTile> {
         !lib.isOffline &&
         isDesktopWorkspace(context) &&
         (context.watch<AuthProvider?>()?.canUpdateMetadata ?? false);
+    Widget picture() => coverUrl != null
+        ? _blurCover(coverUrl, lib.mediaHeaders, cs, widget.coverAspectRatio, title, author)
+        : CoverPlaceholder(title: title, author: author);
     // Desktop hover actions. Once select mode is on the tile draws its own
     // check, so the hover circle is only the way in: clicking it starts
     // select mode with this book picked, like the home rows.
@@ -125,6 +135,7 @@ class _GridBookTileState extends State<GridBookTile> {
       editItemId: canEdit && !widget.selectionMode ? itemId : null,
       selectionMode: widget.selectionMode,
       onSelectionToggle: widget.selectionMode ? null : widget.onSelectionToggle,
+      row: widget.row,
       child: GestureDetector(
       // opaque so taps on the blank space below the title (the tile's tall
       // aspect ratio leaves a gap when the Column children stop short)
@@ -154,7 +165,30 @@ class _GridBookTileState extends State<GridBookTile> {
               !lib.isPodcastLibrary)
           ? () => showQuickActionsSheet(context, itemId, initialItem: widget.item)
           : null,
-      child: Column(
+      child: widget.row ? LibraryListRow(
+        cover: AspectRatio(
+          aspectRatio: widget.coverAspectRatio,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: CoverOrigin(item: widget.item, radius: 8, cover: picture(), child: picture()),
+          ),
+        ),
+        title: title,
+        subtitle: author,
+        cells: [
+          (text: metadata['seriesName'] as String? ?? '', flex: 3, from: 620),
+          (text: metadata['narratorName'] as String? ?? '', flex: 3, from: 860),
+        ],
+        trailing: lib.isPodcastLibrary
+            ? (unfinishedCount > 0 ? l.episodeListEpisodeCount(unfinishedCount) : '')
+            : (((media['duration'] as num?)?.toDouble() ?? 0) > 0
+                ? formatHm((media['duration'] as num).toDouble())
+                : ''),
+        progress: progress,
+        finished: isFinished,
+        selectionMode: widget.selectionMode,
+        selected: widget.selected,
+      ) : Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Cover
@@ -162,13 +196,14 @@ class _GridBookTileState extends State<GridBookTile> {
             aspectRatio: widget.coverAspectRatio,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: Stack(
+              child: CoverOrigin(
+                item: widget.item,
+                radius: 10,
+                cover: picture(),
+                child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  // Cover image
-                  coverUrl != null
-                      ? _blurCover(coverUrl, lib.mediaHeaders, cs, widget.coverAspectRatio, title, author)
-                      : CoverPlaceholder(title: title, author: author),
+                  picture(),
 
                   // Progress bar at bottom of cover
                   if (progress > 0 && !isFinished)
@@ -315,6 +350,7 @@ class _GridBookTileState extends State<GridBookTile> {
                     ),
                   ],
                 ],
+                ),
               ),
             ),
           ),
@@ -416,6 +452,30 @@ class _GridBookTileState extends State<GridBookTile> {
   }
 }
 
+Widget _rowCover(BuildContext context, String? url, double aspectRatio, String title) {
+  final placeholder = CoverPlaceholder(title: title);
+  return AspectRatio(
+    aspectRatio: aspectRatio,
+    child: CoverOrigin.pile(pile: 1, decodeWidth: 160, radius: 8, child: ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: url == null
+          ? placeholder
+          : isLocalFilePath(url)
+              ? Image.file(File(url), fit: BoxFit.cover, cacheWidth: 160,
+                  errorBuilder: (_, __, ___) => placeholder)
+              : CachedNetworkImage(
+                  imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
+                  imageUrl: url,
+                  fit: BoxFit.cover,
+                  httpHeaders: context.read<LibraryProvider>().mediaHeaders,
+                  memCacheWidth: 160,
+                  placeholder: (_, __) => placeholder,
+                  errorWidget: (_, __, ___) => placeholder,
+                ),
+    )),
+  );
+}
+
 // ═══════════════════════════════════════════════════════════════
 // Stacked cover art for series tiles
 // Shows up to 3 covers offset behind each other.
@@ -451,7 +511,7 @@ class _StackedCovers extends StatelessWidget {
 
     return AspectRatio(
       aspectRatio: coverAspectRatio,
-      child: RepaintBoundary(
+      child: CoverOrigin.pile(pile: count, decodeWidth: coverGridDecodeWidth(context), child: RepaintBoundary(
         child: Stack(
         children: [
           // Back covers (furthest back first so front paints on top). Drop
@@ -543,7 +603,7 @@ class _StackedCovers extends StatelessWidget {
           ),
         ],
       ),
-      ),
+      )),
     );
   }
 
@@ -579,8 +639,10 @@ class _StackedCovers extends StatelessWidget {
 class GridSeriesTile extends StatelessWidget {
   final Map<String, dynamic> item;
   final double coverAspectRatio;
+  final bool row;
   const GridSeriesTile({
     super.key,
+    this.row = false,
     required this.item,
     this.coverAspectRatio = 1.0,
   });
@@ -646,7 +708,14 @@ class GridSeriesTile extends StatelessWidget {
       onLongPress: seriesId.isNotEmpty
           ? () => showSeriesScanMenu(context, seriesId, seriesName)
           : null,
-      child: Column(
+      child: row ? LibraryListRow(
+        cover: _rowCover(context, coverUrls.firstOrNull, coverAspectRatio, seriesName),
+        title: seriesName,
+        subtitle: author,
+        trailing: l.seriesBooksBookCount(numBooks),
+        progress: seriesProgress,
+        finished: itemIds.isNotEmpty && finished == itemIds.length,
+      ) : Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _StackedCovers(
@@ -694,8 +763,10 @@ class GridSeriesTileDirect extends StatelessWidget {
   final Map<String, dynamic> series;
   final double coverAspectRatio;
   final String? parentSeriesId;
+  final bool row;
   const GridSeriesTileDirect({
     super.key,
+    this.row = false,
     required this.series,
     this.coverAspectRatio = 1.0,
     this.parentSeriesId,
@@ -774,7 +845,14 @@ class GridSeriesTileDirect extends StatelessWidget {
           parentSeriesId: parentSeriesId,
         );
       },
-      child: Column(
+      child: row ? LibraryListRow(
+        cover: _rowCover(context, coverUrls.firstOrNull, coverAspectRatio, seriesName),
+        title: seriesName,
+        subtitle: author,
+        trailing: l.seriesBooksBookCount(numBooks),
+        progress: seriesProgress,
+        finished: itemIds.isNotEmpty && finished == itemIds.length,
+      ) : Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _StackedCovers(
@@ -826,9 +904,11 @@ class GridListTile extends StatelessWidget {
   final bool isSmartScope;
   final double coverAspectRatio;
   final VoidCallback onTap;
+  final bool row;
 
   const GridListTile({
     super.key,
+    this.row = false,
     required this.name,
     required this.bookIds,
     required this.count,
@@ -863,7 +943,17 @@ class GridListTile extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Column(
+      child: row ? LibraryListRow(
+        cover: _rowCover(context, coverUrls.firstOrNull, coverAspectRatio, name),
+        title: name,
+        trailing: isPlaylist
+            ? l.playlistDetailItemCount(count)
+            : isSmartScope
+                ? l.smartScopeBookCount(count)
+                : l.collectionDetailBookCount(count),
+        progress: progress,
+        finished: bookIds.isNotEmpty && finished == bookIds.length,
+      ) : Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Stack(children: [
@@ -944,8 +1034,10 @@ class GridAuthorTile extends StatelessWidget {
   final bool isSelected;
   final bool isMatching;
   final VoidCallback? onSelectionToggle;
+  final bool row;
   const GridAuthorTile({
     super.key,
+    this.row = false,
     required this.author,
     this.selectionMode = false,
     this.isSelected = false,
@@ -976,6 +1068,19 @@ class GridAuthorTile extends StatelessWidget {
     }
 
     final headers = lib.mediaHeaders;
+    Widget face() => ColoredBox(
+          color: cs.surfaceContainerHighest,
+          child: imageUrl == null
+              ? _placeholder(cs)
+              : CachedNetworkImage(
+                  imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
+                  imageUrl: imageUrl,
+                  fit: BoxFit.cover,
+                  httpHeaders: headers,
+                  placeholder: (_, __) => _placeholder(cs),
+                  errorWidget: (_, __, ___) => _placeholder(cs),
+                ),
+        );
 
     return Semantics(
       selected: selectionMode ? isSelected : null,
@@ -991,12 +1096,41 @@ class GridAuthorTile extends StatelessWidget {
         }
       },
       onLongPress: onSelectionToggle,
-      child: Column(
+      child: row ? LibraryListRow(
+        cover: CoverOrigin(round: true, cover: face(), child: ClipOval(
+          child: SizedBox.square(
+            dimension: 48,
+            child: ColoredBox(
+              color: cs.surfaceContainerHighest,
+              child: isMatching
+                  ? const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: AdaptiveSpinner(strokeWidth: 2),
+                    )
+                  : imageUrl == null
+                      ? _placeholder(cs, size: 22)
+                      : CachedNetworkImage(
+                          imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
+                          imageUrl: imageUrl,
+                          fit: BoxFit.cover,
+                          httpHeaders: headers,
+                          memCacheWidth: 160,
+                          placeholder: (_, __) => _placeholder(cs, size: 22),
+                          errorWidget: (_, __, ___) => _placeholder(cs, size: 22),
+                        ),
+            ),
+          ),
+        )),
+        title: name,
+        trailing: numBooks > 0 ? l.seriesBooksBookCount(numBooks) : '',
+        selectionMode: selectionMode,
+        selected: isSelected,
+      ) : Column(
         children: [
           // Circular avatar
           AspectRatio(
             aspectRatio: 1,
-            child: Stack(
+            child: CoverOrigin(round: true, cover: face(), child: Stack(
               fit: StackFit.expand,
               clipBehavior: Clip.none,
               children: [
@@ -1088,7 +1222,7 @@ class GridAuthorTile extends StatelessWidget {
                     ),
                   ),
               ],
-            ),
+            )),
           ),
           const SizedBox(height: 5),
           Text(
@@ -1108,10 +1242,10 @@ class GridAuthorTile extends StatelessWidget {
     );
   }
 
-  Widget _placeholder(ColorScheme cs) {
+  Widget _placeholder(ColorScheme cs, {double size = 32}) {
     return Center(
       child: Icon(Icons.person_rounded,
-          size: 32, color: cs.onSurfaceVariant.withValues(alpha: 0.4)),
+          size: size, color: cs.onSurfaceVariant.withValues(alpha: 0.4)),
     );
   }
 }

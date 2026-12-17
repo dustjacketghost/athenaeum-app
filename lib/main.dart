@@ -33,6 +33,7 @@ import 'services/download_service.dart';
 import 'services/progress_sync_service.dart';
 import 'services/local_session_service.dart';
 import 'services/notification_cover.dart';
+import 'services/metadata_override_service.dart';
 import 'services/equalizer_service.dart';
 import 'services/sleep_timer_service.dart';
 import 'services/settings_sync_service.dart';
@@ -45,8 +46,12 @@ import 'services/episode_notification_service.dart';
 import 'services/home_widget_service.dart';
 import 'services/siri_service.dart';
 import 'services/narrated_books.dart';
+import 'services/read_along_files.dart';
 import 'services/read_listen_sync.dart';
 import 'services/window_backdrop.dart';
+import 'widgets/edge_swipe_guard.dart';
+import 'widgets/reader_frame.dart';
+import 'widgets/tap_spot.dart';
 import 'widgets/mini_player_view.dart';
 import 'widgets/click_cursor_host.dart';
 import 'services/windows_media_controls.dart';
@@ -155,7 +160,7 @@ final ValueNotifier<bool> trueCoverColorsNotifier = ValueNotifier(false);
 
 /// Whether to trust all certificates (for self-signed / custom CA setups).
 /// Checked dynamically by [_CertOverrides] when any HttpClient is created.
-bool trustAllCerts = false;
+final ValueNotifier<bool> trustAllCertsNotifier = ValueNotifier(false);
 
 /// Keeps iOS from freezing the app halfway through a token refresh, which
 /// loses the new pair and signs the user out later (GH #501).
@@ -183,24 +188,24 @@ void _wireIosRefreshGuard() {
 /// Allows Dart's HTTP stack to trust user-installed / self-signed certificates.
 /// Android's network_security_config.xml only covers the native layer; Dart's
 /// BoringSSL ignores it, so we override badCertificateCallback globally.
-/// Installed once at startup; checks [trustAllCerts] at HttpClient creation time
+/// Installed once at startup; checks [trustAllCertsNotifier] at HttpClient creation time
 /// so that CachedNetworkImage / flutter_cache_manager pick up the setting.
 class _CertOverrides extends HttpOverrides {
   @override
   HttpClient createHttpClient(SecurityContext? context) {
     final client = super.createHttpClient(context);
     // Always install the callback so it works even for HttpClient instances
-    // created before trustAllCerts is loaded from SharedPreferences.
+    // created before the setting is loaded from SharedPreferences.
     // flutter_cache_manager (CachedNetworkImage) caches its HttpClient, so
     // checking the flag at validation time (not creation time) is essential.
-    client.badCertificateCallback = (_, __, ___) => trustAllCerts;
+    client.badCertificateCallback = (_, __, ___) => trustAllCertsNotifier.value;
     return client;
   }
 }
 
 /// Enable or disable the global trust-all-certs override.
 void applyTrustAllCerts(bool enabled) {
-  trustAllCerts = enabled;
+  trustAllCertsNotifier.value = enabled;
 }
 
 /// Global navigator key so non-widget code (e.g. app-icon shortcut handlers)
@@ -304,6 +309,7 @@ void main(List<String> args) async {
   if (runWebViewTitleBarWidget(args)) return;
   if (!AppPlatform.isWeb) HttpOverrides.global = _CertOverrides();
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
+  TapSpot.listen();
   if (AppPlatform.isAndroid) widgetsBinding.addObserver(_WallpaperWatch());
   // A right click opens the app's own menus, as it does on Windows.
   if (AppPlatform.isWeb) unawaited(BrowserContextMenu.disableContextMenu());
@@ -324,7 +330,7 @@ void main(List<String> args) async {
   ApiService.pageReadElsewhere = NarrationService.pageReadElsewhere;
   if (AppPlatform.isIOS) _wireIosRefreshGuard();
   try {
-    await NarratedBooks.load().timeout(const Duration(seconds: 2));
+    await Future.wait([NarratedBooks.load(), ReadAlongFiles.load()]).timeout(const Duration(seconds: 2));
   } catch (_) {}
   final setupLinkStream = AppPlatform.lacksPhonePlugins ? null : AppLinks().uriLinkStream;
 
@@ -400,7 +406,7 @@ void main(List<String> args) async {
 
   // Trust user-installed / self-signed certificates if the user opted in
   try {
-    trustAllCerts = await PlayerSettings.getTrustAllCerts();
+    applyTrustAllCerts(await PlayerSettings.getTrustAllCerts());
   } catch (_) {}
 
   // Capture Flutter framework errors (widget build failures, etc.)
@@ -645,7 +651,9 @@ class AbsorbApp extends StatelessWidget {
                           )
                       : AppPlatform.isWeb
                           ? (context, child) => WebMiniHost(child: ClickCursorHost(child: child!))
-                          : null,
+                          : AppPlatform.isAndroid
+                              ? (context, child) => EdgeSwipeGuard(child: child!)
+                              : null,
               locale: overrideLocale,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
@@ -820,7 +828,7 @@ class AbsorbApp extends StatelessWidget {
                 ),
                 pageTransitionsTheme: pageTransition,
               ),
-              home: AuthGate(setupLinkStream: setupLinkStream),
+              home: KeepInsets(child: AuthGate(setupLinkStream: setupLinkStream)),
             );
       },
     );
@@ -1078,6 +1086,9 @@ class _AuthGateState extends State<AuthGate> {
     if (!AppPlatform.lacksPhonePlugins) {
       AudioPlayerService.onColdStartPlayRequested =
           HomeWidgetService().resumeLastPlayedIfAvailable;
+      if (AppPlatform.isAndroid) {
+        unawaited(AudioPlayerService.handler?.offerPausedIfCarBrowsed());
+      }
       // A headset press may have cold-launched this process into the background
       // with the native core already playing - adopt that audio now rather than
       // leaving the lock screen blank until the next press.
@@ -1111,6 +1122,7 @@ class _AuthGateState extends State<AuthGate> {
       await ProgressSyncService().migrateOrphanStreamingTime();
       await LocalSessionService().init();
       unawaited(NotificationCover.init());
+      await MetadataOverrideService().loadAll();
       if (!AppPlatform.lacksPhonePlugins) await EqualizerService().init();
       await SleepTimerService().loadAutoSleepSettings();
       // Watch for settings changes and pull the synced copy on the way in.

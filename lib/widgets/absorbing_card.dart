@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/scheduler.dart' show Ticker, TickerCallback;
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
@@ -23,24 +23,38 @@ import 'ebook_router.dart';
 import 'overlay_toast.dart';
 import '../services/ebook_cache.dart';
 import '../services/find_in_ebook.dart';
+import '../services/book_words.dart';
+import '../services/narration_service.dart';
 import '../stacks/listening/listening_spot.dart';
 import '../services/lyrics_service.dart';
+import '../services/transcript_line_store.dart';
 import 'lyrics_overlay.dart';
+import 'card_words.dart';
+import 'fold_away.dart';
+import 'reader_frame.dart';
 import 'card_edge_progress_bar.dart';
 import 'cover_pattern.dart';
 import 'card_progress_bar.dart';
 import '../services/native_tab_bar.dart';
 import 'card_playback_controls.dart';
 import 'card_buttons.dart';
-import 'card_chapters_sheet.dart';
 import 'expressive.dart';
 import 'tonal_book_theme.dart';
 import '../services/chromecast_service.dart';
+import '../services/jump_undo.dart';
+import 'jump_undo_slot.dart';
 import '../main.dart' show colorSourceNotifier, useColorEverywhereNotifier, manualSeedNotifier, manualColorScheme, trueCoverColorsNotifier;
 import '../utils/app_platform.dart';
 import '../utils/desktop_workspace.dart';
 import 'stable_cached_network_image.dart';
+import 'book_detail_sheet.dart';
+import 'book_details_card.dart';
+import 'episode_detail_sheet.dart';
+import '../services/metadata_override_service.dart';
+import '../services/whole_books.dart';
+import 'provider_logo.dart';
 import '../utils/local_path.dart';
+import '../utils/phone_sideways.dart';
 
 /// [fullScreen] is a card shown as the full player on its own, for a book
 /// with no card on the Absorbing page to grow out of.
@@ -81,18 +95,35 @@ class AbsorbingCard extends StatefulWidget {
   /// A copy shown in Settings to look at, not the book's card on the
   /// Absorbing page: it never stands in for that one.
   final bool preview;
+
+  /// The chapters this card would list, for a page that shows them in a
+  /// panel of its own. Called again whenever they change.
+  final ValueChanged<AbsorbingChapterData>? onChapterDataChanged;
+
   const AbsorbingCard({
     super.key,
     required this.item,
     required this.player,
     this.presentation = AbsorbingCardPresentation.card,
     this.preview = false,
+    this.onChapterDataChanged,
   });
 
   @override
   State<AbsorbingCard> createState() => AbsorbingCardState();
 
   static final Map<String, AbsorbingCardState> _shown = {};
+  static final Set<AbsorbingCardState> _all = {};
+
+  /// The player card for this, if one can be seen.
+  static AbsorbingCardState? facing(String itemId, String? episodeId) {
+    for (final card in _all) {
+      if (card._itemId != itemId || card.widget.preview || card._fullScreen) continue;
+      if (episodeId != null && card._playsEpisode != episodeId) continue;
+      if (card.faceRect != null) return card;
+    }
+    return null;
+  }
 
   /// This book's card grown into the full player, when the card is on
   /// screen. Null otherwise; then [fullScreenRoute] slides it up instead.
@@ -134,7 +165,7 @@ class AbsorbingCard extends StatefulWidget {
 
 class AbsorbingCardState extends State<AbsorbingCard>
     with AutomaticKeepAliveClientMixin, SingleTickerProviderStateMixin
-    implements MiniStandby, PopupCoverSource {
+    implements MiniStandby, PopupCoverSource, TurnsOver {
   ColorScheme? _rawCoverScheme;
   Brightness? _coverBrightness; // brightness used to generate _coverScheme
   bool? _coverTrue; // the True cover colors setting it was made with
@@ -218,7 +249,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
   /// what the desktop player has unless pills are picked, and what a phone
   /// has once round is picked.
   bool get _roundButtons {
-    if (glassCard || AppPlatform.isTv) return false;
+    if (AppPlatform.isTv) return false;
     if (_buttonShape.isEmpty) return widget.presentation == AbsorbingCardPresentation.desktop;
     return _buttonShape == 'round';
   }
@@ -235,14 +266,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
   final ValueNotifier<bool> _edgeBarExpanded = ValueNotifier(false);
   final FocusNode _tvPlayFocus = FocusNode(debugLabel: 'card play');
   String? _lastRenderLogSig;
-  bool _chapterPopupOpen = false;
-  Rect? _chapterPopupRect;
-  Size? _chapterPopupSize;
-  ScrollController? _chapterPopupScroll;
-  final _desktopStackKey = GlobalKey();
-  final _chapterBarKey = GlobalKey();
-  final _chapterPopupGroup = Object();
-  final _chapterPopupFocus = FocusNode(debugLabel: 'chapter list');
+  int? _lastChapterDataSignature;
 
   @override
   bool get wantKeepAlive => true;
@@ -289,6 +313,15 @@ class AbsorbingCardState extends State<AbsorbingCard>
   }
   bool get _isPlaybackActive => _isActive || _isCastingThis;
   bool get _isPodcastEpisode => _isActive && widget.player.currentEpisodeId != null;
+
+  /// What the episode on this card is called. Null on a book's card.
+  String? get _episodeName {
+    if (_episodeId == null && !_isPodcastEpisode) return null;
+    final playing = _isActive ? widget.player.currentEpisodeTitle?.trim() ?? '' : '';
+    if (playing.isNotEmpty) return playing;
+    final own = (_recentEpisode?['title'] as String?)?.trim() ?? '';
+    return own.isNotEmpty ? own : null;
+  }
 
   String get _itemKey => _episodeId == null ? _itemId : '$_itemId-${_episodeId!}';
 
@@ -337,142 +370,36 @@ class AbsorbingCardState extends State<AbsorbingCard>
     );
   }
 
-  static const _chapterPopupHeader = 40.0;
-
-  /// Where the chapter list goes: over the chapter bar, as tall as its rows
-  /// need and the room above the bar allows. Null when there is too little
-  /// room for it to be worth opening there.
-  Rect? _measureChapterPopup(int count) {
-    final stack = _desktopStackKey.currentContext?.findRenderObject() as RenderBox?;
-    final bar = _chapterBarKey.currentContext?.findRenderObject() as RenderBox?;
-    if (stack == null || bar == null || !stack.hasSize || !bar.hasSize) return null;
-    final corner = bar.localToGlobal(Offset.zero, ancestor: stack);
-    const gap = 8.0;
-    const inset = 24.0;
-    final room = corner.dy - gap - 4;
-    final want = _chapterPopupHeader + 8 + count * CardChaptersList.rowHeight;
-    final height = math.min(math.min(want, 480.0), room);
-    if (height < want && height < 150) return null;
-    return Rect.fromLTWH(corner.dx + inset, corner.dy - gap - height, bar.size.width - inset * 2, height);
-  }
-
-  void _toggleChapterPopup(Color accent, TextTheme tt) {
-    if (_chapterPopupOpen) {
-      _closeChapterPopup();
-      return;
-    }
+  /// Hands the page this card's chapters when they are not the ones it was
+  /// last given. While the book plays the list follows the player itself, so
+  /// the position only counts for a book that is not playing, and then only
+  /// as far as which chapter it is in.
+  void _publishChapterData() {
+    final callback = widget.onChapterDataChanged;
+    if (callback == null) return;
     final data = _chapterData();
-    if (data.chapters.isEmpty) return;
-    final rect = _measureChapterPopup(data.chapters.length);
-    final stack = _desktopStackKey.currentContext?.findRenderObject() as RenderBox?;
-    if (rect == null || stack == null) {
-      _makeActions().showChapters(context, accent, tt);
-      return;
-    }
-    final row = CardChaptersList.rowHeight;
-    final listHeight = rect.height - _chapterPopupHeader;
-    final furthest = math.max(0.0, data.chapters.length * row - listHeight);
-    final current = _currentChapterIndex();
-    _chapterPopupScroll?.dispose();
-    _chapterPopupScroll = ScrollController(
-      initialScrollOffset: ((current - 1) * row).clamp(0.0, furthest).toDouble(),
+    final restingChapter = data.isPlaybackActive
+        ? null
+        : data.chapters.indexWhere((chapter) =>
+            chapter is Map &&
+            data.currentPosition >= ((chapter['start'] as num?)?.toDouble() ?? 0) &&
+            data.currentPosition < ((chapter['end'] as num?)?.toDouble() ?? 0));
+    final signature = Object.hash(
+      restingChapter,
+      data.itemKey,
+      Object.hashAll(data.chapters.map((chapter) => chapter is Map
+          ? Object.hash(chapter['title'], chapter['start'], chapter['end'])
+          : chapter.hashCode)),
+      data.totalDuration,
+      data.isPlaybackActive,
+      data.isCastingThis,
+      data.displaySpeed,
     );
-    setState(() {
-      _chapterPopupOpen = true;
-      _chapterPopupRect = rect;
-      _chapterPopupSize = stack.size;
-    });
+    if (signature == _lastChapterDataSignature) return;
+    _lastChapterDataSignature = signature;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _chapterPopupOpen) _chapterPopupFocus.requestFocus();
+      if (mounted && _itemKey == data.itemKey) callback(data);
     });
-  }
-
-  void _closeChapterPopup() {
-    if (!_chapterPopupOpen) return;
-    if (!mounted) {
-      _chapterPopupOpen = false;
-      return;
-    }
-    setState(() {
-      _chapterPopupOpen = false;
-      _chapterPopupRect = null;
-    });
-  }
-
-  Widget _chapterPopup(Rect rect, Color accent, ColorScheme cs, TextTheme tt, AppLocalizations l) {
-    final data = _chapterData();
-    // Under the Tonal background the list is drawn in this book's shades,
-    // like the pop-ups that open as sheets.
-    final cover = PopupCover.of(context);
-    if (tonalLook) cs = PopupCover.themeFor(context).colorScheme;
-    return Positioned.fromRect(
-      rect: rect,
-      child: TapRegion(
-        groupId: _chapterPopupGroup,
-        // A box opened from the list, such as the one asking whether to play
-        // from a chapter, is not a click away from it.
-        onTapOutside: (_) {
-          if (ModalRoute.of(context)?.isCurrent ?? true) _closeChapterPopup();
-        },
-        child: Focus(
-          focusNode: _chapterPopupFocus,
-          onKeyEvent: (_, event) {
-            if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
-              _closeChapterPopup();
-              return KeyEventResult.handled;
-            }
-            return KeyEventResult.ignored;
-          },
-          child: Material(
-            key: const ValueKey('desktop-chapter-popup'),
-            color: cs.surfaceContainerHigh,
-            surfaceTintColor: Colors.transparent,
-            elevation: 12,
-            shadowColor: Colors.black.withValues(alpha: 0.5),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.5)),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: PopupCover.wrap(cover, Column(
-              children: [
-                SizedBox(
-                  height: _chapterPopupHeader,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(
-                        l.chaptersCount(data.chapters.length),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant),
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: CardChaptersList(
-                    accent: accent,
-                    chapters: data.chapters,
-                    totalDuration: data.totalDuration,
-                    currentPosition: data.currentPosition,
-                    isPlaybackActive: data.isPlaybackActive,
-                    isCastingThis: data.isCastingThis,
-                    displaySpeed: data.displaySpeed,
-                    player: widget.player,
-                    itemId: data.itemId,
-                    scrollController: _chapterPopupScroll,
-                    plain: true,
-                    onSelected: _closeChapterPopup,
-                  ),
-                ),
-              ],
-            )),
-          ),
-        ),
-      ),
-    );
   }
 
   // For inactive podcast show cards: recentEpisode is embedded in the continue-listening entity
@@ -546,6 +473,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
   @override
   void initState() {
     super.initState();
+    AbsorbingCard._all.add(this);
     // Baseline the server-change tick so only a CHANGE after mount re-fetches
     // (the initial fill is handled by _fetchChaptersIfNeeded below).
     _lastSeenUpdatedAt = context.read<LibraryProvider>().itemUpdatedAt(_itemId);
@@ -556,6 +484,14 @@ class AbsorbingCardState extends State<AbsorbingCard>
     DownloadService().addListener(_onDownloadChanged);
     PlayerSettings.settingsChanged.addListener(_reloadButtonOrder);
     NativeTabBar.active.addListener(_onLookChanged);
+    LyricsService.instance.addListener(_onWords);
+    if (_wantsWords) {
+      _wordsUp = true;
+      _wordsTurn.value = 1;
+    }
+    _wordsTurn.addStatusListener((s) => _moving(_wordsTurn, s.isAnimating));
+    _grow.addStatusListener((s) => _moving(_grow, s.isAnimating));
+    turning.addListener(_onTurning);
     _colorSettings.addListener(_onColorSettings);
     _reloadButtonOrder();
     if (AppPlatform.isTv && _fullScreen) {
@@ -675,7 +611,11 @@ class AbsorbingCardState extends State<AbsorbingCard>
   Future<void> _fetchChaptersIfNeeded() async {
     // Skip when the inline item already has both chapters and ebookFile
     final inlineEbook = _media['ebookFile'] as Map<String, dynamic>?;
-    if (_chapters.isNotEmpty && inlineEbook != null) return;
+    final complete = _chapters.isNotEmpty && inlineEbook != null;
+    // The back of the card wants the rest of the book too, or its details
+    // would change shape as they are turned to.
+    final wholeKey = _episodeId == null ? _itemId : '$_itemId-$_episodeId';
+    if (complete && WholeBooks.of(context.read<AuthProvider>(), wholeKey) != null) return;
     // Fetch full item to fill in whatever's missing
     final auth = context.read<AuthProvider>();
     final api = auth.apiService;
@@ -684,6 +624,27 @@ class AbsorbingCardState extends State<AbsorbingCard>
       final fullItem = await api.getLibraryItem(_itemId);
       if (fullItem != null && mounted) {
         final media = fullItem['media'] as Map<String, dynamic>? ?? {};
+        if (_episodeId == null) {
+          final id = _itemId;
+          final edits = MetadataOverrideService();
+          unawaited(edits.get(id).then((own) =>
+              WholeBooks.keep(auth, id, own == null ? fullItem : edits.applyOverrides(fullItem, own))));
+          ProviderLogo.warm(api.baseUrl, api.mediaHeaders, fullItem);
+        } else {
+          // A show can have thousands of episodes; only this one is kept.
+          final id = _episodeId;
+          WholeBooks.keep(auth, wholeKey, {
+            ...fullItem,
+            'media': {
+              ...media,
+              'episodes': [
+                for (final e in media['episodes'] as List<dynamic>? ?? const [])
+                  if (e is Map && e['id'] == id) e,
+              ],
+            },
+          });
+        }
+        if (complete) return;
         // Cache ebookFile if the inline item didn't have it. resolveEbookFile
         // also covers supplementary-only books (audiobooks-only libraries
         // never set media.ebookFile).
@@ -834,8 +795,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
       _coverPaletteColor = null;
       _paletteFor = null;
       _lastChapterIdx = -1;
-      _chapterPopupOpen = false;
-      _chapterPopupRect = null;
+      _lastChapterDataSignature = null;
       _lastSeenUpdatedAt = context.read<LibraryProvider>().itemUpdatedAt(_itemId);
       _fetchChaptersIfNeeded();
       // The per-show speed is item state too - without this, a card recycled
@@ -876,12 +836,21 @@ class AbsorbingCardState extends State<AbsorbingCard>
   @override
   void dispose() {
     if (identical(MiniWindow.standby, this)) MiniWindow.standby = null;
+    AbsorbingCard._all.remove(this);
     _unregisterShown();
     _removeGrowEntry();
     _tvPlayFocus.dispose();
-    _chapterPopupFocus.dispose();
-    _chapterPopupScroll?.dispose();
     _grow.dispose();
+    LyricsService.instance.removeListener(_onWords);
+    _turn?.removeStatusListener(_onTurnStatus);
+    final movers = [_wordsTurn, _grow, turning, _bodyKey];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final m in movers) {
+        LyricsService.instance.setCardMoving(m, false);
+      }
+    });
+    _words.dispose();
+    _wordsTurn.dispose();
     _liftTick.dispose();
     widget.player.removeListener(_onPlaybackMoved);
     PlayerSettings.settingsChanged.removeListener(_reloadButtonOrder);
@@ -908,6 +877,28 @@ class AbsorbingCardState extends State<AbsorbingCard>
   /// so the chapters or sleep timer of a book that isn't playing match it.
   @override
   Color? get popupCover => _coverPaletteColor;
+
+  ThemeData? _ownTheme;
+  ThemeData? _ownThemeFrom;
+  Color? _ownThemeCover;
+  bool? _ownThemeTrue;
+
+  /// The theme the card's parts read. Under the Tonal style that is the
+  /// card's own book in Tonal shades, so a card that is not the playing book
+  /// does not borrow the playing book's color for its bars and buttons.
+  ThemeData _cardTheme(ThemeData theme) {
+    final cover = _coverPaletteColor;
+    if (cover == null || !tonalLook || _pickedColorEverywhere) return theme;
+    final trueColors = trueCoverColorsNotifier.value;
+    final own = _ownTheme;
+    if (own != null && identical(theme, _ownThemeFrom) && cover == _ownThemeCover && trueColors == _ownThemeTrue) {
+      return own;
+    }
+    _ownThemeFrom = theme;
+    _ownThemeCover = cover;
+    _ownThemeTrue = trueColors;
+    return _ownTheme = tonalBookThemeData(theme, cover);
+  }
 
   Color? get _backgroundCoverColor {
     if (PlayerSettings.einkMode) return null;
@@ -1129,6 +1120,185 @@ class AbsorbingCardState extends State<AbsorbingCard>
   String get _lyricsKey =>
       _episodeId != null ? '$_itemId-$_episodeId' : _itemId;
 
+  // With the words up the cover makes way for them, the buttons fold into
+  // More and the controls move down: 0 as the cover, 1 as the words.
+  late final AnimationController _wordsTurn = AnimationController(
+    vsync: const _UnpausedTicks(),
+    duration: const Duration(milliseconds: 640),
+    reverseDuration: const Duration(milliseconds: 560),
+  );
+  late final CurvedAnimation _words = CurvedAnimation(
+    parent: _wordsTurn,
+    curve: Curves.easeInOutCubic,
+  );
+  bool _wordsUp = false;
+
+  /// Has the words keep still while [what] is moving this card.
+  void _moving(Object what, bool on) => LyricsService.instance.setCardMoving(what, on);
+
+  Animation<double>? _turn;
+  void _onTurning() {
+    _turn?.removeStatusListener(_onTurnStatus);
+    _turn = turning.value?.animation?..addStatusListener(_onTurnStatus);
+    _moving(turning, _turn?.status.isAnimating ?? false);
+  }
+
+  void _onTurnStatus(AnimationStatus s) => _moving(turning, s.isAnimating);
+
+  final FoldedHeight _foldedButtons = FoldedHeight();
+
+  /// Wider than tall, the controls have a side of their own that the words
+  /// take nothing from, so the buttons stay where they are.
+  bool _sideBySide = false;
+
+  Animation<double> get _buttonsFold => _sideBySide ? kAlwaysDismissedAnimation : _words;
+
+  bool _buttonShown(String id) => _buttonOrder.take(_visibleButtonCount).contains(id);
+
+  bool get _wantsWords =>
+      widget.presentation != AbsorbingCardPresentation.desktop &&
+      LyricsService.instance.coversArtFor(_lyricsKey) &&
+      !LyricsService.instance.readerOwns;
+
+  void _onWords() {
+    if (!mounted || _wantsWords == _wordsUp) return;
+    setState(() => _wordsUp = !_wordsUp);
+    if (PlayerSettings.einkMode || MediaQuery.disableAnimationsOf(context)) {
+      _wordsTurn.value = _wordsUp ? 1 : 0;
+    } else if (_wordsUp) {
+      // The words are put together first, so nothing is left to do for them
+      // once things start to move.
+      _moving(_wordsTurn, true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _wordsUp) _wordsTurn.forward();
+      });
+    } else {
+      _wordsTurn.reverse();
+      // Turned off again before anything had moved.
+      _moving(_wordsTurn, _wordsTurn.isAnimating);
+    }
+  }
+
+  /// The words of the narrated EPUB [item] comes with, from its details.
+  Future<List<TranscriptLine>?> _bookWords(Map<String, dynamic> item) async {
+    final api = context.read<AuthProvider>().apiService;
+    final id = _itemId, title = _title, inline = _ebookFile;
+    if (api != null && NarrationService.instance.hasReadAlongToLookFor(api, item)) {
+      await NarrationService.instance.findReadAlong(api, item);
+    }
+    final ebookFile = resolveEbookFile(item) ?? await cachedEbookFileFor(id) ?? inline;
+    return ebookFile == null ? null : BookWords.of(api, id, ebookFile, title);
+  }
+
+  /// The cover, or the words where it was. One leaves before the other comes:
+  /// up and down on a tall card, and [across] one that is wider than tall.
+  /// [coverShift] is how far the cover may lean out under the camera.
+  Widget _coverOrWords(Widget cover, ColorScheme cs, {double? grownBy, bool across = false, double coverShift = 0}) =>
+      AnimatedBuilder(
+        animation: _words,
+        child: cover,
+        builder: (context, child) {
+          final v = _words.value.clamp(0.0, 1.0);
+          final art = (1 - v / 0.45).clamp(0.0, 1.0);
+          final words = ((v - 0.45) / 0.55).clamp(0.0, 1.0);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              IgnorePointer(
+                ignoring: v > 0,
+                child: Offstage(
+                  offstage: art == 0,
+                  child: Opacity(
+                    opacity: art,
+                    child: Transform.translate(
+                      offset: Offset(-coverShift - (across ? 90 * (1 - art) : 0), 0),
+                      child: Transform.scale(scale: across ? 0.9 + 0.1 * art : 0.72 + 0.28 * art, child: child),
+                    ),
+                  ),
+                ),
+              ),
+              if (v > 0 || _wordsUp)
+                Opacity(
+                  opacity: words,
+                  child: Transform.translate(
+                    offset: across ? Offset(48 * (1 - words), 0) : Offset(0, 28 * (1 - words)),
+                    child: CardWords(
+                      forKey: _lyricsKey,
+                      ink: cs.onSurface,
+                      surface: cs.surface,
+                      grownBy: grownBy,
+                      onTap: _coverPlayButton
+                          ? () => _isActive ? widget.player.togglePlayPause(fromUi: true) : _startPlayback()
+                          : null,
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      );
+
+  Widget _smallPill(IconData icon, String label, ColorScheme cs, VoidCallback onTap, {Color? accent}) {
+    final ink = accent ?? cs.onSurface.withValues(alpha: 0.54);
+    return Pressable(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        decoration: BoxDecoration(
+          color: accent?.withValues(alpha: 0.15) ?? cs.onSurface.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 18, color: ink),
+          const SizedBox(width: 4),
+          Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: ink)),
+        ]),
+      ),
+    );
+  }
+
+  /// The row left under the controls: More, with the way back to the cover
+  /// and into the book on either side of it while the words are up and the
+  /// buttons for those are folded away.
+  Widget _moreRow(BuildContext context, Color accent, TextTheme tt, ColorScheme cs, AppLocalizations l) {
+    // Pressing its own button again does this too, where that is in view.
+    final coverPill = !_sideBySide || !_buttonShown('lyrics');
+    Widget beside(Widget pill, {required bool left}) => FoldAway(
+          folded: _words,
+          reverse: true,
+          axis: Axis.horizontal,
+          child: Padding(padding: EdgeInsets.only(left: left ? 0 : 8, right: left ? 8 : 0), child: pill),
+        );
+    final row = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (coverPill)
+            beside(_smallPill(Icons.image_rounded, l.cardShowCover, cs, LyricsService.instance.disable), left: true),
+          ListenableBuilder(
+            listenable: ChromecastService(),
+            builder: (context, _) {
+              final casting = ChromecastService().isCasting &&
+                  (_wordsUp && !_sideBySide || !_buttonShown('cast'));
+              return casting
+                  ? _smallPill(Icons.cast_connected_rounded, l.casting, cs, () => _showMoreMenu(context, accent, tt),
+                      accent: accent)
+                  : _smallPill(Icons.more_horiz_rounded, l.more, cs, () => _showMoreMenu(context, accent, tt));
+            },
+          ),
+          if (!_sideBySide && _ebookExt == 'epub' && _episodeId == null)
+            beside(_smallPill(Icons.menu_book_rounded, l.readEbook, cs, _openReadAlong), left: false),
+        ],
+      ),
+    );
+    final padded = Padding(padding: const EdgeInsets.only(top: 6), child: Center(heightFactor: 1, child: row));
+    // With More among the buttons this row is only there for the words.
+    if (_moreInline && !coverPill) return const SizedBox.shrink();
+    return _moreInline ? FoldAway(folded: _words, reverse: true, child: padded) : padded;
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context); // required for AutomaticKeepAliveClientMixin
@@ -1190,6 +1360,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
             ? lib.getEpisodeProgress(_itemId, widget.player.currentEpisodeId!)
             : lib.getProgress(_itemId));
     final chapterIdx = _currentChapterIndex();
+    _publishChapterData();
     final cast = ChromecastService();
     final totalChapters = _isCastingThis ? cast.castingChapters.length : (_isActive ? widget.player.chapters.length : _chapters.length);
     final double bookProgress;
@@ -1381,10 +1552,11 @@ class AbsorbingCardState extends State<AbsorbingCard>
           final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.5);
           // Lifted, it keeps the card's spacing all the way up: switching
           // partway would be a step in the middle of the grow.
-          final compact = _liftCompact ?? cardConstraints.maxHeight < 600 * textScale;
+          final compact = (_turnedSinceLift ? null : _liftCompact) ?? cardConstraints.maxHeight < 600 * textScale;
           // In landscape the card is wider than tall — switch to a two-pane
           // layout with the cover on the left and everything else on the right.
           final wide = cardConstraints.maxWidth > cardConstraints.maxHeight;
+          _sideBySide = wide;
           // The times and the chapter bar sit out at the cover's edges, on the
           // card the same as in the full player.
           final alignG = (wide || desktopPresentation || _rectangleCovers) ? 0.0 : g;
@@ -1397,6 +1569,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
           // the cover would have to shrink to pay for anything more.
           final growG = (wide || desktopPresentation) ? 0.0 : g * (_growCap - 1) / 0.25;
           final gridScale = 1 + 0.25 * growG;
+          final grownBy = !_lifted ? null : wide ? 0.0 : g * (MediaQuery.sizeOf(context).width - _slotWidth);
 
           final statsRow = ValueListenableBuilder<bool>(
                 valueListenable: _edgeBarExpanded,
@@ -1480,15 +1653,19 @@ class AbsorbingCardState extends State<AbsorbingCard>
           // The title and author under the cover, when that is switched on.
           // They take their room from the cover, which ends up a little
           // smaller and higher.
-          final showTitleBlock = _titleUnderCover && !desktopPresentation;
+          final episodeName = _episodeName;
+          // With chapters the bar names the chapter, which leaves an episode's
+          // own name nowhere on the card, so it gets a line even when the
+          // title is switched off.
+          final episodeNameOnly =
+              !_titleUnderCover && episodeName != null && (_chapters.isNotEmpty || totalChapters > 0);
+          final showTitleBlock = (_titleUnderCover || episodeNameOnly) && !desktopPresentation;
           final titleScale = textScale.clamp(1.0, 1.3).toDouble();
-          final titleBlock = showTitleBlock ? 50.0 * titleScale : 0.0;
-          final underCoverEpisode = _episodeId == null
-              ? null
-              : (_isActive ? widget.player.currentEpisodeTitle : _recentEpisode?['title'] as String?);
-          final underCoverTitle =
-              underCoverEpisode?.trim().isNotEmpty == true ? underCoverEpisode! : _title;
-          final underCoverLine = _episodeId != null && _title.trim().isNotEmpty ? _title : _author;
+          final titleBlock = showTitleBlock ? (episodeNameOnly ? 30.0 : 50.0) * titleScale : 0.0;
+          final underCoverTitle = episodeName ?? _title;
+          final underCoverLine = episodeNameOnly
+              ? ''
+              : (episodeName != null && _title.trim().isNotEmpty ? _title : _author);
 
           final coverArea = Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -1499,7 +1676,8 @@ class AbsorbingCardState extends State<AbsorbingCard>
                       final maxW = constraints.maxWidth *
                           (desktopPresentation ? 0.95 : (wide ? 0.85 + 0.1 * g : 0.95));
                       final rawH = constraints.maxHeight.isFinite ? constraints.maxHeight : maxW;
-                      final maxH = (rawH - 24 - titleBlock).clamp(0.0, double.infinity).toDouble();
+                      final statusLine = math.max(24.0, MediaQuery.textScalerOf(context).scale(14) + 8);
+                      final maxH = (rawH - statusLine - titleBlock).clamp(0.0, double.infinity).toDouble();
                       double coverW, coverH;
                       if (_rectangleCovers) {
                         coverW = maxW;
@@ -1575,7 +1753,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
                                 AnimatedBuilder(
                                   animation: LyricsService.instance,
                                   builder: (context, child) =>
-                                      LyricsService.instance
+                                      desktopPresentation && LyricsService.instance
                                               .coversArtFor(_lyricsKey)
                                           ? Offstage(child: child)
                                           : child!,
@@ -1639,7 +1817,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
                                   child: AnimatedBuilder(
                                     animation: LyricsService.instance,
                                     builder: (context, child) =>
-                                        LyricsService.instance
+                                        desktopPresentation && LyricsService.instance
                                                 .coversArtFor(_lyricsKey)
                                             ? Offstage(child: child)
                                             : child!,
@@ -1687,7 +1865,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
                                   ),
                                 )),
                                 // Live transcript (lyrics mode)
-                                LyricsOverlay(
+                                if (desktopPresentation) LyricsOverlay(
                                     compact: true,
                                     forKey: _lyricsKey,
                                     surface: cs.surface,
@@ -1738,6 +1916,25 @@ class AbsorbingCardState extends State<AbsorbingCard>
                   ),
               );
 
+          // The cover makes the room for it, so the buttons stay where they
+          // are while they are being tapped.
+          final coverPane = LayoutBuilder(
+            builder: (context, room) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: desktopPresentation ? coverArea : _coverOrWords(coverArea, cs,
+                    grownBy: grownBy, across: wide, coverShift: wide ? _cameraRoom(context, g).left / 2 * g : 0)),
+                if (room.maxHeight >= 160)
+                  JumpUndoSlot(
+                    itemId: _itemId,
+                    episodeId: _episodeId,
+                    colors: cs,
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+                  ),
+              ],
+            ),
+          );
+
           // The desktop player only draws a chapter bar for a book that
           // lists its chapters.
           final chapterStepsOnBar = _chapterButtonsOnBar &&
@@ -1750,8 +1947,10 @@ class AbsorbingCardState extends State<AbsorbingCard>
                 onTap: !canStepChapter
                     ? null
                     : _isCastingThis
-                        ? (next ? cast.skipToNextChapter : cast.skipToPreviousChapter)
-                        : (next ? widget.player.skipToNextChapter : widget.player.skipToPreviousChapter),
+                        ? () => JumpUndo.around(next ? cast.skipToNextChapter : cast.skipToPreviousChapter,
+                            casting: true)
+                        : () => JumpUndo.around(
+                            next ? widget.player.skipToNextChapter : widget.player.skipToPreviousChapter),
               );
 
           final scrubberBar = Padding(
@@ -1761,18 +1960,24 @@ class AbsorbingCardState extends State<AbsorbingCard>
 
           final controlsRow = Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: CardPlaybackControls(
-                    player: widget.player,
-                    accent: accent,
-                    isActive: _isActive,
-                    isStarting: _isStarting,
-                    onStart: _startPlayback,
-                    itemId: _itemId,
-                    showPlayButton: !_coverPlayButton,
-                    libraryId: _resolveLibraryId(),
-                    playFocusNode: _tvPlayFocus,
-                    grow: growG,
-                    showChapterButtons: !chapterStepsOnBar,
+                  // A play button that lives on the cover moves in between
+                  // the skips while the cover is away.
+                  child: AnimatedBuilder(
+                    animation: _words,
+                    builder: (context, _) => CardPlaybackControls(
+                      player: widget.player,
+                      accent: accent,
+                      isActive: _isActive,
+                      isStarting: _isStarting,
+                      onStart: _startPlayback,
+                      itemId: _itemId,
+                      showPlayButton: !_coverPlayButton || _words.value > 0,
+                      playShown: _coverPlayButton ? _words.value.clamp(0.0, 1.0) : 1,
+                      libraryId: _resolveLibraryId(),
+                      playFocusNode: _tvPlayFocus,
+                      grow: growG,
+                      showChapterButtons: !chapterStepsOnBar,
+                    ),
                   ),
                 );
 
@@ -1790,42 +1995,15 @@ class AbsorbingCardState extends State<AbsorbingCard>
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          ..._buildButtonGrid(accent, tt),
-                          if (!desktopPresentation && !_moreInline && !glassCard) ...[
-                          const SizedBox(height: 6),
-                          Center(
-                            child: ListenableBuilder(
-                              listenable: ChromecastService(),
-                              builder: (context, _) {
-                                final castActive = ChromecastService().isCasting && !_buttonOrder.take(_visibleButtonCount).contains('cast');
-                                return Pressable(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () => _showMoreMenu(context, accent, tt),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                                    decoration: BoxDecoration(
-                                      color: castActive ? accent.withValues(alpha: 0.15) : cs.onSurface.withValues(alpha: 0.08),
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: castActive
-                                          ? [
-                                              Icon(Icons.cast_connected_rounded, size: 18, color: accent),
-                                              const SizedBox(width: 4),
-                                              Text(l.casting, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: accent)),
-                                            ]
-                                          : [
-                                              Icon(Icons.more_horiz_rounded, size: 18, color: cs.onSurface.withValues(alpha: 0.54)),
-                                              const SizedBox(width: 4),
-                                              Text(l.more, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: cs.onSurface.withValues(alpha: 0.54))),
-                                            ],
-                                    ),
-                                  ),
-                                );
-                              },
+                          if (desktopPresentation)
+                            ..._buildButtonGrid(accent, tt)
+                          else ...[
+                            FoldAway(
+                              folded: _buttonsFold,
+                              held: _foldedButtons,
+                              child: Column(mainAxisSize: MainAxisSize.min, children: _buildButtonGrid(accent, tt)),
                             ),
-                          ),
+                            _moreRow(context, accent, tt, cs, l),
                           ],
                           SizedBox(height: compact ? 4 : 8),
                         ],
@@ -1837,10 +2015,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
                 );
 
           if (desktopPresentation) {
-            final episodeTitle = _episodeId == null
-                ? null
-                : (_isActive ? widget.player.currentEpisodeTitle : _recentEpisode?['title'] as String?);
-            final primaryTitle = episodeTitle?.trim().isNotEmpty == true ? episodeTitle! : _title;
+            final primaryTitle = episodeName ?? _title;
             final contextLine = <String>[
               if (_episodeId != null && _title.trim().isNotEmpty) _title,
               if (_author.trim().isNotEmpty) _author,
@@ -1864,33 +2039,25 @@ class AbsorbingCardState extends State<AbsorbingCard>
                 ),
               ),
             );
-            // The chapters button among the actions opens the chapter list
-            // over this bar. The bar itself is for seeking.
             final chapterBar = _chapters.isEmpty
                 ? null
-                : TapRegion(
-                    groupId: _chapterPopupGroup,
-                    child: KeyedSubtree(
-                      key: _chapterBarKey,
-                      child: CardDualProgressBar(
-                        player: widget.player,
-                        accent: accent,
-                        isActive: _isActive,
-                        staticProgress: progress,
-                        staticDuration: _effectiveDuration,
-                        chapters: _chapters,
-                        showBookBar: false,
-                        showChapterBar: true,
-                        chapterName: _chapterName(chapterIdx),
-                        chapterIndex: chapterIdx,
-                        totalChapters: totalChapters,
-                        itemId: _itemId,
-                        compact: compact,
-                        libraryId: _resolveLibraryId(),
-                        chapterLeading: chapterStepsOnBar ? chapterStep(false) : null,
-                        chapterTrailing: chapterStepsOnBar ? chapterStep(true) : null,
-                      ),
-                    ),
+                : CardDualProgressBar(
+                    player: widget.player,
+                    accent: accent,
+                    isActive: _isActive,
+                    staticProgress: progress,
+                    staticDuration: _effectiveDuration,
+                    chapters: _chapters,
+                    showBookBar: false,
+                    showChapterBar: true,
+                    chapterName: _chapterName(chapterIdx),
+                    chapterIndex: chapterIdx,
+                    totalChapters: totalChapters,
+                    itemId: _itemId,
+                    compact: compact,
+                    libraryId: _resolveLibraryId(),
+                    chapterLeading: chapterStepsOnBar ? chapterStep(false) : null,
+                    chapterTrailing: chapterStepsOnBar ? chapterStep(true) : null,
                   );
             final details = Column(
               key: const ValueKey('desktop-player-details'),
@@ -1898,7 +2065,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 12),
-                if (_titleUnderCover)
+                if (_titleUnderCover || episodeName != null)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Text(
@@ -1990,7 +2157,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
                       Flexible(
                         child: ConstrainedBox(
                           constraints: BoxConstraints(maxHeight: columnWidth),
-                          child: coverArea,
+                          child: coverPane,
                         ),
                       ),
                       ConstrainedBox(
@@ -2011,7 +2178,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(flex: 5, child: coverArea),
+                      Expanded(flex: 5, child: coverPane),
                       const SizedBox(width: 16),
                       Expanded(
                         flex: 6,
@@ -2032,7 +2199,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
             } else {
               layout = Column(
                 children: [
-                  Expanded(flex: 4, child: coverArea),
+                  Expanded(flex: 4, child: coverPane),
                   Expanded(
                     flex: 7,
                     child: Center(child: SingleChildScrollView(child: details)),
@@ -2041,19 +2208,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
               );
             }
 
-            // The list was placed for the window as it was: a resize shuts it.
-            if (_chapterPopupOpen && _chapterPopupSize != cardConstraints.biggest) {
-              WidgetsBinding.instance.addPostFrameCallback((_) => _closeChapterPopup());
-            }
-            final popupRect = _chapterPopupOpen ? _chapterPopupRect : null;
-            return Stack(
-              key: _desktopStackKey,
-              fit: StackFit.expand,
-              children: [
-                layout,
-                if (popupRect != null) _chapterPopup(popupRect, accent, cs, tt, l),
-              ],
-            );
+            return layout;
           }
 
           // The thin book progress strip along the top of the times row.
@@ -2071,16 +2226,25 @@ class AbsorbingCardState extends State<AbsorbingCard>
               : null;
 
           if (wide) {
+            final camera = _cameraRoom(context, g);
+            // The page puts its own buttons over this half of the card and
+            // its dots under it, until the card grows over the whole screen.
+            final pageRoom = PhoneSideways.of(context) && !_fullScreen && !widget.preview ? 1 - g : 0.0;
             return Stack(
               fit: StackFit.expand,
               children: [
-                Row(
+                Padding(padding: camera, child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(child: coverArea),
-                    Expanded(child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Expanded(flex: 11, child: coverPane),
+                    // More buttons or bigger text than there is height for
+                    // makes all of it a little smaller.
+                    Expanded(flex: 9, child: LayoutBuilder(builder: (_, half) => FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(width: half.maxWidth, child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
+                        SizedBox(height: 34 * pageRoom),
                         statsRow,
                         SizedBox(height: compact ? 6 : 10),
                         scrubberBar,
@@ -2088,10 +2252,11 @@ class AbsorbingCardState extends State<AbsorbingCard>
                         controlsRow,
                         SizedBox(height: compact ? 6 : 12),
                         buttonGrid,
+                        SizedBox(height: 14 * pageRoom),
                       ],
-                    )),
+                    ))))),
                   ],
-                ),
+                )),
                 if (edgeBar != null) Positioned(top: 0, left: 0, right: 0, child: edgeBar),
               ],
             );
@@ -2101,10 +2266,12 @@ class AbsorbingCardState extends State<AbsorbingCard>
           return CustomMultiChildLayout(
             delegate: _CardColumnLayout(
               grow: g,
+              words: _words,
+              folded: _foldedButtons,
               coverNeed: (_rectangleCovers ? coverMaxW * 1.5 : coverMaxW) + 24 + titleBlock,
               gapAboveScrubber: compact ? 6 : 10,
               gapAboveControls: compact ? 6 : 10,
-              gapAboveButtons: glassCard ? (compact ? 14 : 24) : (compact ? 6 : 12),
+              gapAboveButtons: compact ? 6 : 12,
               gapBelowStats: 10 * g,
               edgeInset: statsInset * edgeG,
               grownBy: gridScale > 1.01 ? gridScale : 1.0,
@@ -2112,7 +2279,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
             ),
             children: [
               LayoutId(id: _CardSlot.stats, child: statsRow),
-              LayoutId(id: _CardSlot.cover, child: coverArea),
+              LayoutId(id: _CardSlot.cover, child: coverPane),
               LayoutId(id: _CardSlot.scrubber, child: scrubberBar),
               LayoutId(id: _CardSlot.controls, child: controlsRow),
               LayoutId(id: _CardSlot.buttons, child: buttonGrid),
@@ -2252,6 +2419,101 @@ class AbsorbingCardState extends State<AbsorbingCard>
     _registeredKey = null;
   }
 
+  @override
+  final ValueNotifier<BookDetailsCardRoute<dynamic>?> turning = ValueNotifier(null);
+
+  @override
+  bool get faceFillsScreen => _fullScreen || _lifted;
+
+  @override
+  bool get faceIsBare => widget.presentation == AbsorbingCardPresentation.desktop;
+
+  @override
+  Color get edgeColor {
+    final theme = Theme.of(context);
+    final identity = _currentCoverIdentity();
+    final plain = PlayerSettings.einkMode || (colorSourceNotifier.value == 'manual' && useColorEverywhereNotifier.value);
+    final known = plain || identity == null ? null : CoverAccents.known(identity);
+    final color = _backgroundCoverColor ?? (known == null ? null : shownCoverColor(known)) ?? (_coverScheme ?? theme.colorScheme).primary;
+    final hsl = HSLColor.fromColor(color);
+    return hsl
+        .withSaturation(hsl.saturation.clamp(0.0, 0.5))
+        .withLightness(theme.brightness == Brightness.dark ? 0.42 : 0.6)
+        .toColor();
+  }
+
+  @override
+  ({Widget picture, double aspect})? get backCover {
+    final lib = context.read<LibraryProvider>();
+    final url = lib.getCoverUrl(_itemId, width: 1200);
+    if (url == null) return null;
+    Widget image(BoxFit fit) => isLocalFilePath(url)
+        ? Image.file(File(url), fit: fit, errorBuilder: (_, __, ___) => CoverPlaceholder(title: _title, author: _author))
+        : StableCachedNetworkImage(
+            imageUrl: url,
+            cacheKey: _coverIdentity(url, lib),
+            fit: fit,
+            httpHeaders: lib.mediaHeaders,
+            errorWidget: (_, __, ___) => CoverPlaceholder(title: _title, author: _author),
+          );
+    return (
+      picture: _rectangleCovers
+          ? image(BoxFit.cover)
+          : BlurPaddedCover(blurChild: image(BoxFit.cover), child: image(BoxFit.contain)),
+      aspect: _rectangleCovers ? 2 / 3 : 1.0,
+    );
+  }
+
+  @override
+  double get faceRadius {
+    final grown = _fullScreen ? 1.0 : (_lifted ? _route?.grown ?? 1.0 : 0.0);
+    return (softCardCorners ? 34 : 24) * (1 - grown);
+  }
+
+  @override
+  Rect? get faceRect {
+    if (!mounted) return null;
+    final box = _bodyKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    return Visibility.of(context) && (Offset.zero & MediaQuery.sizeOf(context)).overlaps(rect) ? rect : null;
+  }
+
+  String? get _playsEpisode => _episodeId ?? (_isPodcastEpisode ? widget.player.currentEpisodeId : null);
+
+  /// The episode as fully as it is known without asking the server.
+  (Map<String, dynamic>, Map<String, dynamic>) _knownEpisode(String episodeId) {
+    final whole = WholeBooks.of(context.read<AuthProvider>(), '$_itemId-$episodeId');
+    for (final show in [if (whole != null) whole, widget.item]) {
+      final episodes = (show['media'] as Map?)?['episodes'];
+      if (episodes is! List) continue;
+      for (final e in episodes) {
+        if (e is Map<String, dynamic> && e['id'] == episodeId) return (show, e);
+      }
+    }
+    final recent = _recentEpisode;
+    return (
+      widget.item,
+      recent != null && recent['id'] == episodeId
+          ? recent
+          : {'id': episodeId, 'title': _episodeName, 'duration': _duration, 'chapters': _chapters},
+    );
+  }
+
+  /// Turns the card over to its book's details. False when this card isn't
+  /// the one being looked at, for the details to open some other way.
+  bool turnToDetails() {
+    if (widget.preview || turning.value != null || faceRect == null) return false;
+    final episodeId = _playsEpisode;
+    if (episodeId != null) {
+      final (show, episode) = _knownEpisode(episodeId);
+      EpisodeDetailSheet.show(context, show, episode, front: this);
+      return true;
+    }
+    showBookDetailSheet(context, _itemId, front: this, item: widget.item);
+    return true;
+  }
+
   /// Where this card is on screen, or null when it can't be seen: on another
   /// tab, under a sheet, or swiped off to the side. On close the player is
   /// the route above this card, so [onTop] is only checked when opening.
@@ -2296,22 +2558,55 @@ class AbsorbingCardState extends State<AbsorbingCard>
 
   EdgeInsets _liftInsets(BuildContext context, double g) {
     if (g <= 0) return EdgeInsets.zero;
-    final p = MediaQuery.paddingOf(context);
-    return EdgeInsets.fromLTRB(0, p.top * g, 0, p.bottom * g);
+    final p = MediaQuery.paddingOf(context) * g;
+    return PhoneSideways.of(context) ? EdgeInsets.only(top: p.top, bottom: p.bottom) : p;
+  }
+
+  /// On a phone on its side, how far in from the card's edges the camera
+  /// reaches. The card's background runs on under it.
+  EdgeInsets _cameraRoom(BuildContext context, double g) {
+    if (!PhoneSideways.of(context)) return EdgeInsets.zero;
+    final EdgeInsets room;
+    if (_fullScreen) {
+      room = PhoneSideways.covered(MediaQuery.paddingOf(context));
+    } else if (_lifted) {
+      final screen = MediaQuery.sizeOf(context);
+      final at = Rect.lerp(_slotRect(), Offset.zero & screen, g)!;
+      room = PhoneSideways.into(PhoneSideways.covered(MediaQuery.paddingOf(context)), at, screen);
+    } else {
+      room = MediaQuery.paddingOf(context);
+    }
+    return EdgeInsets.only(left: room.left, right: room.right);
   }
 
   /// Where the card's slot is, which the lifted card grows out of and
   /// shrinks back into.
   Rect _slotRect() => _visibleRect(onTop: false) ?? _liftFrom ?? Rect.zero;
 
+  /// The page under the full player isn't laid out while it is covered, so
+  /// its slot is still the one from before the phone was turned.
+  bool get _turnedSinceLift {
+    final from = _liftFrom;
+    if (!_lifted || from == null) return false;
+    final screen = MediaQuery.sizeOf(context);
+    return (from.width > from.height) != (screen.width > screen.height);
+  }
+
+  double get _slotWidth {
+    final slot = _slotRect(), screen = MediaQuery.sizeOf(context);
+    // About what the card is upright, until the page is back to say.
+    if (slot.width > slot.height != screen.width > screen.height) return screen.width * 0.92 - 8;
+    return slot.width;
+  }
+
   Widget _liftedBody() => ValueListenableBuilder<int>(
         valueListenable: _liftTick,
         builder: (_, __, ___) => KeyedSubtree(key: _bodyKey, child: _CardBody(this)),
       );
 
-  bool _beginLift() {
+  bool _beginLift({bool onTop = true}) {
     if (_lifted) return true;
-    final from = _visibleRect();
+    final from = _visibleRect(onTop: onTop);
     if (from == null) return false;
     _liftFrom = from;
     final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.5);
@@ -2361,6 +2656,16 @@ class AbsorbingCardState extends State<AbsorbingCard>
   _CardLiftRoute? _openLiftRoute({bool openedByDrag = false}) {
     if (!_beginLift()) return null;
     return _route = _CardLiftRoute(card: this, openedByDrag: openedByDrag);
+  }
+
+  /// Opens into the full player while the details are still turning over into
+  /// this card.
+  void growAsItTurns() {
+    // The details have only just been told to go, so this card doesn't read
+    // as the one on top yet.
+    if (faceIsBare || _fullScreen || _route != null || !_beginLift(onTop: false)) return;
+    final route = _route = _CardLiftRoute(card: this, openedByDrag: false, turning: true);
+    Navigator.of(context, rootNavigator: true).push(route);
   }
 
   void expandCard(BuildContext context) {
@@ -2566,12 +2871,9 @@ class AbsorbingCardState extends State<AbsorbingCard>
     iconsOnly: _iconsOnly,
     moreInline: _moreInline,
     buttonOrder: _buttonOrder,
+    showChaptersAction: widget.presentation != AbsorbingCardPresentation.desktop,
     desktopRow: widget.presentation == AbsorbingCardPresentation.desktop,
     roundButtons: _roundButtons,
-    // On the desktop player the chapters button opens the list over the
-    // chapter bar.
-    onChaptersTap: widget.presentation == AbsorbingCardPresentation.desktop ? _toggleChapterPopup : null,
-    chaptersTapGroup: widget.presentation == AbsorbingCardPresentation.desktop ? _chapterPopupGroup : null,
     removeFromAbsorbing: _removeFromAbsorbing,
     onReorder: (newOrder, newCount) {
       setState(() { _buttonOrder = newOrder; _buttonVisibleCount = newCount; });
@@ -2584,6 +2886,8 @@ class AbsorbingCardState extends State<AbsorbingCard>
     onFindInEbookTap: _findInEbook,
     onListeningHelpTap: _listeningHelp,
     onReadAlongTap: _openReadAlong,
+    bookWords: _bookWords,
+    allInMore: _wordsUp && !_sideBySide,
   );
 
   int get _visibleButtonCount => _buttonVisibleCount;
@@ -2606,9 +2910,18 @@ class _CardBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      PopupCover(
-        cover: state.popupCover,
-        child: CardTones(fill: state._buttonTone(context), child: state._buildBody(context)),
+      CardFace(
+        turning: state.turning,
+        child: PopupCover(
+          cover: state.popupCover,
+          child: Theme(
+            data: state._cardTheme(Theme.of(context)),
+            child: Builder(
+              builder: (context) =>
+                  CardTones(fill: state._buttonTone(context), child: state._buildBody(context)),
+            ),
+          ),
+        ),
       );
 }
 
@@ -2623,6 +2936,12 @@ enum _CardSlot { stats, cover, scrubber, controls, buttons, edge }
 /// three gaps under the cover each take an equal part.
 class _CardColumnLayout extends MultiChildLayoutDelegate {
   final double grow;
+
+  /// 0 with the cover up, 1 with the words, which take all the room there is.
+  final Animation<double> words;
+
+  /// What the buttons would add to the column if they weren't folded away.
+  final FoldedHeight folded;
   /// The height the cover's area wants when the cover is as wide as it goes.
   final double coverNeed;
   final double gapAboveScrubber;
@@ -2641,6 +2960,8 @@ class _CardColumnLayout extends MultiChildLayoutDelegate {
 
   _CardColumnLayout({
     required this.grow,
+    required this.words,
+    required this.folded,
     required this.coverNeed,
     required this.gapAboveScrubber,
     required this.gapAboveControls,
@@ -2649,7 +2970,7 @@ class _CardColumnLayout extends MultiChildLayoutDelegate {
     required this.edgeInset,
     this.grownBy = 1,
     this.onMeasured,
-  });
+  }) : super(relayout: words);
 
   @override
   void performLayout(Size size) {
@@ -2670,7 +2991,7 @@ class _CardColumnLayout extends MultiChildLayoutDelegate {
           gapAboveControls -
           gapAboveButtons,
     );
-    final spare = math.max(0.0, room - coverNeed) * grow;
+    final spare = math.max(0.0, room - coverNeed) * grow * (1 - words.value.clamp(0.0, 1.0));
     final share = spare / 4;
     final cover = room - spare;
     layoutChild(_CardSlot.cover, BoxConstraints.tightFor(width: size.width, height: cover));
@@ -2693,7 +3014,7 @@ class _CardColumnLayout extends MultiChildLayoutDelegate {
     onMeasured?.call(
       size.height,
       stats + scrubber + coverNeed + gapBelowStats + gapAboveScrubber + gapAboveControls + gapAboveButtons,
-      controls + buttons,
+      controls + buttons + folded.value * grownBy,
       grownBy,
     );
   }
@@ -2708,6 +3029,15 @@ class _CardColumnLayout extends MultiChildLayoutDelegate {
       old.gapBelowStats != gapBelowStats ||
       old.grownBy != grownBy ||
       old.edgeInset != edgeInset;
+}
+
+/// Keeps going while the card is up in the full player, which covers the
+/// slot this state lives in and would pause anything timed by it.
+class _UnpausedTicks implements TickerProvider {
+  const _UnpausedTicks();
+
+  @override
+  Ticker createTicker(TickerCallback onTick) => Ticker(onTick);
 }
 
 class _CardLift extends InheritedWidget {
@@ -2767,7 +3097,12 @@ class _CardLiftRoute extends PageRoute<void> {
   /// Already fully grown when pushed, by a drag in the overlay.
   final bool openedByDrag;
 
-  _CardLiftRoute({required this.card, required this.openedByDrag});
+  /// Opening while the card turns over, in step with it.
+  final bool turning;
+
+  _CardLiftRoute({required this.card, required this.openedByDrag, this.turning = false});
+
+  double get grown => _shownAt((animation?.value ?? 1).clamp(0.0, 1.0));
 
   bool _dragging = false;
   // Follows the finger one to one while it drags and through the settle that
@@ -2781,7 +3116,8 @@ class _CardLiftRoute extends PageRoute<void> {
   @override bool get opaque => true;
 
   @override
-  Duration get transitionDuration => openedByDrag ? Duration.zero : const Duration(milliseconds: 420);
+  Duration get transitionDuration =>
+      openedByDrag ? Duration.zero : Duration(milliseconds: turning ? 600 : 420);
   @override
   Duration get reverseTransitionDuration => const Duration(milliseconds: 300);
 
@@ -2794,6 +3130,7 @@ class _CardLiftRoute extends PageRoute<void> {
     // Back in its slot the moment the shrink ends, in the same frame the
     // route goes, so it is never nowhere.
     animation!.addStatusListener((status) {
+      card._moving(card._bodyKey, status.isAnimating);
       if (status == AnimationStatus.dismissed) _close();
     });
   }
@@ -2850,16 +3187,18 @@ class _CardLiftRoute extends PageRoute<void> {
     // it reaches the slot, so it sits down in place.
     return animation?.status == AnimationStatus.reverse
         ? Curves.easeInCubic.transform(v)
-        : Curves.easeInOutCubicEmphasized.transform(v);
+        : (turning ? Curves.easeInOutCubic : Curves.easeInOutCubicEmphasized).transform(v);
   }
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) =>
-      _CardLiftHost(
-        progress: animation,
-        shownAt: _shownAt,
-        from: card._slotRect,
-        child: card._liftedBody(),
+      KeepInsets(
+        child: _CardLiftHost(
+          progress: animation,
+          shownAt: _shownAt,
+          from: card._slotRect,
+          child: card._liftedBody(),
+        ),
       );
 
   @override
