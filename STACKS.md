@@ -16,6 +16,8 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
 
 2026-12-14: now includes Absorb 1.15.1 Beta 8 (pre-release `v1.15.1-316`, `25002643`).
 
+2026-12-17: now includes Absorb 1.15.1 Beta 9 (pre-release `v1.15.1-317`) plus the later Absorb main work up to its Beta 10 version bump (`0411afcb`), which Absorb had not published as a release yet.
+
 - **App name over page titles.** Absorb 1.15.1 Beta 7 dropped the small app
   name line from the top of each page; on phones the Athenaeum keeps a small
   "ATHENAEUM" line over each page's title (`lib/stacks/brand/brand_line.dart`,
@@ -25,6 +27,10 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   (`lib/stacks/layout/measured_height.dart`, 2026-12-16) instead of Absorb's
   fixed heights, which left no room for this line and cut the search bar in
   half.
+  With a phone on its side (Absorb's landscape layout, 2026-12-17) Absorb
+  folds the title, search and buttons into one short line with no page
+  title, so the ATHENAEUM line is not shown there and Absorb's own heights
+  are used.
 - **Own app identity.** A `stacks` Android build flavor with the app id
   `com.hadsdawson.stacks` (kept after the GitHub account rename so installed copies keep updating), the name "Athenaeum", and its own launcher and
   splash icons (`android/app/src/stacks/res`, made by
