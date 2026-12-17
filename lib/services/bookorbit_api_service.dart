@@ -6736,49 +6736,118 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   /// keeps for its own iOS app.
   bool _activityLocked = false;
 
-  /// The Stats screen's numbers from the routes BookOrbit's own web stats
-  /// use, for a server that keeps the activity routes to its iOS app.
-  /// The split by day, the books heard most and the typical session come
-  /// from the last half year of sessions. Anything older is told apart by the
-  /// file's format.
+  /// The Stats screen's numbers from the routes the web's My Reading tab
+  /// uses, for a server that keeps the activity routes to its iOS app. Days,
+  /// hours, devices and genres are asked a year at a time for every year with
+  /// reading. The typical session for listening or reading alone comes from
+  /// the last half year of sessions.
   Future<Map<String, dynamic>> _openStats() async {
     const wait = Duration(seconds: 45);
-    const span = {'days': 3650};
-    Future<Object?> optional(String path, [Map<String, dynamic>? query]) async {
+    Future<Map<String, dynamic>?> optional(String path, [Map<String, dynamic>? query]) async {
       try {
-        return await _boGet(path, query, wait);
+        return await _boGet(path, query, wait) as Map<String, dynamic>;
       } catch (e) {
         debugPrint('[BookOrbit] Stats: $path failed: $e');
         return null;
       }
     }
 
-    final parts = await Future.wait([
-      optional('/user-statistics/reading-heatmap', span),
+    final head = await Future.wait([
+      optional('/user-statistics/reading-year'),
       optional('/user-statistics/summary'),
-      optional('/user-statistics/peak-hours', span),
-      optional('/user-statistics/reading-source-distribution', span),
-      optional('/user-statistics/completion-timeline', span),
-      optional('/user-statistics/genre-reading-time', span),
-      optional('/user-statistics/reading-pace', span),
-      optional('/user-statistics/completion-latency', span),
-      optional('/auth/me'),
+      optional('/user-statistics/finished-books'),
+      optional('/user-statistics/session-length', {'period': 'last-12-months'}),
     ]);
+    final yearInfo = head[0], summary = head[1], finished = head[2], lengths = head[3];
+    final period = yearInfo?['period'] as Map?;
+    final today = period?['today'] as String? ?? _dayKey(DateTime.now());
+    final thisYear = int.tryParse(today.split('-').first) ?? DateTime.now().year;
+    final years = <int>{
+      thisYear,
+      for (final y in (yearInfo?['availableYears'] as List<dynamic>? ?? const []))
+        if (y is num) y.toInt(),
+    }.toList()
+      ..sort((a, b) => b.compareTo(a));
+
+    final calendars = <Map<String, dynamic>>[], rhythms = <Map<String, dynamic>>[], genreYears = <Map<String, dynamic>>[];
+    final wanted = years.take(10).toList();
+    for (var i = 0; i < wanted.length; i += 3) {
+      final batch = wanted.sublist(i, math.min(i + 3, wanted.length));
+      final got = await Future.wait([
+        for (final y in batch) ...[
+          optional('/user-statistics/reading-calendar', {'period': y}),
+          optional('/user-statistics/reading-rhythm', {'period': y}),
+          optional('/user-statistics/genre-hours', {'period': y}),
+        ],
+      ]);
+      for (var j = 0; j < got.length; j++) {
+        final part = got[j];
+        if (part != null) [calendars, rhythms, genreYears][j % 3].add(part);
+      }
+    }
     List<Map<String, dynamic>> rows(Object? v) =>
         (v as List<dynamic>? ?? const []).whereType<Map<String, dynamic>>().toList();
-    final summary = parts[1] as Map<String, dynamic>?;
-    final sources = parts[3] as Map<String, dynamic>?;
-    final latency = parts[7] as Map<String, dynamic>?;
-    final settings = (parts[8] as Map<String, dynamic>?)?['settings'] as Map?;
 
-    final heat = <String, num>{};
-    for (final d in rows(parts[0])) {
-      final day = d['day'] as String?;
-      final s = (d['readingSeconds'] as num?) ?? 0;
-      if (day != null && s > 0) heat[day] = s;
+    final days = <String, num>{}, listen = <String, num>{}, read = <String, num>{};
+    final devices = <String, num>{};
+    final yearAgo = DateTime.tryParse(today)?.subtract(const Duration(days: 365));
+    final since = yearAgo == null ? today : _dayKey(yearAgo);
+    for (final cal in calendars) {
+      for (final d in rows(cal['days'])) {
+        final day = d['day'] as String?;
+        if (day == null) continue;
+        final l = (d['listeningSeconds'] as num?) ?? 0;
+        final r = (d['readingSeconds'] as num?) ?? 0;
+        if (l > 0) listen[day] = l;
+        if (r > 0) read[day] = r;
+        if (l + r > 0) days[day] = l + r;
+      }
+      for (final p in rows(cal['parts'])) {
+        final day = p['day'] as String?;
+        if (day == null || day.compareTo(since) <= 0) continue;
+        final device = '${p['device'] ?? 'unknown'}';
+        devices.update(device, (v) => v + ((p['seconds'] as num?) ?? 0), ifAbsent: () => (p['seconds'] as num?) ?? 0);
+      }
     }
+
+    final hourListen = List<num>.filled(24, 0), hourRead = List<num>.filled(24, 0);
+    for (final rhythm in rhythms) {
+      for (final c in rows(rhythm['cells'])) {
+        final h = (c['hour'] as num?)?.toInt() ?? -1;
+        if (h < 0 || h > 23) continue;
+        hourListen[h] += (c['listeningSeconds'] as num?) ?? 0;
+        hourRead[h] += (c['readingSeconds'] as num?) ?? 0;
+      }
+    }
+    int? peakHour;
+    for (var h = 0; h < 24; h++) {
+      final secs = hourListen[h] + hourRead[h];
+      if (secs > 0 && (peakHour == null || secs > hourListen[peakHour] + hourRead[peakHour])) peakHour = h;
+    }
+
+    final genreTime = <String, num>{};
+    final items = <String, dynamic>{};
+    for (final g in genreYears.expand((y) => rows(y['genres']))) {
+      final name = g['name'] as String?;
+      if (name != null) {
+        genreTime.update(name, (v) => v + ((g['seconds'] as num?) ?? 0), ifAbsent: () => (g['seconds'] as num?) ?? 0);
+      }
+      for (final a in rows(g['authors'])) {
+        for (final b in rows(a['books'])) {
+          final id = '${b['bookId']}';
+          final prev = (items[id] as Map?)?['timeListening'] as num? ?? 0;
+          items[id] = {
+            'id': id,
+            'timeListening': prev + ((b['seconds'] as num?) ?? 0),
+            'mediaMetadata': {'title': b['title'], 'authorName': a['name']},
+          };
+        }
+      }
+    }
+    final genres = genreTime.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+
     final weeks = <({int year, int week})>{};
-    for (final day in heat.keys.toList()..sort((a, b) => b.compareTo(a))) {
+    for (final day in days.keys.toList()..sort((a, b) => b.compareTo(a))) {
       final d = DateTime.tryParse(day);
       if (d == null) continue;
       weeks.add(_isoWeek(d));
@@ -6792,8 +6861,6 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         try {
           return await _timelineWeek(w.year, w.week);
         } catch (e) {
-          // Its days keep the time the heatmap has for them.
-          weeks.remove(w);
           debugPrint('[BookOrbit] Stats: week ${w.year}-${w.week} failed: $e');
           return const <Map<String, dynamic>>[];
         }
@@ -6801,94 +6868,56 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         timeline.addAll(got);
       }
     }
-    final sessions = await _withKinds(timeline);
-
-    final days = <String, num>{}, listen = <String, num>{}, read = <String, num>{};
-    heat.forEach((day, s) {
-      final d = DateTime.tryParse(day);
-      if (d == null || !weeks.contains(_isoWeek(d))) days[day] = s;
-    });
-    final items = <String, dynamic>{};
     final all = <num>[], listened = <num>[], readFor = <num>[];
-    // Time heard from an ebook file, which the hours below count as reading.
-    final heardByHour = List<num>.filled(24, 0);
-    for (final s in sessions) {
-      final started = DateTime.tryParse(s['startedAt'] as String? ?? '')?.toLocal();
-      if (started == null) continue;
-      final day = _dayKey(started);
+    for (final s in await _withKinds(timeline)) {
       final secs = (s['durationOnDaySeconds'] as num?) ?? 0;
-      final listening = s['mediaBucket'] == 'listening';
-      days.update(day, (v) => v + secs, ifAbsent: () => secs);
-      (listening ? listen : read).update(day, (v) => v + secs, ifAbsent: () => secs);
-      (listening ? listened : readFor).add(secs);
-      if (listening && !_isAudioFormat(s['format'])) heardByHour[started.hour] += secs;
+      if (secs <= 0) continue;
+      (s['mediaBucket'] == 'listening' ? listened : readFor).add(secs);
       all.add(secs);
-      final id = '${s['bookId']}';
-      final prev = (items[id] as Map?)?['timeListening'] as num? ?? 0;
-      items[id] = {
-        'id': id,
-        'timeListening': prev + secs,
-        'mediaMetadata': {'title': s['bookTitle'], 'authorName': null},
-      };
     }
 
-    final hours = <Map<String, dynamic>>[];
-    int? peakHour;
-    num peakSecs = 0;
-    num listenedEver = heardByHour.fold<num>(0, (sum, v) => sum + v);
-    for (final h in rows(parts[2])) {
-      final secs = (h['readingSeconds'] as num?) ?? 0;
-      final fromAudio = _audioSeconds(h['byFormat']);
-      listenedEver += fromAudio;
-      final at = (h['hour'] as num?)?.toInt() ?? -1;
-      final audio = math.min(secs, fromAudio + (at >= 0 && at < 24 ? heardByHour[at] : 0));
-      hours.add({'hour': h['hour'], 'listening': audio, 'reading': secs - audio});
-      if (secs > peakSecs) {
-        peakSecs = secs;
-        peakHour = (h['hour'] as num?)?.toInt();
-      }
+    final daysToFinish = <num>[];
+    for (final b in rows(finished?['books'])) {
+      final start = DateTime.tryParse(b['startedOn'] as String? ?? '');
+      final end = DateTime.tryParse(b['endedOn'] as String? ?? '');
+      if (start != null && end != null && !end.isBefore(start)) daysToFinish.add(end.difference(start).inDays + 1);
     }
-    final goal = (settings?['dashboardConfig'] as Map?)?['readingGoal'];
-    final totalTime = days.values.fold<num>(0, (sum, v) => sum + v);
-    listenedEver = math.min(listenedEver, totalTime);
+
     return {
-      'totalTime': totalTime,
+      'totalTime': days.values.fold<num>(0, (sum, v) => sum + v),
       'items': items,
       'days': days,
-      'today': days[_dayKey(DateTime.now())] ?? 0,
+      'today': days[today] ?? 0,
       'recentSessions': const [],
       'bookOrbit': {
-        'timezone': settings?['timezone'],
+        'timezone': period?['timezone'],
         'listenDays': listen,
         'readDays': read,
-        // The days above only reach back half a year; these cover all of it.
-        if (hours.isNotEmpty) 'totals': {'listening': listenedEver, 'reading': totalTime - listenedEver},
-        'hours': hours,
+        'hours': [
+          for (var h = 0; h < 24; h++)
+            if (hourListen[h] + hourRead[h] > 0) {'hour': h, 'listening': hourListen[h], 'reading': hourRead[h]},
+        ],
         'peakHour': peakHour,
         'favoriteDay': null,
         'sources': [
-          for (final s in (sources?['slices'] as List<dynamic>? ?? const []).whereType<Map>())
-            if (((s['readingSeconds'] as num?) ?? 0) > 0) {'bucket': s['bucket'], 'time': s['readingSeconds']},
+          for (final e in devices.entries)
+            if (e.value > 0) {'bucket': e.key, 'time': e.value},
         ],
         'finishedMonths': [
-          for (final m in rows(parts[4])) {'year': m['year'], 'month': m['month'], 'count': m['count'] ?? 0},
+          for (final m in rows(finished?['months'])) {'year': m['year'], 'month': m['month'], 'count': m['count'] ?? 0},
         ],
         'genres': [
-          for (final g in rows(parts[5])) {'genre': g['genre'], 'time': g['readingSeconds'] ?? 0},
+          for (final g in genres) {'genre': g.key, 'time': g.value},
         ],
-        'medianSession': _median(all),
+        'medianSession': lengths?['typicalSeconds'] ?? _median(all),
         'medianListen': _median(listened),
         'medianRead': _median(readFor),
-        'medianProgress': _median([
-          for (final p in rows(parts[6]))
-            if (p['progressDelta'] is num) p['progressDelta'] as num,
-        ]),
-        'medianDaysToFinish': latency?['medianDays'],
+        'medianDaysToFinish': _median(daysToFinish),
         'started': summary?['startedBooks'],
         'inProgress': summary?['inProgressBooks'],
         'completed': summary?['completedBooks'],
         'meanProgress': summary?['meanProgressPercent'],
-        'goalBooks': goal is num && goal > 0 ? goal.round() : null,
+        'goalBooks': yearInfo?['goalBooks'],
       },
     };
   }
@@ -6896,14 +6925,6 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   static const _audioFormats = {'M4B', 'MP3', 'M4A', 'AAC', 'FLAC', 'OGG', 'OPUS', 'WAV', 'WMA', 'AIFF'};
 
   static bool _isAudioFormat(Object? format) => _audioFormats.contains('${format ?? ''}'.toUpperCase());
-
-  static num _audioSeconds(Object? byFormat) {
-    num n = 0;
-    for (final e in ((byFormat as Map?) ?? const {}).entries) {
-      if (_isAudioFormat(e.key)) n += (e.value as num?) ?? 0;
-    }
-    return n;
-  }
 
   static num? _median(List<num> values) {
     if (values.isEmpty) return null;
@@ -7474,15 +7495,12 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     };
   }
 
-  /// Books finished in [year], from the web's completion timeline.
+  /// Books finished in [year], as the web's My Reading tab counts them.
   Future<int> _finishedIn(int year) async {
     var finished = 0;
     try {
-      final days = (DateTime.now().difference(DateTime(year)).inDays + 1).clamp(1, 3650);
-      final months = await _boGet('/user-statistics/completion-timeline', {'days': days}) as List<dynamic>;
-      for (final m in months.whereType<Map>()) {
-        if (m['year'] == year) finished += ((m['count'] as num?) ?? 0).toInt();
-      }
+      final res = await _boGet('/user-statistics/reading-year', {'period': year}) as Map<String, dynamic>;
+      finished = (res['finishedCount'] as num?)?.toInt() ?? 0;
     } catch (e) {
       debugPrint('[BookOrbit] Finished books for $year failed: $e');
     }

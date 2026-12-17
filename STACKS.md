@@ -172,6 +172,15 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   personality, months, habits, top books, authors and genres, a highlight and
   every finished book with its rating (`lib/stacks/year_review/`). It reads the
   fork server's `GET /year-review/:year` (needs website PR #196).
+- **Stats from the My Reading routes** (2026-12-17). BookOrbit retired the old
+  web stats routes (`reading-heatmap`, `peak-hours`, `completion-timeline` and
+  others) in the Dec 13 website sync, and keeps its activity routes to its own
+  iOS app, so Absorb's `_openStats` and `_finishedIn` in
+  `lib/services/bookorbit_api_service.dart` read the web's My Reading routes
+  instead (`reading-year`, `reading-calendar`, `reading-rhythm`,
+  `finished-books`, `genre-hours`, `session-length`), a year at a time
+  (`test/stacks/open_stats_test.dart`). When an Absorb merge touches those
+  methods, keep the fork's version unless Absorb has moved to the same routes.
 - **Home looks like the website's dashboard** (2026-12-11). Home greets you by
   name ("Good afternoon, Hads") and shows the website's dashboard widgets: the
   Reading Streak as a banner, the others as small tiles two to a row. Tapping a
