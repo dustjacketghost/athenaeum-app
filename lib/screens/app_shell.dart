@@ -28,6 +28,7 @@ import '../main.dart'
     show snappyTransitionsNotifier, einkModeNotifier, coverSeedNotifier, rootNavigatorKey, applyOrientationLock, applyEinkModeTheme;
 import '../services/scoped_prefs.dart';
 import '../services/native_tab_bar.dart';
+import '../widgets/flip_to_player.dart';
 import '../widgets/expressive.dart';
 import '../widgets/expressive_floating_nav.dart';
 import 'dart:convert';
@@ -67,8 +68,12 @@ import '../widgets/ebook_router.dart';
 import '../widgets/nav_hold_options.dart';
 import '../stacks/rating/cover_rating_pill.dart';
 import '../stacks/releases/new_releases_hold.dart';
+import '../widgets/side_tabs.dart';
 import '../widgets/sleep_timer_sheet.dart';
 import '../l10n/app_localizations.dart';
+import '../services/find_in_ebook.dart';
+import '../services/lyrics_service.dart';
+import '../services/transcription_service.dart';
 import '../services/wording.dart';
 import '../services/android_auto_service.dart';
 import '../services/carplay_service.dart';
@@ -100,6 +105,7 @@ import '../utils/app_platform.dart';
 import '../utils/desktop_right_click.dart';
 import '../utils/desktop_workspace.dart';
 import '../utils/local_path.dart';
+import '../utils/phone_sideways.dart';
 
 class AppShell extends StatefulWidget {
   final bool startOnAbsorbing;
@@ -119,8 +125,16 @@ class AppShell extends StatefulWidget {
 
   /// Track when expanded card is opened/closed externally (e.g. chevron tap).
   static void setExpandedOpen(bool open) {
-    _AppShellState._instance?._expandedIsOpen = open;
+    final shell = _AppShellState._instance;
+    if (shell == null) return;
+    shell._expandedIsOpen = open;
+    shell._playerOpen.value = open;
   }
+
+  /// Whether starting something on the Absorbing tab also opens the full
+  /// player.
+  static Future<bool> startingOpensPlayer() async =>
+      !AppPlatform.lacksPhonePlugins && (await _AppShellState._instance?._startingOpensPlayer() ?? false);
 
   static ServerTaskTracker? serverTaskTrackerOf(BuildContext context) =>
       context.findAncestorStateOfType<_AppShellState>()?._serverTaskTracker;
@@ -238,6 +252,7 @@ class _AppShellState extends State<AppShell>
   bool _lifecycleBackgrounded = false;
   String? _lastItemId;
   bool _expandedIsOpen = false;
+  final ValueNotifier<bool> _playerOpen = ValueNotifier(false);
   bool _wasCasting = false;
   DateTime? _lastBackPress;
   // Tracks which item's cover we derived the scheme from.
@@ -440,6 +455,7 @@ class _AppShellState extends State<AppShell>
   }
 
   void _navigateToPrepared(int index) {
+    if (index == 2) AbsorbingScreen.showPlaying();
     if (index == _currentIndex) {
       // Already on this tab — handle re-tap actions
       if (index == 2) {
@@ -679,9 +695,11 @@ class _AppShellState extends State<AppShell>
     super.initState();
     _instance = this;
     WindowBackdrop.style.addListener(_onWindowBackdropChanged);
+    WindowBackdrop.frost.addListener(_onWindowBackdropChanged);
     _incomingNotifications =
         BookOrbitNotificationSocket.instance.incoming.listen(showIncomingNotificationToast);
     EreaderVolumeNav.ensureHandler();
+    LyricsService.instance.onGaveUp = _onTranscriptGaveUp;
     if (AppPlatform.lacksPhonePlugins) {
       _serverTaskTracker = ServerTaskTracker();
       _serverUpdateController.addListener(_onServerUpdateChanged);
@@ -734,6 +752,8 @@ class _AppShellState extends State<AppShell>
     // A bar left behind by a hot restart would otherwise sit over the app.
     unawaited(NativeTabBar.remove());
     expressiveNotifier.addListener(_onExpressiveChanged);
+    PhoneSideways.chargerOnLeft.addListener(_onExpressiveChanged);
+    PhoneSideways.listen();
     NativeTabBar.onSelect = _onGlassTabSelected;
     NativeTabBar.onHold = _onGlassTabHeld;
     _loadPodcastTabPrefs();
@@ -850,8 +870,9 @@ class _AppShellState extends State<AppShell>
   void _syncGlassNav(
     LibraryProvider lib,
     bool podcastsShown,
-    List<NavigationDestination> destinations,
-  ) {
+    List<NavigationDestination> destinations, {
+    Rect? side,
+  }) {
     final ids = _destTabs(podcastsShown);
     final isPodcast = !podcastsShown && lib.isPodcastLibrary;
     final tabs = [
@@ -872,6 +893,8 @@ class _AppShellState extends State<AppShell>
       selected,
       tint,
       dark,
+      side,
+      PhoneSideways.chargerOnLeft.value,
     ].join(';');
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted || !_glassNav) return;
@@ -884,6 +907,8 @@ class _AppShellState extends State<AppShell>
         selected: selected,
         tintArgb: tint,
         dark: dark,
+        side: side,
+        reversed: !PhoneSideways.chargerOnLeft.value,
       );
       if (!mounted || !_glassNav) return;
       if (height == null) {
@@ -992,9 +1017,20 @@ class _AppShellState extends State<AppShell>
 
   StreamSubscription<ServerNotification>? _incomingNotifications;
 
+  void _onTranscriptGaveUp(TranscriptionError why) {
+    if (!mounted) return;
+    final l = AppLocalizations.of(context)!;
+    showNavigatorOverlayToast(
+      Navigator.of(context, rootNavigator: true),
+      why == TranscriptionError.extractFailed ? l.lyricsAudioUnreadable : transcriptionProblem(l, why),
+      icon: Icons.error_outline_rounded,
+    );
+  }
+
   @override
   void dispose() {
     WindowBackdrop.style.removeListener(_onWindowBackdropChanged);
+    WindowBackdrop.frost.removeListener(_onWindowBackdropChanged);
     WebAddress.instance.detach(this);
     if (AppPlatform.lacksPhonePlugins) {
       FocusManager.instance.removeEarlyKeyEventHandler(_onDesktopKey);
@@ -1004,6 +1040,8 @@ class _AppShellState extends State<AppShell>
     _fadeController.dispose();
     _detachNavBarListener();
     _navBarAnimController.dispose();
+    _playerOpen.dispose();
+    PhoneSideways.chargerOnLeft.removeListener(_onExpressiveChanged);
     _player.removeListener(_onPlayerChanged);
     _cast.removeListener(_onCastChanged);
     _serverTaskRefreshTimer?.cancel();
@@ -1126,15 +1164,20 @@ class _AppShellState extends State<AppShell>
     // playback from elsewhere (another tab, the nav long-press) shouldn't
     // yank the user into the player.
     if (_currentIndex != 2) return;
+    if (!await _startingOpensPlayer()) return;
+    // The details are turning over into the card this grows out of.
+    await FlipToPlayer.finished;
+    await _openExpandedPlayer();
+  }
+
+  Future<bool> _startingOpensPlayer() async {
     // The ebook reader is a route above this shell, so the tab check can't
     // see it: audio started from the reader (Find in audiobook with "Keep
     // reading", volume-key play) must not pop the full player underneath it.
-    if (context.read<LibraryProvider>().readerQuiet) return;
+    if (context.read<LibraryProvider>().readerQuiet) return false;
     // Car mode is a route above this shell too, and is its own player.
-    if (CarModeScreen.open > 0) return;
-    final enabled = await PlayerSettings.getFullScreenPlayer();
-    if (!enabled || CarModeScreen.open > 0) return;
-    await _openExpandedPlayer();
+    if (CarModeScreen.open > 0) return false;
+    return await PlayerSettings.getFullScreenPlayer() && CarModeScreen.open == 0;
   }
 
   Future<void> _openExpandedPlayer() async {
@@ -1383,9 +1426,10 @@ class _AppShellState extends State<AppShell>
           child: useDesktopWorkspace
               ? _buildDesktopWorkspace(
                   context,
-                  allowPinnedSidebar: desktopRequested &&
-                      usesExtendedDesktopSidebar(workspaceTier),
+                  allowPinnedSidebar: desktopRequested,
                 )
+              : PhoneSideways.of(context)
+              ? _buildSideways(context)
               : Scaffold(
                   extendBody: _glassNav || _floatingNav,
                   body: _floatingNav
@@ -1406,6 +1450,21 @@ class _AppShellState extends State<AppShell>
   /// In a browser, going back is the browser's own: its back button, the
   /// mouse's and Alt + Left all arrive as a back press already.
   void _onDesktopPointer(PointerEvent event) {
+    final pending = _rightPress;
+    if (pending != null && event.pointer == pending.pointer) {
+      // Held right button plus the wheel, or another button, is a browser or
+      // mouse gesture, not a click.
+      if (event is PointerScrollEvent ||
+          event is PointerCancelEvent ||
+          (event is PointerMoveEvent &&
+              (event.buttons != kSecondaryMouseButton ||
+                  (event.position - pending.at).distance > kTouchSlop))) {
+        _rightPress = null;
+      } else if (event is PointerUpEvent) {
+        _rightPress = null;
+        _desktopRightClick(pending.at, pending.viewId);
+      }
+    }
     if (event is! PointerDownEvent) return;
     if (!AppPlatform.isWeb &&
         event.kind == PointerDeviceKind.mouse &&
@@ -1414,18 +1473,20 @@ class _AppShellState extends State<AppShell>
       return;
     }
     DesktopPointer.notePress(event.position);
-    if (event.kind == PointerDeviceKind.mouse && event.buttons == kSecondaryMouseButton) {
-      _desktopRightClick(event);
-    }
+    _rightPress = event.kind == PointerDeviceKind.mouse && event.buttons == kSecondaryMouseButton
+        ? (pointer: event.pointer, at: event.position, viewId: event.viewId)
+        : null;
   }
 
+  ({int pointer, Offset at, int viewId})? _rightPress;
   Offset? _rightClickAt;
 
-  /// A right click does what holding does on a phone, right away.
-  void _desktopRightClick(PointerDownEvent event) {
-    final hold = desktopHoldActionAt(event.position, event.viewId);
+  /// A right click does what holding does on a phone, once the button is let
+  /// go.
+  void _desktopRightClick(Offset position, int viewId) {
+    final hold = desktopHoldActionAt(position, viewId);
     if (hold == null) return;
-    _rightClickAt = event.position;
+    _rightClickAt = position;
     try {
       hold();
     } finally {
@@ -1573,8 +1634,13 @@ class _AppShellState extends State<AppShell>
     _switchToAbsorbing();
   }
 
+  // Turning the phone moves the pages to another place in the tree, and they
+  // keep what they were showing.
+  final GlobalKey _pageStackKey = GlobalKey();
+
   Widget _buildPageStack(BuildContext context) {
     return FadeTransition(
+      key: _pageStackKey,
       opacity: _fadeController,
       child: IndexedStack(
         index: _currentIndex,
@@ -1627,6 +1693,7 @@ class _AppShellState extends State<AppShell>
             ),
             child: DesktopWorkspaceScope(
               pageColor: clearWindow ? Colors.transparent : null,
+              frost: WindowBackdrop.frost.value,
               child: ClipRRect(
                 borderRadius: clearWindow
                     ? const BorderRadius.only(topLeft: Radius.circular(10))
@@ -2148,11 +2215,65 @@ class _AppShellState extends State<AppShell>
     return false;
   }
 
+  /// On its side a phone keeps its tabs at the charger end, and the page has
+  /// the rest of the screen.
+  Widget _buildSideways(BuildContext context) {
+    NativeTabBar.floatingPill = false;
+    NativeTabBar.sideways = true;
+    final mq = MediaQuery.of(context);
+    final lib = context.watch<LibraryProvider>();
+    final podcastsShown = _podcastsShown(lib);
+    final destinations = _buildDestinations(context, podcastsShown);
+    final bar = PhoneSideways.tabBar(mq.size, mq.padding);
+    if (_glassNav) _syncGlassNav(lib, podcastsShown, destinations, side: bar);
+    final still = einkModeNotifier.value || MediaQuery.disableAnimationsOf(context);
+    return Scaffold(
+      resizeToAvoidBottomInset: false,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          MediaQuery(
+            data: mq.copyWith(
+              padding: PhoneSideways.pagePadding(mq.padding),
+              viewPadding: PhoneSideways.pagePadding(mq.viewPadding),
+            ),
+            child: SidewaysScope(padding: mq.padding, child: _buildPageStack(context)),
+          ),
+          if (!_glassNav)
+            Positioned.fromRect(
+              rect: bar,
+              // Out of the way of the card growing over the whole screen.
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _playerOpen,
+                builder: (context, open, child) => AnimatedSlide(
+                  offset: Offset(open ? (PhoneSideways.chargerOnLeft.value ? -2 : 2) : 0, 0),
+                  duration: still ? Duration.zero : const Duration(milliseconds: 320),
+                  curve: open ? Curves.easeInCubic : Curves.easeOutCubic,
+                  child: child,
+                ),
+                child: SideTabs(
+                  height: bar.height,
+                  selectedIndex: _selectedDest(lib, podcastsShown),
+                  destinations: destinations,
+                  onSelected: (dest) => _selectDestination(dest, podcastsShown),
+                  onLongPress: (slot) {
+                    HapticFeedback.mediumImpact();
+                    unawaited(_runNavHold(_tabForSlot(slot, destinations.length)));
+                  },
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   /// Material 3 Expressive floats the tabs over the page as a pill.
   bool get _floatingNav => expressiveNotifier.value && !einkModeNotifier.value && !_glassNav;
 
   Widget _buildBottomNav(BuildContext context) {
     NativeTabBar.floatingPill = _floatingNav;
+    NativeTabBar.sideways = false;
     // Determine the *correct* notifier for the active tab so we can detect
     // both "no listener" and "listener attached to the wrong tab" — the
     // second happens when LibraryProvider.notify() rebuilds AppShell mid-fade

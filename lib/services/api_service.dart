@@ -23,11 +23,13 @@ import 'bookorbit_media_proxy_stub.dart'
 import 'player_settings.dart';
 import 'bookorbit_chapters.dart';
 import 'read_along_jobs.dart';
+import 'read_along_time.dart';
 import 'reader_font_service.dart';
 import 'scoped_prefs.dart';
 import 'server_notifications.dart';
 import 'server_backend.dart';
 import 'socket_service.dart';
+import 'user_account_service.dart';
 import '../models/auth_session.dart';
 import '../stacks/requests/request_format_policy.dart';
 import '../stacks/status/reading_status.dart';
@@ -2472,8 +2474,24 @@ class ApiService {
       ) ==
       200;
 
-  /// The sync's status code, or null when the request itself failed. A 404
-  /// means the server no longer has the session; anything else is transient.
+  /// How many seconds of listening an open session has counted, or null when
+  /// the server can't say.
+  Future<int?> openSessionListening(String sessionId) async {
+    try {
+      final response = await _authGet(
+        Uri.parse('$_cleanBaseUrl/api/session/$sessionId'),
+        timeout: const Duration(seconds: 5));
+      if (response.statusCode != 200) return null;
+      final session = jsonDecode(response.body) as Map<String, dynamic>;
+      return (session['timeListening'] as num?)?.round();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The sync's status code, null when the server couldn't be reached, or 0
+  /// when it may have been but gave no answer in time. A 404 means the server
+  /// no longer has the session; anything else is transient.
   Future<int?> syncPlaybackSessionStatus(
     String sessionId, {
     required double currentTime,
@@ -2493,6 +2511,8 @@ class ApiService {
         }),
         timeout: const Duration(seconds: 10));
       return response.statusCode;
+    } on TimeoutException {
+      return 0;
     } catch (_) {
       return null;
     }
@@ -2507,6 +2527,12 @@ class ApiService {
         timeout: const Duration(seconds: 10));
     } catch (_) {}
   }
+
+  /// A reverse proxy answers 404 for every route while the server behind it
+  /// restarts, so only the server's own "Cannot POST" page counts.
+  static bool _lacksRoute(http.Response resp) =>
+      resp.statusCode == 501 ||
+      (resp.statusCode == 404 && resp.body.contains('Cannot POST'));
 
   /// Upsert a client-owned local playback session (downloaded/offline plays).
   /// POST /api/session/local — preserves our playMethod (LOCAL) and the
@@ -2531,7 +2557,7 @@ class ApiService {
         timeout: const Duration(seconds: 10));
       return LocalSessionResult(
         ok: resp.statusCode == 200,
-        serverTooOld: resp.statusCode == 404 || resp.statusCode == 501,
+        serverTooOld: _lacksRoute(resp),
       );
     } catch (_) {
       return const LocalSessionResult(ok: false, serverTooOld: false);
@@ -2567,7 +2593,7 @@ class ApiService {
         timeout: const Duration(seconds: 20));
       return LocalSessionResult(
         ok: resp.statusCode == 200 && readingOk,
-        serverTooOld: resp.statusCode == 404 || resp.statusCode == 501,
+        serverTooOld: _lacksRoute(resp),
       );
     } catch (_) {
       return const LocalSessionResult(ok: false, serverTooOld: false);
@@ -2586,7 +2612,9 @@ class ApiService {
     final out = Map<String, dynamic>.from(session)..remove('keepProgress');
     final id = session['libraryItemId'];
     final narration = id is String ? NarratedBooks.duration(id) : null;
-    if (isBookOrbit || id is! String || (!reading && narration == null)) return out;
+    if (isBookOrbit) return out;
+    out.removeWhere((k, _) => const {'readSeconds', 'readAdvance', 'readStartedAt'}.contains(k));
+    if (id is! String || (!reading && narration == null)) return out;
     var row = await getItemProgress(id);
     if (row == null && reading) debugPrint('[Session] $id: no progress row yet - reading time waits');
     if (row == null && narration != null) {
@@ -2891,6 +2919,10 @@ class ApiService {
       return false;
     }
   }
+
+  /// Start a finished book over as a re-read, on a server that keeps a
+  /// re-reading status of its own. False when it has none or did not take it.
+  Future<bool> startReread(String itemId) async => false;
 
   /// Update media progress directly (for offline sync).
   /// PATCH /api/me/progress/:id
@@ -4446,17 +4478,17 @@ class ApiService {
     return null;
   }
 
-  /// What a shareable year in review is built from. Null where the server
+  /// What a shareable review of [span] is built from. Null where the server
   /// can't supply it or the fetch failed.
-  Future<YearReviewSource?> yearReviewSource(int year) async {
+  Future<YearReviewSource?> yearReviewSource(ReviewSpan span) async {
     try {
       // Sessions come newest first, so paging stops at the first one from
-      // before the year. Two days of slack cover a server in another time
+      // before the span. Two days of slack cover a server in another time
       // zone.
       const slack = Duration(days: 2);
-      final from = DateTime(year).subtract(slack).millisecondsSinceEpoch;
-      final to = DateTime(year + 1).add(slack).millisecondsSinceEpoch;
-      const perPage = 500;
+      final from = span.from.subtract(slack).millisecondsSinceEpoch;
+      final to = span.to.add(slack).millisecondsSinceEpoch;
+      final perPage = span.period == ReviewPeriod.year ? 500 : 100;
       final sessions = <Map<String, dynamic>>[];
       var complete = true;
       for (var page = 0;; page++) {
@@ -4468,10 +4500,10 @@ class ApiService {
           if (r.statusCode == 200) {
             body = jsonDecode(r.body) as Map<String, dynamic>;
           } else {
-            debugPrint('[API] Year $year: sessions page $page gave ${r.statusCode}');
+            debugPrint('[API] Review: sessions page $page gave ${r.statusCode}');
           }
         } catch (e) {
-          debugPrint('[API] Year $year: sessions page $page failed: $e');
+          debugPrint('[API] Review: sessions page $page failed: $e');
         }
         if (body == null) {
           if (page == 0) return null;
@@ -4499,11 +4531,12 @@ class ApiService {
           .toList();
       int? finishedCount;
       if (progress == null) {
-        finishedCount = ((await getMyYearStats(year))?['numBooksFinished'] as num?)?.toInt();
+        final year = span.wholeYear;
+        if (year != null) finishedCount = ((await getMyYearStats(year))?['numBooksFinished'] as num?)?.toInt();
         if (finishedCount == null && sessions.isEmpty) return null;
       }
       var source = audiobookshelfYearSource(
-        year: year,
+        span: span,
         sessions: sessions,
         progress: progress,
         finishedCount: finishedCount,
@@ -4534,13 +4567,13 @@ class ApiService {
               ],
             );
           } catch (e) {
-            debugPrint('[API] Year $year: naming $id failed: $e');
+            debugPrint('[API] Review: naming $id failed: $e');
           }
         }));
       }
       if (items.isEmpty) return source;
       return audiobookshelfYearSource(
-        year: year,
+        span: span,
         sessions: sessions,
         progress: progress,
         items: items,
@@ -4548,7 +4581,7 @@ class ApiService {
         complete: complete,
       );
     } catch (e) {
-      debugPrint('[API] Year in review for $year failed: $e');
+      debugPrint('[API] Review failed: $e');
       return null;
     }
   }

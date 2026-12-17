@@ -6,6 +6,7 @@ import '../providers/library_provider.dart';
 import '../screens/app_shell.dart';
 import '../services/audio_player_service.dart';
 import '../services/chromecast_service.dart';
+import '../services/jump_undo.dart';
 import 'absorbing_shared.dart';
 import 'adaptive_modal.dart';
 import 'expressive.dart';
@@ -60,14 +61,14 @@ void showChaptersSheet({
       return Container(
         decoration: BoxDecoration(
           color: PopupCover.themeFor(context).bottomSheetTheme.backgroundColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: sheetCorners(ctx),
           border: Border(
             top: BorderSide(color: PopupCover.themeFor(context).colorScheme.outlineVariant.withValues(alpha: 0.2), width: 1),
           ),
         ),
         child: Column(
           children: [
-            Padding(
+            SheetHandle(child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Container(
                 width: 40,
@@ -79,10 +80,13 @@ void showChaptersSheet({
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-            ),
-            Text(
-              l.chaptersCount(chapters.length),
-              style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            )),
+            SheetHeader(
+              centered: true,
+              child: Text(
+                l.chaptersCount(chapters.length),
+                style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+              ),
             ),
             const SizedBox(height: 8),
             Expanded(
@@ -276,9 +280,9 @@ class CardChaptersList extends StatelessWidget {
     final seekPosition = Duration(seconds: start.round());
     if (isPlaybackActive) {
       if (isCastingThis) {
-        ChromecastService().seekTo(seekPosition);
+        JumpUndo.around(() => ChromecastService().seekTo(seekPosition), casting: true);
       } else {
-        player.seekTo(seekPosition);
+        JumpUndo.around(() => player.seekTo(seekPosition));
       }
       if (closeOnSelection && context.mounted) Navigator.pop(context);
       onSelected?.call();

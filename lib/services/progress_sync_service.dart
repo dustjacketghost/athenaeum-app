@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'api_service.dart';
 import 'download_service.dart';
+import 'local_session_service.dart';
 import 'scoped_prefs.dart';
 import 'sync_logic.dart';
 
@@ -21,6 +22,7 @@ class ProgressSyncService {
   bool _flushAgain = false;
   Completer<void>? _flushCompleter;
   bool _isFlushingOfflineListening = false;
+  bool _localSessionsUnsupported = false;
   int _consecutiveFailures = 0;
   static const _maxConsecutiveFailures = 10;
 
@@ -505,6 +507,7 @@ class ProgressSyncService {
     }
     if (_isOnline && api.lastEbookProgressStatus == 404) {
       debugPrint('[Sync] Not queueing the ebook position for $itemId: the server has no such book');
+      await DownloadService().saveOtherAccountReadingSpot(itemId, location, progress);
       await _removePendingEbook(itemId);
       return;
     }
@@ -561,6 +564,7 @@ class ProgressSyncService {
         // Another server's download read here, or a book since deleted: this
         // server will never take it, and retrying held up the rest.
         debugPrint('[Sync] Dropping the queued ebook position for ${entry.key}: the server has no such book');
+        await DownloadService().saveOtherAccountReadingSpot(entry.key, loc, prog);
         await _removePendingEbook(entry.key);
       } else {
         // Server unreachable - let the existing backoff schedule the retry.
@@ -669,6 +673,58 @@ class ProgressSyncService {
     await _flushOfflineListeningTimeInternal(api: api);
   }
 
+  static const _weekdays = [
+    'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'
+  ];
+
+  Map<String, dynamic> _listeningSession({
+    required String itemId,
+    required String? episodeId,
+    required double currentTime,
+    required double duration,
+    required int seconds,
+    required DateTime now,
+  }) {
+    final started = now.subtract(Duration(seconds: seconds));
+    String two(int v) => v.toString().padLeft(2, '0');
+    return {
+      'id': LocalSessionService().newSessionId(),
+      'libraryItemId': itemId,
+      'episodeId': episodeId,
+      'mediaType': episodeId != null ? 'podcast' : 'book',
+      'duration': duration,
+      'startTime': currentTime - seconds < 0 ? 0.0 : currentTime - seconds,
+      'currentTime': currentTime,
+      'timeListening': seconds,
+      'startedAt': started.millisecondsSinceEpoch,
+      'updatedAt': now.millisecondsSinceEpoch,
+      'date': '${now.year}-${two(now.month)}-${two(now.day)}',
+      'dayOfWeek': _weekdays[now.weekday - 1],
+    };
+  }
+
+  /// The server lists a session under the names it carries, the way its own
+  /// sessions show an episode under the show.
+  Future<void> _addTitles(ApiService api, Map<String, dynamic> session) async {
+    try {
+      final item = await api.getLibraryItem(session['libraryItemId'] as String);
+      final media = item?['media'] as Map<String, dynamic>?;
+      final meta = media?['metadata'] as Map<String, dynamic>?;
+      final epId = session['episodeId'];
+      if (epId == null) {
+        session['displayTitle'] = meta?['title'];
+        session['displayAuthor'] = meta?['authorName'];
+        return;
+      }
+      final episode = (media?['episodes'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .where((e) => e['id'] == epId)
+          .firstOrNull;
+      session['displayTitle'] = episode?['title'];
+      session['displayAuthor'] = meta?['title'];
+    } catch (_) {}
+  }
+
   Future<void> _flushOfflineListeningTimeInternal({required ApiService api}) async {
     // Guard against concurrent runs. Without this, "back online" triggers
     // both the external flushOfflineListeningTime and flushPendingSync's
@@ -681,11 +737,13 @@ class ProgressSyncService {
           await ScopedPrefs.getStringList('pending_offline_listening'));
       if (pending.isEmpty) return;
       final flushed = <String>{};
+      var refused = false;
 
       debugPrint('[Sync] Flushing offline listening time for ${pending.length} item(s)');
 
       for (final itemId in pending) {
         final key = 'offline_listening_$itemId';
+        final idKey = 'offline_session_id_$itemId';
         final seconds = await ScopedPrefs.getInt(key) ?? 0;
         if (seconds <= 0) {
           await ScopedPrefs.remove(key);
@@ -731,23 +789,61 @@ class ProgressSyncService {
           final apiItemId = isCompound ? itemId.substring(0, 36) : itemId;
           final episodeId = isCompound ? itemId.substring(37) : null;
 
-          final sessionData = episodeId != null
-              ? await api.startEpisodePlaybackSession(apiItemId, episodeId)
-              : await api.startPlaybackSession(apiItemId);
-
-          if (sessionData != null) {
-            final sid = sessionData['id'] as String?;
+          // Audiobookshelf closes every open session of this device when a
+          // new one starts, so opening one here cut off the stream the player
+          // had just started (GH #488). A phone-made session leaves it alone.
+          var sent = false;
+          if (api.isBookOrbit || !_localSessionsUnsupported) {
+            final session = _listeningSession(
+              itemId: apiItemId,
+              episodeId: episodeId,
+              currentTime: currentTime,
+              duration: duration,
+              seconds: reported,
+              now: DateTime.now(),
+            );
+            // The same id until it lands: one that got there but went
+            // unanswered is then updated by the next try, not doubled.
+            session['id'] = await ScopedPrefs.getString(idKey) ?? session['id'];
+            await ScopedPrefs.setString(idKey, session['id'] as String);
+            if (!api.isBookOrbit) await _addTitles(api, session);
+            // The batch route also lets go of a book BookOrbit no longer has.
+            final result = api.isBookOrbit
+                ? await api.syncLocalSessionsAll([session])
+                : await api.syncLocalSession(session);
+            if (result.serverTooOld) {
+              _localSessionsUnsupported = true;
+            } else {
+              sent = result.ok;
+              if (!sent) {
+                debugPrint('[Sync] Server did not take the offline listening for $itemId - keeping it');
+                _consecutiveFailures++;
+                break;
+              }
+            }
+          }
+          if (!sent) {
+            final sessionData = episodeId != null
+                ? await api.startEpisodePlaybackSession(apiItemId, episodeId)
+                : await api.startPlaybackSession(apiItemId);
+            final sid = sessionData?['id'] as String?;
             if (sid != null) {
-              await api.syncPlaybackSession(
+              sent = await api.syncPlaybackSession(
                 sid,
                 currentTime: currentTime,
                 duration: duration,
                 timeListened: reported,
               );
               await api.closePlaybackSession(sid);
-              debugPrint('[Sync] Flushed ${reported}s offline listening for $itemId');
             }
           }
+          if (!sent) {
+            debugPrint('[Sync] Server did not take the offline listening for $itemId - keeping it');
+            refused = true;
+            continue;
+          }
+          debugPrint('[Sync] Flushed ${reported}s offline listening for $itemId');
+          await ScopedPrefs.remove(idKey);
           // Subtract only what we actually synced. Any ticks added to the
           // key during the flush (e.g. a +60s tick that fired while the
           // server session was in flight) are preserved for the next run
@@ -773,6 +869,8 @@ class ProgressSyncService {
           }
         }
       }
+
+      if (refused) _consecutiveFailures++;
 
       // Only remove successfully flushed items from pending list
       if (flushed.isNotEmpty) {

@@ -19,6 +19,7 @@ import 'library_search_results.dart';
 import 'series_books_sheet.dart';
 import 'stackable_sheet.dart';
 import '../stacks/releases/release_follow_button.dart';
+import 'book_details_card.dart';
 
 /// Show a bottom sheet with author info and books.
 void showAuthorDetailSheet(BuildContext context, {
@@ -29,6 +30,7 @@ void showAuthorDetailSheet(BuildContext context, {
   final lib = context.read<LibraryProvider>();
   showStackableSheet(
     context: context,
+    card: true,
     showHandle: true,
     builder: (ctx, scrollController) => AuthorBooksSheet(
       libraryId: lib.selectedLibraryId ?? '',
@@ -72,6 +74,7 @@ class _AuthorBooksSheetState extends State<AuthorBooksSheet> {
   String? _asin;
   late String _displayName;
   bool _descExpanded = false;
+  bool? _descLate;
   bool _gridView = false;
   bool _groupBySeries = true;
 
@@ -114,6 +117,7 @@ class _AuthorBooksSheetState extends State<AuthorBooksSheet> {
     }
 
     final authorData = await api.getAuthorById(widget.authorId, libraryId: widget.libraryId);
+    if (mounted) await cardSettled(context);
 
     if (mounted) {
       setState(() {
@@ -173,7 +177,7 @@ class _AuthorBooksSheetState extends State<AuthorBooksSheet> {
       ReleaseFollowButton(
           kind: 'author', name: _displayName, id: widget.authorId,
           padding: const EdgeInsets.fromLTRB(112, 0, 24, 12), alignment: AlignmentDirectional.centerStart),
-      if (hasDesc) _buildDescription(cs, tt, l),
+      if (hasDesc) LateArrival(late: _descLate ??= cardOpened(context), child: _buildDescription(cs, tt, l)),
       if (_books.isNotEmpty) _buildViewModeBar(cs, l),
     ];
 
@@ -376,7 +380,7 @@ class _AuthorBooksSheetState extends State<AuthorBooksSheet> {
 
   Widget _buildListView(ColorScheme cs, TextTheme tt, LibraryProvider lib,
       List<_BookSection> sections, List<Widget> headerWidgets, double bottomPad, AppLocalizations l) {
-    final items = <Widget>[...headerWidgets];
+    final items = <Widget>[];
     if (_groupBySeries) {
       // Collapsed: series as tappable rows, standalones as book tiles
       final collapsed = _buildCollapsedItems(sections);
@@ -395,11 +399,20 @@ class _AuthorBooksSheetState extends State<AuthorBooksSheet> {
         }
       }
     }
-    return ListView.builder(
+    return CustomScrollView(
       controller: widget.scrollController,
-      padding: EdgeInsets.fromLTRB(0, 0, 0, bottomPad),
-      itemCount: items.length,
-      itemBuilder: (context, index) => items[index],
+      slivers: [
+        SliverList(delegate: SliverChildListDelegate(headerWidgets)),
+        SliverArrival(
+          sliver: SliverPadding(
+            padding: EdgeInsets.only(bottom: bottomPad),
+            sliver: SliverList.builder(
+              itemCount: items.length,
+              itemBuilder: (context, index) => items[index],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -412,7 +425,7 @@ class _AuthorBooksSheetState extends State<AuthorBooksSheet> {
         controller: widget.scrollController,
         slivers: [
           SliverList(delegate: SliverChildListDelegate(headerWidgets)),
-          SliverPadding(
+          SliverArrival(sliver: SliverPadding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, bottomPad),
             sliver: SliverGrid(
               gridDelegate: sheetBookGridDelegate(
@@ -427,7 +440,7 @@ class _AuthorBooksSheetState extends State<AuthorBooksSheet> {
                 return GridBookTile(item: item as Map<String, dynamic>);
               }, childCount: collapsed.length),
             ),
-          ),
+          )),
         ],
       );
     }
@@ -588,7 +601,7 @@ class _AuthorBooksSheetState extends State<AuthorBooksSheet> {
   Widget _buildHeader(ColorScheme cs, TextTheme tt, Map<String, String> headers, AppLocalizations l, {bool canEdit = false}) {
     return sheetPersonHeader(
       context,
-      avatar: Container(
+      avatar: _photo(Container(
         width: 72,
         height: 72,
         decoration: BoxDecoration(
@@ -605,7 +618,7 @@ class _AuthorBooksSheetState extends State<AuthorBooksSheet> {
                 errorWidget: (_, __, ___) => _avatarPlaceholder(cs),
               )
             : _avatarPlaceholder(cs),
-      ),
+      )),
       title: _displayName,
       subtitle: _books.isNotEmpty ? l.authorBooksBookCount(_books.length) : null,
       trailing: canEdit
@@ -618,6 +631,13 @@ class _AuthorBooksSheetState extends State<AuthorBooksSheet> {
     );
   }
 
+  // A photo changed here is not the one that flew in from the tile.
+  bool _edited = false;
+
+  Widget _photo(Widget avatar) => _edited || BookDetailsCardScope.maybeOf(context) == null
+      ? avatar
+      : CardCover(height: 72, radius: 36, picture: avatar);
+
   void _openEditAuthor() {
     showEditAuthorSheet(
       context,
@@ -628,7 +648,10 @@ class _AuthorBooksSheetState extends State<AuthorBooksSheet> {
       currentImageUrl: _imageUrl,
       onUpdated: () {
         if (mounted) {
-          setState(() => _isLoading = true);
+          setState(() {
+            _isLoading = true;
+            _edited = true;
+          });
           _loadAuthorAndBooks();
         }
       },

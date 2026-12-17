@@ -198,6 +198,9 @@ class WearPlayerService {
     int sleepAddMinutes = 5,
     List<double> speedPresets = const [],
     int themeColor = 0,
+    bool tonal = false,
+    double tonalStrength = 0.5,
+    bool tonalSoft = false,
     int coverVersion = 0,
     String? appIcon,
     bool deleteFinished = false,
@@ -239,6 +242,10 @@ class WearPlayerService {
         'sleepAddMinutes': sleepAddMinutes,
         'speedPresets': speedPresets,
         'themeColor': themeColor,
+        // The Tonal style, so the watch app can tint its pages the same way.
+        'tonal': tonal,
+        'tonalStrength': tonalStrength,
+        'tonalSoft': tonalSoft,
         // When the book's cover last changed, so the watch app stops showing
         // a cover it kept from before.
         'coverVersion': coverVersion,
@@ -309,6 +316,10 @@ class WearCommands {
         break;
       case 'sleep':
         final sleep = SleepTimerService();
+        if (args['awake'] == true || args['awake'] == 'true') {
+          sleep.watchSaysAwake();
+          break;
+        }
         if (args['asleep'] == true || args['asleep'] == 'true') {
           final since = _int(args['sinceMs']);
           await sleep.watchSaysAsleep(
