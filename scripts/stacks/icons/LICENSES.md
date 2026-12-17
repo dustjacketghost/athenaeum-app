@@ -36,7 +36,6 @@ than 1.5 (on a 24 box) were thinned to 1.5.
 | Cuida Icons | Sysvale | https://github.com/Sysvale/cuida-icons | Apache 2.0 |
 | Carbon | IBM | https://github.com/carbon-design-system/carbon | Apache 2.0 |
 | css.gg | Astrit | https://github.com/astrit/css.gg | MIT (up to version 2.1.1) |
-| andrsrxn/icons | Andrés Raxón | https://github.com/andrsrxn/icons | MIT |
 | IconPark Outline | ByteDance | https://github.com/bytedance/IconPark | Apache 2.0 |
 | Reicon | REICON | https://github.com/dqev/reicon | MIT |
 | with icons | Evergrow | https://github.com/withevergrow/withicons | MIT |
