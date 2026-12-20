@@ -179,6 +179,10 @@ void main() {
       ));
       await tester.pump();
       expect(find.text('Rate'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byKey(const ValueKey('my-rating-pill'))),
+        matchesSemantics(label: 'Rate this book', isButton: true, hasTapAction: true),
+      );
       final pill = tester.getRect(find.byKey(const ValueKey('my-rating-pill')));
       final chip = tester.getRect(find.byKey(const ValueKey('cawpile-chip')));
       expect(pill.left, lessThan(40));

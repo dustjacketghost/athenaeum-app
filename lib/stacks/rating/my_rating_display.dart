@@ -82,6 +82,7 @@ class MyRatingPill extends StatelessWidget {
           button: true,
           label: stars == null ? 'Rate this book' : 'My rating ${controller.scale.label(stars)}',
           excludeSemantics: true,
+          onTap: () => showPersonalRatingSheet(context, controller),
           child: InkWell(
             key: const ValueKey('my-rating-pill'),
             borderRadius: BorderRadius.circular(14),

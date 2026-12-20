@@ -83,11 +83,11 @@ class _TabbedBookPageState extends State<TabbedBookPage> {
       BookPageTab.details,
     ];
     final tab = tabs.contains(_tab) ? _tab : BookPageTab.overview;
-    final shown = switch (tab) {
-      BookPageTab.overview => widget.overview,
-      BookPageTab.chapters => widget.chapters,
-      BookPageTab.details => widget.details,
-    };
+    List<Widget> parts(BookPageTab t) => switch (t) {
+          BookPageTab.overview => widget.overview,
+          BookPageTab.chapters => widget.chapters,
+          BookPageTab.details => widget.details,
+        };
     final cover = widget.cover;
     final backdrop = widget.backdrop;
     return ListView(
@@ -121,7 +121,15 @@ class _TabbedBookPageState extends State<TabbedBookPage> {
             ...widget.actions,
             const SizedBox(height: 18),
             BookPageTabBar(tabs: tabs, selected: tab, onSelect: _select),
-            ...shown,
+            // The tabs not shown stay alive, so a recap still being written
+            // on Overview finishes while another tab is open.
+            for (final t in tabs)
+              Visibility(
+                key: ValueKey('book-tab-body-${t.name}'),
+                visible: t == tab,
+                maintainState: true,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: parts(t)),
+              ),
             const SizedBox(height: 20),
           ]),
         ),
