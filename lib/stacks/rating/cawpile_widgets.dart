@@ -54,21 +54,29 @@ class CawpileSlotIcon extends StatelessWidget {
 class CawpileLine extends StatelessWidget {
   final CawpileController controller;
   final Color? color;
-  const CawpileLine({super.key, required this.controller, this.color});
+
+  /// Shown first on the same row, which then starts at the left.
+  final Widget? leading;
+  const CawpileLine({super.key, required this.controller, this.color, this.leading});
+
+  Widget _alone() => leading == null
+      ? const SizedBox.shrink()
+      : Align(alignment: AlignmentDirectional.centerStart, child: leading);
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge([controller, controller.rating]),
       builder: (context, _) {
-        if (!controller.loaded || !controller.enabled) return const SizedBox.shrink();
+        if (!controller.loaded || !controller.enabled) return _alone();
         final c = color ?? Theme.of(context).colorScheme.primary;
         if (controller.saved == null) {
-          if (controller.locked) return const SizedBox.shrink();
+          if (controller.locked) return _alone();
           return Padding(
             padding: const EdgeInsets.only(bottom: 4),
-            child: Center(
-              child: CawpileEmptyChip(
+            child: cawpileBeside(
+              leading,
+              CawpileEmptyChip(
                 color: c,
                 onTap: () => showCawpileSheet(context, controller, color: color),
               ),
@@ -78,6 +86,7 @@ class CawpileLine extends StatelessWidget {
         return CawpileBreakdown(
           controller: controller,
           color: c,
+          leading: leading,
           onEdit: () => showCawpileSheet(context, controller, color: color),
         );
       },
@@ -158,11 +167,31 @@ class _DashedBorder extends CustomPainter {
 }
 
 /// "CAWPILE 6.3" that unfolds into the seven scores as bars, with Edit scores.
+/// [chip] centred, or after [leading] on a row that starts at the left.
+Widget cawpileBeside(Widget? leading, Widget chip) => leading == null
+    ? Center(child: chip)
+    : Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Wrap(
+          spacing: 10,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [leading, chip],
+        ),
+      );
+
 class CawpileBreakdown extends StatefulWidget {
   final CawpileController controller;
   final Color color;
   final VoidCallback onEdit;
-  const CawpileBreakdown({super.key, required this.controller, required this.color, required this.onEdit});
+  final Widget? leading;
+  const CawpileBreakdown({
+    super.key,
+    required this.controller,
+    required this.color,
+    required this.onEdit,
+    this.leading,
+  });
 
   @override
   State<CawpileBreakdown> createState() => _CawpileBreakdownState();
@@ -245,7 +274,7 @@ class _CawpileBreakdownState extends State<CawpileBreakdown> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Center(child: pill),
+          cawpileBeside(widget.leading, pill),
           AnimatedSize(
             duration: const Duration(milliseconds: 180),
             alignment: Alignment.topCenter,

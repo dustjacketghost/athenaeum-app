@@ -97,6 +97,8 @@ import '../utils/share_origin.dart';
 import '../stacks/explicit/explicit_title.dart';
 import '../stacks/taxonomy/age_groups.dart';
 import '../stacks/taxonomy/taxonomy_widgets.dart';
+import '../stacks/book_page/book_page_layout.dart';
+import '../stacks/book_page/tabbed_book_page.dart';
 import '../utils/local_path.dart';
 
 // ─── BOOK DETAIL BOTTOM SHEET ───────────────────────────────
@@ -1014,6 +1016,9 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         ModalSurface.isDesktopOf(context) &&
             (inCard?.width ?? MediaQuery.sizeOf(context).width) >= (inCard == null ? 860 : 780);
     final sideWidth = sideways ? 204.0 : 264.0;
+    // Fork: the tabbed page (Settings > Book page layout) puts a smaller
+    // cover beside the title.
+    final tabbed = !twoColumns && BookPageLayoutPrefs.layout.value == BookPageLayout.tabs;
     final beside = MediaQuery.paddingOf(context);
     // What the server adds a moment after the card opens makes room for
     // itself instead of jumping in.
@@ -1035,7 +1040,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       return LateArrival(
         key: ValueKey('arrive-$what'),
         late: first && route != null && !route.still && !route.unseen,
-        alignment: twoColumns ? Alignment.topLeft : Alignment.topCenter,
+        alignment: twoColumns || tabbed ? Alignment.topLeft : Alignment.topCenter,
         child: child,
       );
     }
@@ -1053,6 +1058,11 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     ];
     final origin = inCard?.route.origin;
     final backCover = inCard?.route.front?.backCover;
+    final coverWidth = twoColumns
+        ? sideWidth
+        : tabbed
+            ? ((backCover?.aspect ?? origin?.aspect ?? (_squareCovers ? 1.0 : 0.0)) > 0.9 ? 148.0 : 128.0)
+            : null;
     // The reading status sits on the cover's corner, whichever cover shows.
     Widget tagged(Widget cover) => !bookOrbitOnline
         ? cover
@@ -1075,8 +1085,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
               ? null
               : () => _showFullCover(context, _fullResCoverUrl ?? _coverUrl!, lib.mediaHeaders, title),
           child: Container(
-            width: twoColumns ? sideWidth : 240 * backCover.aspect,
-            height: twoColumns ? sideWidth / backCover.aspect : 240,
+            width: coverWidth ?? 240 * backCover.aspect,
+            height: coverWidth == null ? 240 : coverWidth / backCover.aspect,
             decoration: OutsideShadowDecoration(
               borderRadius: BorderRadius.circular(12),
               shadow: BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 4)),
@@ -1094,8 +1104,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                 ? null
                 : () => _showFullCover(context, _fullResCoverUrl ?? _coverUrl!, lib.mediaHeaders, title),
             child: Container(
-              width: twoColumns ? sideWidth : 240 * origin.aspect,
-              height: twoColumns ? sideWidth / origin.aspect : 240,
+              width: coverWidth ?? 240 * origin.aspect,
+              height: coverWidth == null ? 240 : coverWidth / origin.aspect,
               decoration: OutsideShadowDecoration(
                 borderRadius: BorderRadius.circular(12),
                 shadow: BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 4)),
@@ -1116,8 +1126,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         Center(child: tagged(GestureDetector(
           onTap: () => _showFullCover(context, _fullResCoverUrl ?? _coverUrl!, lib.mediaHeaders, title),
           child: Container(
-            height: twoColumns ? (_squareCovers ? sideWidth : null) : 240,
-            width: twoColumns ? sideWidth : (_squareCovers ? 240 : null),
+            height: coverWidth == null ? 240 : (_squareCovers ? coverWidth : null),
+            width: coverWidth ?? (_squareCovers ? 240 : null),
             decoration: OutsideShadowDecoration(
               borderRadius: BorderRadius.circular(12),
               shadow: BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 4)),
@@ -1155,6 +1165,37 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         const SizedBox(height: 16),
       ],
     ];
+    final Widget? webRow = providerBadges.isNotEmpty
+        ? arrive('badges', _providerBadgeRow(cs, lib, providerBadges, left: twoColumns || tabbed))
+        : !auth.isBookOrbit && _rating != null && (_rating!['rating'] as num).toDouble() > 0
+            ? Align(
+              alignment: twoColumns || tabbed ? Alignment.centerLeft : Alignment.center,
+              child: GestureDetector(
+                onTap: _asin != null ? () => _showAudibleReviews(context) : null,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: cs.onSurface.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: cs.onSurface.withValues(alpha: 0.08)),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    ..._buildStars((_rating!['rating'] as num).toDouble(), accent),
+                    const SizedBox(width: 6),
+                    Text((_rating!['rating'] as num).toStringAsFixed(1),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
+                    if (((_rating!['count'] as num?) ?? 0) > 0) ...[
+                      const SizedBox(width: 3),
+                      Text('(${_formatRatingCount((_rating!['count'] as num).toInt(), l.localeName)})',
+                        style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+                    ],
+                    const SizedBox(width: 4),
+                    Text(l.onAudible, style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+                  ]),
+                ),
+              ),
+            )
+            : null;
     final heading = <Widget>[
       Text.rich(explicitTitleSpan(title, explicit: showsExplicitMark(metadata), label: l.bookCardExplicitBadge, fontSize: 13), textAlign: textAlign, style: (twoColumns ? tt.headlineMedium : tt.headlineSmall)?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface)),
       if (subtitle.isNotEmpty)
@@ -1224,38 +1265,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         if (_cawpileFor(myRating) case final cawpile?) CawpileLine(controller: cawpile, color: accent),
         const SizedBox(height: 4),
       ],
-      if (providerBadges.isNotEmpty)
-        arrive('badges', _providerBadgeRow(cs, lib, providerBadges, left: twoColumns))
-      else if (!auth.isBookOrbit && _rating != null && (_rating!['rating'] as num).toDouble() > 0)
-        Align(
-          alignment: twoColumns ? Alignment.centerLeft : Alignment.center,
-          child: GestureDetector(
-            onTap: _asin != null ? () => _showAudibleReviews(context) : null,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: cs.onSurface.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: cs.onSurface.withValues(alpha: 0.08)),
-              ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                ..._buildStars((_rating!['rating'] as num).toDouble(), accent),
-                const SizedBox(width: 6),
-                Text((_rating!['rating'] as num).toStringAsFixed(1),
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
-                if (((_rating!['count'] as num?) ?? 0) > 0) ...[
-                  const SizedBox(width: 3),
-                  Text('(${_formatRatingCount((_rating!['count'] as num).toInt(), l.localeName)})',
-                    style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
-                ],
-                const SizedBox(width: 4),
-                Text(l.onAudible, style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
-              ]),
-            ),
-          ),
-        )
-      else
-        const SizedBox(height: 20),
+      webRow ?? const SizedBox(height: 20),
       const SizedBox(height: 12),
     ];
     final play = <Widget>[
@@ -1813,7 +1823,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                   startedAt: (progressData['startedAt'] as num).toInt(),
                   finishedAt: (progressData['finishedAt'] as num).toInt())),
     ];
-    final rest = <Widget>[
+    final about = <Widget>[
       if (descRaw.isNotEmpty) ...[const SizedBox(height: 16),
         Text(l.aboutSection, style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
@@ -1823,10 +1833,14 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           style: tt.bodySmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.7), height: 1.5),
           linkColor: accent,
         )],
+    ];
+    final note = <Widget>[
       if (bookOrbitOnline) ...[
         const SizedBox(height: 16),
         _personalNoteBlock(cs, tt, auth),
       ],
+    ];
+    final story = <Widget>[
       if (bookOrbitOnline && auth.apiService is BookOrbitApiService && int.tryParse(widget.itemId) != null) ...[
         const SizedBox(height: 16),
         SeriesRecapCard(
@@ -1852,6 +1866,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           ),
         ),
       ],
+    ];
+    final chapterList = <Widget>[
       if (chapters.isNotEmpty) ...[const SizedBox(height: 16),
         Text(l.chaptersCount(chapters.length), style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
@@ -1914,6 +1930,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           },
         ),
       ],
+    ];
+    final bookmarks = <Widget>[
       if (_bookmarks.isNotEmpty) ...[const SizedBox(height: 16),
         GestureDetector(onTap: () => setState(() => _bookmarksExpanded = !_bookmarksExpanded),
           child: Row(children: [
@@ -1932,6 +1950,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                 ])),
               ]));
           })]],
+    ];
+    final similar = <Widget>[
       if (_similar.isNotEmpty && !lib.isOffline) ...[
         const SizedBox(height: 16),
         Text(l.moreLikeThis, style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
@@ -1947,6 +1967,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         ),
       ],
     ];
+    final rest = <Widget>[...about, ...note, ...story, ...chapterList, ...bookmarks, ...similar];
 
     final details = <Widget>[
       if (topics.isNotEmpty) ...[
@@ -2043,6 +2064,103 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           ),
         ),
       ]);
+    }
+
+    if (tabbed) {
+      final byline = <Widget>[
+        Text.rich(explicitTitleSpan(title, explicit: showsExplicitMark(metadata), label: l.bookCardExplicitBadge, fontSize: 13),
+            style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface)),
+        if (subtitle.isNotEmpty)
+          arrive('subtitle', Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(subtitle, style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant)),
+          )),
+        const SizedBox(height: 4),
+        _buildAuthorLinks(context, metadata, cs, tt, accent, align: WrapAlignment.start),
+        if ((metadata['narrators'] as List?)?.isNotEmpty == true ||
+            (metadata['narratorName'] as String? ?? '').trim().isNotEmpty)
+          arrive('narrator', _buildNarratorLinks(context, metadata, cs, tt, accent, align: WrapAlignment.start)),
+        BookFactsLine(
+          ageGroupId: auth.isBookOrbit ? ageGroupId : null,
+          accent: accent,
+          year: year,
+          duration: duration,
+          webRating: averageWebRating(providerBadges, fallback: auth.isBookOrbit ? null : _rating?['rating'] as num?),
+        ),
+      ];
+      return TabbedBookPage(
+        key: ValueKey('tabbed-book-${widget.itemId}'),
+        controller: widget.scrollController,
+        bottomPadding: 32 + MediaQuery.of(context).viewPadding.bottom,
+        top: handle,
+        backdrop: PlayerSettings.einkMode || _coverUrl == null
+            ? null
+            : CoverBackdropImage(url: _coverUrl!, headers: lib.mediaHeaders),
+        cover: cover.isEmpty ? null : cover.first,
+        clearOfClose: inCard?.route.front != null,
+        byline: inCard != null
+            ? settle(byline, across: CrossAxisAlignment.start)
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: byline),
+        header: [
+          if (seriesEntries.isNotEmpty)
+            arrive('series', SeriesLinks(
+              entries: seriesEntries,
+              accent: accent,
+              onOpen: (s) => _openSeries(context, s['id'] as String?, s['name'] as String? ?? ''),
+            )),
+          if (myRating != null) ...[
+            const SizedBox(height: 6),
+            if (_cawpileFor(myRating) case final cawpile?)
+              CawpileLine(controller: cawpile, color: accent, leading: MyRatingPill(controller: myRating))
+            else
+              Align(alignment: AlignmentDirectional.centerStart, child: MyRatingPill(controller: myRating)),
+          ],
+        ],
+        actions: [
+          ...play,
+          ...syncNote,
+          ...read,
+          ...syncButton,
+          const SizedBox(height: 12),
+          Row(children: buttons),
+          if (preview.isNotEmpty) const SizedBox(height: 8),
+          ...preview,
+          const SizedBox(height: 8),
+          ...more,
+        ],
+        // Hads' order: Your Reading comes after the recap and story guide.
+        overview: [
+          ...about,
+          if (topics.isNotEmpty) ...[const SizedBox(height: 16), ...topics],
+          ...story,
+          ...activity,
+          ...note,
+          if (webRow != null) ...[
+            const SizedBox(height: 16),
+            Text('Around the web', style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            webRow,
+          ],
+          ...similar,
+        ],
+        chapters: [...chapterList, ...bookmarks],
+        details: [
+          if (bookOrbitOnline && auth.apiService is BookOrbitApiService && int.tryParse(widget.itemId) != null)
+            EditionsRow(
+              key: ValueKey('editions-${widget.itemId}'),
+              bookId: int.parse(widget.itemId),
+              revision: _editionsRevision,
+              loadBook: (auth.apiService as BookOrbitApiService).stacksBook,
+              onOpen: (id) => showBookDetailSheet(context, '$id'),
+            ),
+          const SizedBox(height: 12),
+          for (final fact in facts.followedBy(dates))
+            if (!audioFacts.contains(fact))
+              _factRow(cs, tt, fact)
+            else if (fact == audioFacts.first)
+              _factRow(cs, tt, fact, label: audioFacts.map((f) => f.label).join('  \u00b7  ')),
+        ],
+      );
     }
 
     return ListView(controller: widget.scrollController, padding: EdgeInsets.fromLTRB(20, 8, 20, 32 + MediaQuery.of(context).viewPadding.bottom), children: [

@@ -62,3 +62,55 @@ class MyRatingLine extends StatelessWidget {
     );
   }
 }
+
+/// The rating as a small pill for the tabbed book page's rating row: the
+/// score with a gold star, or "Rate" before the book has one.
+class MyRatingPill extends StatelessWidget {
+  final PersonalRatingController controller;
+  const MyRatingPill({super.key, required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        if (controller.failed) return MyRatingLine(controller: controller);
+        if (!controller.loaded) return const SizedBox.shrink();
+        final cs = Theme.of(context).colorScheme;
+        final stars = controller.shown;
+        return Semantics(
+          button: true,
+          label: stars == null ? 'Rate this book' : 'My rating ${controller.scale.label(stars)}',
+          excludeSemantics: true,
+          onTap: () => showPersonalRatingSheet(context, controller),
+          child: InkWell(
+            key: const ValueKey('my-rating-pill'),
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => showPersonalRatingSheet(context, controller),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: cs.onSurface.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: cs.onSurface.withValues(alpha: 0.12)),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(SiteIcons.star, size: 14, color: ratingGold),
+                const SizedBox(width: 5),
+                Text(
+                  stars == null ? 'Rate' : controller.scale.label(stars),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: cs.onSurface,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
