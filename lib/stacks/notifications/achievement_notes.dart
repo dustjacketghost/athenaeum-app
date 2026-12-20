@@ -15,6 +15,7 @@ import '../../screens/achievements_screen.dart';
 import '../../services/achievements.dart';
 import '../../services/api_service.dart';
 import '../../services/server_notifications.dart';
+import '../../services/user_account_service.dart';
 
 const achievementUnlockedType = 'achievement_unlocked';
 
@@ -66,7 +67,7 @@ NotificationDetails achievementDetails(NotificationDetails plain, String body) {
 /// What a tap on [n]'s phone notification opens.
 String phonePayloadFor(ServerNotification n) {
   final key = achievementKeyOf(n);
-  return key == null ? 'bonotif' : AchievementTap(n.id, key).payload;
+  return key == null ? 'bonotif' : AchievementTap(n.id, key, UserAccountService().activeScopeKey).payload;
 }
 
 /// Marks the unlock read and opens its medal. False while no account is
@@ -79,7 +80,9 @@ bool openAchievementTap(BuildContext context, AchievementTap tap) {
     return false;
   }
   if (api == null) return false;
-  unawaited(api.markNotificationRead(tap.notificationId));
+  // A tap left over from another account would mark one of this account's
+  // notifications read under the same number.
+  if (tap.scope == UserAccountService().activeScopeKey) unawaited(api.markNotificationRead(tap.notificationId));
   unawaited(AchievementsScreen.open(context, focusKey: tap.key));
   return true;
 }
@@ -88,7 +91,7 @@ bool openAchievementTap(BuildContext context, AchievementTap tap) {
 bool openAchievementToast(NavigatorState navigator, ServerNotification n) {
   final key = achievementKeyOf(n);
   if (key == null) return false;
-  return openAchievementTap(navigator.context, AchievementTap(n.id, key));
+  return openAchievementTap(navigator.context, AchievementTap(n.id, key, UserAccountService().activeScopeKey));
 }
 
 /// What the phone shows for an unlock, or null to show the notification as
@@ -106,24 +109,28 @@ bool openAchievementToast(NavigatorState navigator, ServerNotification n) {
   );
 }
 
-/// Tap payloads for unlock notifications: the server row to mark read and
-/// the medal to open.
+/// Tap payloads for unlock notifications: the server row to mark read, the
+/// medal to open, and the account the row belongs to.
 class AchievementTap {
   static const _prefix = 'bonotif:achievement:';
 
   final int notificationId;
   final String key;
-  const AchievementTap(this.notificationId, this.key);
+  final String scope;
+  const AchievementTap(this.notificationId, this.key, [this.scope = '']);
 
-  String get payload => '$_prefix$notificationId:$key';
+  String get payload => '$_prefix$notificationId:$key:${Uri.encodeComponent(scope)}';
 
   static AchievementTap? parse(String? payload) {
     if (payload == null || !payload.startsWith(_prefix)) return null;
-    final rest = payload.substring(_prefix.length);
-    final split = rest.indexOf(':');
-    if (split <= 0 || split == rest.length - 1) return null;
-    final id = int.tryParse(rest.substring(0, split));
+    final parts = payload.substring(_prefix.length).split(':');
+    if (parts.length != 3 || parts[1].isEmpty) return null;
+    final id = int.tryParse(parts[0]);
     if (id == null) return null;
-    return AchievementTap(id, rest.substring(split + 1));
+    try {
+      return AchievementTap(id, parts[1], Uri.decodeComponent(parts[2]));
+    } on ArgumentError {
+      return null;
+    }
   }
 }

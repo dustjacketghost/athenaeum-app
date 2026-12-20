@@ -139,14 +139,17 @@ void main() {
 
   group('AchievementTap', () {
     test('round trips the notification and the medal', () {
-      final tap = AchievementTap.parse(const AchievementTap(42, 'genre_explorer_2').payload);
+      final tap = AchievementTap.parse(const AchievementTap(42, 'genre_explorer_2', 'nas:8080/books_hads').payload);
       expect(tap?.notificationId, 42);
       expect(tap?.key, 'genre_explorer_2');
+      expect(tap?.scope, 'nas:8080/books_hads');
+      expect(AchievementTap.parse(const AchievementTap(1, 'night_owl').payload)?.scope, '');
     });
 
     test('leaves other payloads alone', () {
       for (final p in [null, '', 'bonotif', 'show:12', 'bonotif:achievement:', 'bonotif:achievement:x:key',
-        'bonotif:achievement:5:', 'bonotif:achievement::key']) {
+        'bonotif:achievement:5:', 'bonotif:achievement::key', 'bonotif:achievement:5:key',
+        'bonotif:achievement:5::scope', 'bonotif:achievement:5:key:%E0']) {
         expect(AchievementTap.parse(p), isNull, reason: '$p');
       }
     });
@@ -222,6 +225,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(api.read, [7]);
       expect(find.byType(AchievementsScreen), findsOneWidget);
+      expect(find.byType(AchievementDetailSheet), findsOneWidget);
+    });
+
+    testWidgets('a tap from another account opens the medal but marks nothing read', (tester) async {
+      final nav = GlobalKey<NavigatorState>();
+      final api = FakeAchievementsApi(catalogue());
+      final ctx = await host(tester, api, nav);
+      expect(openAchievementTap(ctx, const AchievementTap(7, 'genre_explorer_2', 'other.server_someone')), isTrue);
+      await tester.pumpAndSettle();
+      expect(api.read, isEmpty);
       expect(find.byType(AchievementDetailSheet), findsOneWidget);
     });
 
