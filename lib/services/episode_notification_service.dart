@@ -488,7 +488,7 @@ Future<void> _checkServerNotifications(ApiService api, FlutterLocalNotifications
       final key = achievementKeyOf(n);
       await plugin.show(
         0x424F0000 | (n.id & 0xFFFF),
-        unlock?.title ?? (n.title.isEmpty ? 'BookOrbit' : n.title),
+        unlock != null ? unlock.title : n.title.isEmpty ? 'BookOrbit' : n.title,
         unlock?.body ?? (n.count > 1 ? '$body (${n.count}x)'.trim() : body),
         unlock == null
             ? details
