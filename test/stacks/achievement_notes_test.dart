@@ -1,0 +1,180 @@
+import 'package:absorb/l10n/app_localizations.dart';
+import 'package:absorb/providers/auth_provider.dart';
+import 'package:absorb/screens/achievements_screen.dart';
+import 'package:absorb/services/achievements.dart';
+import 'package:absorb/services/api_service.dart';
+import 'package:absorb/services/server_notifications.dart';
+import 'package:absorb/stacks/notifications/achievement_notes.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+ServerNotification unlock({int id = 7, Object? key = 'genre_explorer_2', String? message = 'Genre Adventurer'}) =>
+    ServerNotification(
+      id: id,
+      type: 'achievement_unlocked',
+      title: 'Achievement Unlocked!',
+      message: message,
+      actionUrl: '/statistics?tab=achievements',
+      meta: {'achievementKey': key, 'achievementName': message},
+    );
+
+AchievementCatalogue catalogue({String description = 'Finish books in 10 different genres', String? book}) =>
+    AchievementCatalogue.fromJson({
+      'categories': [
+        {
+          'achievements': [
+            {
+              'key': 'genre_explorer_1',
+              'groupKey': 'genre_explorer',
+              'tier': 1,
+              'category': 'exploration',
+              'name': 'Genre Curious',
+              'description': 'Finish books in 5 different genres',
+              'earned': true,
+              'threshold': 5,
+            },
+            {
+              'key': 'genre_explorer_2',
+              'groupKey': 'genre_explorer',
+              'tier': 2,
+              'category': 'exploration',
+              'name': 'Genre Adventurer',
+              'description': description,
+              'earned': true,
+              'threshold': 10,
+              'contextBookTitle': book,
+            },
+            {
+              'key': 'night_owl',
+              'category': 'dedication',
+              'name': 'Night Owl',
+              'description': 'Read after midnight',
+              'earned': false,
+            },
+          ],
+        },
+      ],
+    });
+
+class FakeAuth extends AuthProvider {
+  final ApiService? api;
+  FakeAuth(this.api);
+  @override
+  ApiService? get apiService => api;
+}
+
+class FakeAchievementsApi extends ApiService {
+  final AchievementCatalogue result;
+  final fetches = <bool>[];
+  FakeAchievementsApi(this.result) : super(baseUrl: 'http://orbit.test', token: '');
+
+  @override
+  Future<AchievementCatalogue?> achievements({bool fresh = false}) async {
+    fetches.add(fresh);
+    return result;
+  }
+
+  @override
+  Future<List<AchievementHint>> achievementHints() async => const [];
+}
+
+void main() {
+  group('achievementKeyOf', () {
+    test('reads the key from an unlock', () {
+      expect(achievementKeyOf(unlock()), 'genre_explorer_2');
+    });
+
+    test('ignores other types and missing keys', () {
+      expect(achievementKeyOf(unlock(key: null)), isNull);
+      expect(achievementKeyOf(unlock(key: '')), isNull);
+      expect(achievementKeyOf(unlock(key: 3)), isNull);
+      expect(
+        achievementKeyOf(const ServerNotification(
+            id: 1, type: 'scan_completed', title: 'Scan done', meta: {'achievementKey': 'x'})),
+        isNull,
+      );
+    });
+  });
+
+  group('achievementPhoneText', () {
+    test('names the medal in the title and says what it was for', () {
+      final text = achievementPhoneText(unlock(), catalogue());
+      expect(text?.title, 'Achievement Unlocked: Genre Adventurer');
+      expect(text?.body, 'Finish books in 10 different genres');
+    });
+
+    test('adds the book it was earned with', () {
+      final text = achievementPhoneText(unlock(), catalogue(book: 'Dune'));
+      expect(text?.body, 'Finish books in 10 different genres\nDune');
+    });
+
+    test('falls back to the notification as sent', () {
+      expect(achievementPhoneText(unlock(), null), isNull);
+      expect(achievementPhoneText(unlock(key: 'gone'), catalogue()), isNull);
+      expect(achievementPhoneText(unlock(), catalogue(description: '  ')), isNull);
+      expect(
+        achievementPhoneText(
+            const ServerNotification(id: 1, type: 'scan_completed', title: 'Scan done'), catalogue()),
+        isNull,
+      );
+    });
+  });
+
+  group('AchievementTap', () {
+    test('round trips the notification and the medal', () {
+      final tap = AchievementTap.parse(const AchievementTap(42, 'genre_explorer_2').payload);
+      expect(tap?.notificationId, 42);
+      expect(tap?.key, 'genre_explorer_2');
+    });
+
+    test('leaves other payloads alone', () {
+      for (final p in [null, '', 'bonotif', 'show:12', 'bonotif:achievement:', 'bonotif:achievement:x:key',
+        'bonotif:achievement:5:', 'bonotif:achievement::key']) {
+        expect(AchievementTap.parse(p), isNull, reason: '$p');
+      }
+    });
+  });
+
+  test('achievementEntryFor finds the tier set or single medal', () {
+    final c = catalogue();
+    expect(achievementEntryFor(c, 'genre_explorer_2')?.id, 'genre_explorer');
+    expect(achievementEntryFor(c, 'night_owl')?.id, 'night_owl');
+    expect(achievementEntryFor(c, 'gone'), isNull);
+  });
+
+  group('AchievementsScreen', () {
+    Future<FakeAchievementsApi> pump(WidgetTester tester, {String? focusKey}) async {
+      final api = FakeAchievementsApi(catalogue());
+      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+        value: FakeAuth(api),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AchievementsScreen(focusKey: focusKey),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      return api;
+    }
+
+    testWidgets('opens the medal it was asked for, with a fresh list', (tester) async {
+      final api = await pump(tester, focusKey: 'genre_explorer_2');
+      expect(find.byType(AchievementDetailSheet), findsOneWidget);
+      final sheet = tester.widget<AchievementDetailSheet>(find.byType(AchievementDetailSheet));
+      expect(sheet.entry.id, 'genre_explorer');
+      expect(api.fetches, [true]);
+    });
+
+    testWidgets('opens no medal on its own', (tester) async {
+      final api = await pump(tester);
+      expect(find.byType(AchievementDetailSheet), findsNothing);
+      expect(api.fetches, [false]);
+    });
+
+    testWidgets('an unknown medal just shows the list', (tester) async {
+      await pump(tester, focusKey: 'gone');
+      expect(find.byType(AchievementDetailSheet), findsNothing);
+    });
+  });
+}

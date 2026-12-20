@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../services/achievements.dart';
+import '../stacks/notifications/achievement_notes.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/book_detail_sheet.dart' show showBookDetailSheet;
 import '../widgets/tints.dart';
@@ -15,11 +16,15 @@ import '../widgets/adaptive_modal.dart';
 /// The account's BookOrbit achievements: what is earned, what is close, and
 /// how to get the rest, grouped the way BookOrbit's web app groups them.
 class AchievementsScreen extends StatefulWidget {
-  const AchievementsScreen({super.key});
+  /// An achievement to open as soon as the list is in, such as the one a
+  /// notification is about.
+  final String? focusKey;
 
-  static Future<void> open(BuildContext context) => Navigator.push(
+  const AchievementsScreen({super.key, this.focusKey});
+
+  static Future<void> open(BuildContext context, {String? focusKey}) => Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => const AchievementsScreen()),
+        MaterialPageRoute(builder: (_) => AchievementsScreen(focusKey: focusKey)),
       );
 
   @override
@@ -31,11 +36,14 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
   Map<String, AchievementHint> _hints = {};
   bool _loading = true;
   AchievementBucket? _filter;
+  bool _focused = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _reload());
+    // Fresh when opened for a medal just earned, which the cached list may
+    // not show as earned yet.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reload(fresh: widget.focusKey != null));
   }
 
   Future<void> _reload({bool fresh = false}) async {
@@ -49,6 +57,15 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
       _catalogue = results[0] as AchievementCatalogue? ?? _catalogue;
       _hints = {for (final h in results[1] as List<AchievementHint>) h.key: h};
     });
+    _openFocus();
+  }
+
+  void _openFocus() {
+    final key = widget.focusKey, catalogue = _catalogue;
+    if (_focused || key == null || catalogue == null) return;
+    _focused = true;
+    final entry = achievementEntryFor(catalogue, key);
+    if (entry != null) AchievementDetailSheet.show(context, entry, _hintFor(entry));
   }
 
   AchievementHint? _hintFor(AchievementEntry e) {
