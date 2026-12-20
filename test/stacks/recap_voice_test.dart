@@ -133,7 +133,7 @@ void main() {
         if (req.url.path.endsWith('/recap-audio/voice')) {
           return http.Response('{"ready":true,"provider":"OpenAI","voice":"alloy","own":true}', 200);
         }
-        return http.Response.bytes([7, 8], 200, headers: {'content-type': 'audio/mpeg'});
+        return http.Response.bytes([7, 8], 201, headers: {'content-type': 'audio/mpeg'});
       }),
     );
     expect((await recapVoiceFrom(api))!.description, "Server's voice: OpenAI, alloy");

@@ -138,7 +138,7 @@ void main() {
         if (path == '/recap-audio/voice') {
           return http.Response('{"ready":true,"provider":"OpenAI","providerId":"1","voice":"nova","own":true}', 200);
         }
-        if (path == '/tts/preview') return http.Response.bytes([9, 9], 200, headers: {'content-type': 'audio/mpeg'});
+        if (path == '/tts/preview') return http.Response.bytes([9, 9], 201, headers: {'content-type': 'audio/mpeg'});
         return http.Response('{"message":"nope"}', 404);
       }),
     );
