@@ -1,6 +1,8 @@
 import 'package:absorb/l10n/app_localizations.dart';
 import 'package:absorb/providers/auth_provider.dart';
+import 'package:absorb/main.dart' show rootNavigatorKey;
 import 'package:absorb/screens/achievements_screen.dart';
+import 'package:absorb/screens/server_notifications_screen.dart';
 import 'package:absorb/services/achievements.dart';
 import 'package:absorb/services/api_service.dart';
 import 'package:absorb/services/server_notifications.dart';
@@ -78,6 +80,10 @@ class FakeAchievementsApi extends ApiService {
 
   @override
   Future<List<AchievementHint>> achievementHints() async => const [];
+
+  @override
+  Future<({List<ServerNotification> items, int total})?> serverNotifications({int limit = 20, int offset = 0}) async =>
+      (items: [unlock(id: 21)], total: 1);
 
   final read = <int>[];
   @override
@@ -263,6 +269,53 @@ void main() {
     testWidgets('an unknown medal just shows the list', (tester) async {
       await pump(tester, focusKey: 'gone');
       expect(find.byType(AchievementDetailSheet), findsNothing);
+    });
+  });
+
+  group('in the app', () {
+    Future<FakeAchievementsApi> app(WidgetTester tester, {Widget home = const Scaffold()}) async {
+      final api = FakeAchievementsApi(catalogue());
+      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+        value: FakeAuth(api),
+        child: MaterialApp(
+          navigatorKey: rootNavigatorKey,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: home,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      return api;
+    }
+
+    testWidgets('an unlock in the notification list opens its medal', (tester) async {
+      final api = await app(tester, home: const ServerNotificationsScreen());
+      await tester.tap(find.text('Genre Adventurer'));
+      await tester.pumpAndSettle();
+      expect(api.read, [21]);
+      final sheet = tester.widget<AchievementDetailSheet>(find.byType(AchievementDetailSheet));
+      expect(sheet.entry.id, 'genre_explorer');
+    });
+
+    testWidgets('the pop-up for an unlock opens its medal', (tester) async {
+      final api = await app(tester);
+      showIncomingNotificationToast(unlock(id: 30));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.textContaining('Genre Adventurer'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(api.read, [30]);
+      expect(find.byType(AchievementDetailSheet), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('the pop-up for anything else opens the list', (tester) async {
+      await app(tester);
+      showIncomingNotificationToast(scan);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Scan done'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(find.byType(ServerNotificationsScreen), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
     });
   });
 }
