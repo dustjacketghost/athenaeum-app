@@ -142,7 +142,7 @@ extension StacksReadingHelpApi on BookOrbitApiService {
   Future<Uint8List> stacksSpeak(String text) => _stacks(() async {
         final r = await _authPost(_boUri('/recap-audio/speak'),
             body: jsonEncode({'text': text}), timeout: const Duration(minutes: 3));
-        if (r.statusCode != 200 || r.bodyBytes.isEmpty) throw _BoHttpError(r.statusCode, r.body);
+        if (!_audioArrived(r)) throw _BoHttpError(r.statusCode, r.body);
         return r.bodyBytes;
       });
 
@@ -164,7 +164,7 @@ extension StacksReadingHelpApi on BookOrbitApiService {
   Future<Uint8List> stacksTtsPreview(String providerId, String voiceId) => _stacks(() async {
         final r = await _authPost(_boUri('/tts/preview'),
             body: jsonEncode({'providerId': providerId, 'voiceId': voiceId}), timeout: const Duration(minutes: 1));
-        if (r.statusCode != 200 || r.bodyBytes.isEmpty) throw _BoHttpError(r.statusCode, r.body);
+        if (!_audioArrived(r)) throw _BoHttpError(r.statusCode, r.body);
         return r.bodyBytes;
       });
 
@@ -175,4 +175,7 @@ extension StacksReadingHelpApi on BookOrbitApiService {
   /// Starts the server's scan of the EPUB for scenes to skip. Answers with the status.
   Future<Map<String, dynamic>> stacksSceneSkipScan(int bookId, {int? fileId}) => _stacks(() async =>
       await _boPost('/books/$bookId/scene-skip', {if (fileId != null) 'fileId': fileId}) as Map<String, dynamic>);
+
+  /// The server answers these POSTs with 201, not 200, so any success counts.
+  bool _audioArrived(http.Response r) => r.statusCode >= 200 && r.statusCode < 300 && r.bodyBytes.isNotEmpty;
 }
