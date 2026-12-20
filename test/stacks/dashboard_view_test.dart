@@ -467,7 +467,7 @@ void main() {
           };
     await tester.pumpWidget(host(StacksDashboard(key: UniqueKey(), source: empty.source, scope: 'test|ann', prefs: prefs)));
     await tester.pumpAndSettle();
-    expect(find.text('Every book here has been opened.'), findsOneWidget);
+    expect(find.text('Nothing on your Want to Read list to pick from.'), findsOneWidget);
   });
 
   testWidgets('wide and large widgets fill their row and show more', (tester) async {

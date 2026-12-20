@@ -387,7 +387,7 @@ class DashboardTile extends StatelessWidget {
         );
 
       case PickForMeData d:
-        if (d.books.isEmpty) return empty('Every book here has been opened.');
+        if (d.books.isEmpty) return empty('Nothing on your Want to Read list to pick from.');
         PickForMeCard pick(BuildContext? sheet, DashboardWidgetSize size) => PickForMeCard(
               source: source,
               books: d.books,

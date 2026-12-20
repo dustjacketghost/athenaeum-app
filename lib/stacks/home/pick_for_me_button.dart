@@ -112,7 +112,7 @@ class _PickForMeSheetState extends State<PickForMeSheet> {
                 TextButton(onPressed: _retry, child: const Text('Try again')),
               ]);
             }
-            if (data.books.isEmpty) return note('Every book here has been opened.');
+            if (data.books.isEmpty) return note('Nothing on your Want to Read list to pick from.');
             return PickForMeCard(
               source: widget.source,
               books: data.books,
