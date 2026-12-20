@@ -81,6 +81,7 @@ import 'widgets/bookorbit_password_session.dart';
 import 'services/app_icon_service.dart';
 import 'stacks/story/previously.dart';
 import 'stacks/scene_skip/scene_skip.dart';
+import 'stacks/book_page/book_page_layout.dart';
 
 /// Global notifier so any widget (e.g. settings) can change the theme instantly.
 final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.dark);
@@ -394,6 +395,7 @@ void main(List<String> args) async {
     PlayerSettings.coverSize = await PlayerSettings.getCoverSize();
     PlayerSettings.cardButtonFill = await PlayerSettings.getCardButtonFill();
     PlayerSettings.cardControlShapes = await PlayerSettings.getCardControlShapes();
+    await BookPageLayoutPrefs.ensureLoaded();
     // Restore last cover seed color so the theme doesn't flash on startup
     {
       final seedInt = await PlayerSettings.getCoverSeedColor();

@@ -97,6 +97,7 @@ import '../stacks/signin/bookorbit_only.dart';
 import '../stacks/scene_skip/scene_skip.dart' show SceneSkipSettingGroup;
 import '../stacks/site_icons.dart';
 import '../stacks/taxonomy/taxonomy_widgets.dart' show TaxonomyDisplaySettingTile;
+import '../stacks/book_page/book_page_layout.dart' show BookPageLayoutSettingTile;
 import '../stacks/listening/recap_voice.dart' show RecapVoiceSettingGroup;
 import '../stacks/story/previously.dart' show PreviouslySettingGroup;
 
@@ -3417,6 +3418,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       SettingsGroup(
         label: l.settingsGroupCoversAndText,
         children: [
+          const BookPageLayoutSettingTile(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Column(
