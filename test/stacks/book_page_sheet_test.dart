@@ -1,0 +1,211 @@
+import 'dart:convert';
+
+import 'package:absorb/l10n/app_localizations.dart';
+import 'package:absorb/providers/auth_provider.dart';
+import 'package:absorb/providers/library_provider.dart';
+import 'package:absorb/services/api_service.dart';
+import 'package:absorb/stacks/book_page/book_page_layout.dart';
+import 'package:absorb/stacks/book_page/tabbed_book_page.dart';
+import 'package:absorb/widgets/book_detail_sheet.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _SignedIn extends AuthProvider {
+  _SignedIn(this.api);
+  final ApiService api;
+  @override
+  ApiService? get apiService => api;
+  @override
+  bool get isBookOrbit => true;
+}
+
+class _Online extends LibraryProvider {
+  @override
+  bool get isOffline => false;
+  @override
+  String? getCoverUrl(String? itemId, {int width = 400}) => null;
+}
+
+Map<String, dynamic> book() => {
+      'id': '42',
+      'libraryId': '1',
+      'mediaType': 'book',
+      'media': {
+        'duration': 36540,
+        'tags': ['Found Family'],
+        'chapters': [
+          {'id': 0, 'start': 0, 'end': 1500, 'title': 'The Tide Clock'},
+          {'id': 1, 'start': 1500, 'end': 36540, 'title': 'High Water'},
+        ],
+        'metadata': {
+          'title': 'The Clockmaker of Saltmarsh',
+          'authorName': 'Mara Quill',
+          'authors': [
+            {'id': 'a1', 'name': 'Mara Quill'},
+          ],
+          'narratorName': 'Imogen Hale',
+          'series': [
+            {'id': 's1', 'name': 'Saltmarsh Tales', 'sequence': '2'},
+          ],
+          'genres': ['Fantasy'],
+          'publishedYear': '2023',
+          'publisher': 'Lantern House',
+          'ageGroupId': 3,
+          'description': '<p>A clock shop on the edge of the marsh.</p>',
+        },
+      },
+    };
+
+final _answers = <String, Object>{
+  '/api/v1/auth/me': {
+    'id': 1,
+    'settings': {'ratingScale': 'ten', 'cawpileRatings': true},
+  },
+  '/api/v1/age-groups': [
+    {'id': 3, 'name': 'Adult', 'position': 3},
+  ],
+  '/api/v1/books/42/series-recap': {
+    'canWrite': false,
+    'series': [
+      {
+        'seriesId': 7,
+        'seriesName': 'Saltmarsh Tales',
+        'seriesIndex': '2',
+        'earlier': [
+          {
+            'bookId': 41,
+            'title': 'The Lighthouse Ledger',
+            'seriesIndex': '1',
+            'hasGuide': false,
+            'recap': {'text': 'Wren arrives.', 'writtenAt': '2026-12-06T12:00:00Z', 'outdated': false},
+          },
+        ],
+      },
+    ],
+  },
+  '/api/v1/books/42/story-guide': {
+    'fileId': 11,
+    'textKey': 'k',
+    'canManage': false,
+    'build': {'allowed': false, 'reason': 'no-permission'},
+    'guide': {
+      'builtAt': '2026-12-06T18:00:00Z',
+      'coverage': 1,
+      'format': 1,
+      'outdated': false,
+      'modelsChanged': false,
+      'counts': {'people': 4, 'places': 2, 'terms': 1, 'ties': 3, 'summaries': 2},
+    },
+    'job': null,
+  },
+};
+
+Future<void> openBook(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(412 * 3, 1400 * 3);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+  var bookAsks = 0;
+  final api = BookOrbitApiService(
+    baseUrl: 'http://orbit.test',
+    token: '',
+    httpClient: MockClient((req) async {
+      final path = req.url.path;
+      Object? body = _answers[path];
+      // The first ask is the page's own load, which keeps the copy it opened with.
+      if (path == '/api/v1/books/42' && bookAsks++ > 0) {
+        body = {'id': 42, 'ratingExact': 3.875, 'cawpile': null, 'lockedFields': []};
+      }
+      return body == null
+          ? http.Response('{"message":"nope"}', 404)
+          : http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
+    }),
+  );
+  late BuildContext ctx;
+  await tester.pumpWidget(MultiProvider(
+    providers: [
+      ChangeNotifierProvider<AuthProvider>.value(value: _SignedIn(api)),
+      ChangeNotifierProvider<LibraryProvider>.value(value: _Online()),
+    ],
+    child: MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: Builder(builder: (c) {
+        ctx = c;
+        return const SizedBox.expand();
+      })),
+    ),
+  ));
+  showBookDetailSheet(ctx, '42', item: book());
+  for (var i = 0; i < 10; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+}
+
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 3; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+}
+
+Future<void> close(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await settle(tester);
+}
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('the new page: cover header, rating row, tabs, Your Reading after the story guide', (tester) async {
+    BookPageLayoutPrefs.reset();
+    await openBook(tester);
+
+    expect(find.byType(TabbedBookPage), findsOneWidget);
+    expect(find.text('The Clockmaker of Saltmarsh'), findsOneWidget);
+    expect(find.byType(SeriesLinks), findsOneWidget);
+    expect(find.byKey(const ValueKey('book-facts-line')), findsOneWidget);
+    expect(find.byKey(const ValueKey('my-rating-pill')), findsOneWidget);
+    expect(find.text('7.75/10'), findsOneWidget);
+    expect(find.byKey(const ValueKey('cawpile-chip')), findsOneWidget);
+
+    final guide = find.text('Story guide');
+    final reading = find.text('YOUR READING');
+    final recap = find.textContaining('Saltmarsh Tales').last;
+    expect(guide, findsOneWidget);
+    expect(reading, findsOneWidget);
+    expect(tester.getTopLeft(reading).dy, greaterThan(tester.getTopLeft(guide).dy));
+    expect(tester.getTopLeft(guide).dy, greaterThan(tester.getTopLeft(recap).dy));
+    expect(find.text('High Water'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('book-tab-chapters')));
+    await settle(tester);
+    expect(find.text('High Water'), findsOneWidget);
+    expect(find.text('YOUR READING'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('book-tab-details')));
+    await settle(tester);
+    expect(find.text('Lantern House'), findsOneWidget);
+    expect(find.text('High Water'), findsNothing);
+
+    await close(tester);
+  });
+
+  testWidgets('Classic keeps the old page', (tester) async {
+    BookPageLayoutPrefs.reset(BookPageLayout.classic);
+    await openBook(tester);
+
+    expect(find.byType(TabbedBookPage), findsNothing);
+    expect(find.byKey(const ValueKey('book-tab-chapters')), findsNothing);
+    expect(find.text('The Clockmaker of Saltmarsh'), findsOneWidget);
+    expect(find.text('High Water'), findsOneWidget);
+    expect(find.byKey(const ValueKey('my-rating-line')), findsOneWidget);
+
+    await close(tester);
+    BookPageLayoutPrefs.reset();
+  });
+}

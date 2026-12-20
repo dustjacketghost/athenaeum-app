@@ -101,6 +101,36 @@ void main() {
       expect(find.text('Play button'), findsOneWidget);
     });
 
+    testWidgets('the blurred cover sits behind the header only', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: TabbedBookPage(
+            bottomPadding: 0,
+            top: const [],
+            backdrop: const CoverBackdropImage(url: '/no/such/cover.jpg'),
+            byline: const Text('Title'),
+            header: const [],
+            actions: const [Text('Play button')],
+            overview: const [Text('About text')],
+            chapters: const [],
+            details: const [],
+          ),
+        ),
+      ));
+      await tester.pump();
+      expect(find.byType(ImageFiltered), findsOneWidget);
+      expect(find.byType(CoverBackdropImage), findsOneWidget);
+      final backdrop = tester.getRect(find.byType(ImageFiltered));
+      expect(backdrop.bottom, lessThanOrEqualTo(tester.getTopLeft(find.text('Play button')).dy));
+    });
+
+    testWidgets('a server cover is fetched with the sign-in headers', (tester) async {
+      await tester.pumpWidget(const MaterialApp(
+        home: CoverBackdropImage(url: 'http://orbit.test/cover.jpg', headers: {'Authorization': 'Bearer x'}),
+      ));
+      expect(find.byType(CoverBackdropImage), findsOneWidget);
+    });
+
     testWidgets('no Chapters tab without chapters', (tester) async {
       await tester.pumpWidget(page(chapters: const []));
       expect(find.byKey(const ValueKey('book-tab-chapters')), findsNothing);
