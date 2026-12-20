@@ -13,6 +13,7 @@ import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
 import '../screens/server_notifications_screen.dart';
 import '../screens/upcoming_releases_screen.dart';
+import '../stacks/notifications/achievement_notes.dart';
 import '../stacks/releases/new_releases_screen.dart';
 import '../stacks/releases/release_day_alerts.dart';
 import '../widgets/episode_list_sheet.dart';
@@ -198,6 +199,14 @@ class EpisodeNotificationService {
 
   /// Open the show's episode list once the app (navigator + session) is up.
   static Future<void> _handleTap(String? payload) async {
+    if (AchievementTap.parse(payload) case final tap?) {
+      for (var i = 0; i < 60; i++) {
+        final ctx = rootNavigatorKey.currentContext;
+        if (ctx != null && ctx.mounted && openAchievementTap(ctx, tap)) return;
+        await Future.delayed(const Duration(milliseconds: 500));
+      }
+      return;
+    }
     if (payload == 'bonotif') {
       // A BookOrbit notification: open the server's notification list.
       for (var i = 0; i < 60; i++) {
@@ -461,14 +470,16 @@ Future<void> _checkServerNotifications(ApiService api, FlutterLocalNotifications
     // At most five on their own; the rest fold into one line.
     final shown = fresh.length > 5 ? fresh.sublist(fresh.length - 4) : fresh;
     final folded = fresh.length - shown.length;
+    final catalogue = await unlockCatalogue(api, shown);
     for (final n in shown) {
       final body = n.message ?? '';
+      final unlock = achievementPhoneText(n, catalogue);
       await plugin.show(
         0x424F0000 | (n.id & 0xFFFF),
-        n.title.isEmpty ? 'BookOrbit' : n.title,
-        n.count > 1 ? '$body (${n.count}x)'.trim() : body,
-        details,
-        payload: 'bonotif',
+        unlock != null ? unlock.title : n.title.isEmpty ? 'BookOrbit' : n.title,
+        unlock?.body ?? (n.count > 1 ? '$body (${n.count}x)'.trim() : body),
+        unlock == null ? details : achievementDetails(details, unlock.body),
+        payload: phonePayloadFor(n),
       );
     }
     if (folded > 0) {

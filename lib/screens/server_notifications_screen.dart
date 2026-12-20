@@ -11,6 +11,7 @@ import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../services/bookorbit_notification_socket.dart';
 import '../services/server_notifications.dart';
+import '../stacks/notifications/achievement_notes.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/book_detail_sheet.dart' show showBookDetailSheet;
 import '../widgets/overlay_toast.dart';
@@ -28,7 +29,10 @@ void showIncomingNotificationToast(ServerNotification n) {
     navigator,
     n.message == null ? n.title : '${n.title}: ${n.message}',
     icon: notificationCategoryIcon(n.category),
-    onTap: () => navigator.push(MaterialPageRoute(builder: (_) => const ServerNotificationsScreen())),
+    onTap: () {
+      if (openAchievementToast(navigator, n)) return;
+      navigator.push(MaterialPageRoute(builder: (_) => const ServerNotificationsScreen()));
+    },
   );
 }
 
@@ -156,7 +160,7 @@ class _ServerNotificationsScreenState extends State<ServerNotificationsScreen> {
       case NotificationLinkKind.requests:
         BookRequestsScreen.open(context, openList: true);
       case NotificationLinkKind.achievements:
-        AchievementsScreen.open(context);
+        AchievementsScreen.open(context, focusKey: achievementKeyOf(n));
       case null:
         break;
     }
