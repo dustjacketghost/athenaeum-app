@@ -4,7 +4,16 @@
 /// description comes from the achievement list.
 library;
 
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:provider/provider.dart';
+
+import '../../providers/auth_provider.dart';
+import '../../screens/achievements_screen.dart';
 import '../../services/achievements.dart';
+import '../../services/api_service.dart';
 import '../../services/server_notifications.dart';
 
 const achievementUnlockedType = 'achievement_unlocked';
@@ -29,6 +38,57 @@ Achievement? _find(AchievementCatalogue catalogue, String key) {
     if (a.key == key) return a;
   }
   return null;
+}
+
+/// The achievement list, fresh, when [notes] hold an unlock to describe.
+Future<AchievementCatalogue?> unlockCatalogue(ApiService api, Iterable<ServerNotification> notes) async =>
+    notes.any((n) => achievementKeyOf(n) != null) ? api.achievements(fresh: true) : null;
+
+/// [plain] with the whole of [body] shown when the notification is expanded.
+NotificationDetails achievementDetails(NotificationDetails plain, String body) {
+  final a = plain.android;
+  return NotificationDetails(
+    android: a == null
+        ? null
+        : AndroidNotificationDetails(
+            a.channelId,
+            a.channelName,
+            channelDescription: a.channelDescription,
+            icon: a.icon,
+            importance: a.importance,
+            priority: a.priority,
+            styleInformation: BigTextStyleInformation(body),
+          ),
+    iOS: plain.iOS,
+  );
+}
+
+/// What a tap on [n]'s phone notification opens.
+String phonePayloadFor(ServerNotification n) {
+  final key = achievementKeyOf(n);
+  return key == null ? 'bonotif' : AchievementTap(n.id, key).payload;
+}
+
+/// Marks the unlock read and opens its medal. False while no account is
+/// signed in yet, so the caller can try again once the app is up.
+bool openAchievementTap(BuildContext context, AchievementTap tap) {
+  final ApiService? api;
+  try {
+    api = context.read<AuthProvider>().apiService;
+  } catch (_) {
+    return false;
+  }
+  if (api == null) return false;
+  unawaited(api.markNotificationRead(tap.notificationId));
+  unawaited(AchievementsScreen.open(context, focusKey: tap.key));
+  return true;
+}
+
+/// The in-app pop-up for an unlock opens its medal. False for anything else.
+bool openAchievementToast(NavigatorState navigator, ServerNotification n) {
+  final key = achievementKeyOf(n);
+  if (key == null) return false;
+  return openAchievementTap(navigator.context, AchievementTap(n.id, key));
 }
 
 /// What the phone shows for an unlock, or null to show the notification as

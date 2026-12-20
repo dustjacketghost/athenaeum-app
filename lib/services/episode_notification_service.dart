@@ -11,7 +11,6 @@ import 'package:workmanager/workmanager.dart';
 import '../main.dart' show rootNavigatorKey;
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
-import '../screens/achievements_screen.dart';
 import '../screens/server_notifications_screen.dart';
 import '../screens/upcoming_releases_screen.dart';
 import '../stacks/notifications/achievement_notes.dart';
@@ -203,16 +202,7 @@ class EpisodeNotificationService {
     if (AchievementTap.parse(payload) case final tap?) {
       for (var i = 0; i < 60; i++) {
         final ctx = rootNavigatorKey.currentContext;
-        if (ctx != null && ctx.mounted) {
-          try {
-            final api = ctx.read<AuthProvider>().apiService;
-            if (api != null) {
-              unawaited(api.markNotificationRead(tap.notificationId));
-              unawaited(AchievementsScreen.open(ctx, focusKey: tap.key));
-              return;
-            }
-          } catch (_) {}
-        }
+        if (ctx != null && ctx.mounted && openAchievementTap(ctx, tap)) return;
         await Future.delayed(const Duration(milliseconds: 500));
       }
       return;
@@ -480,31 +470,16 @@ Future<void> _checkServerNotifications(ApiService api, FlutterLocalNotifications
     // At most five on their own; the rest fold into one line.
     final shown = fresh.length > 5 ? fresh.sublist(fresh.length - 4) : fresh;
     final folded = fresh.length - shown.length;
-    // Unlocks name the medal only, so look up what each was for.
-    final catalogue = shown.any((n) => achievementKeyOf(n) != null) ? await api.achievements(fresh: true) : null;
+    final catalogue = await unlockCatalogue(api, shown);
     for (final n in shown) {
       final body = n.message ?? '';
       final unlock = achievementPhoneText(n, catalogue);
-      final key = achievementKeyOf(n);
       await plugin.show(
         0x424F0000 | (n.id & 0xFFFF),
         unlock != null ? unlock.title : n.title.isEmpty ? 'BookOrbit' : n.title,
         unlock?.body ?? (n.count > 1 ? '$body (${n.count}x)'.trim() : body),
-        unlock == null
-            ? details
-            : NotificationDetails(
-                android: AndroidNotificationDetails(
-                  EpisodeNotificationService.bookOrbitChannelId,
-                  channelName,
-                  channelDescription: channelDescription,
-                  icon: 'drawable/ic_notification',
-                  importance: Importance.defaultImportance,
-                  priority: Priority.defaultPriority,
-                  styleInformation: BigTextStyleInformation(unlock.body),
-                ),
-                iOS: const DarwinNotificationDetails(threadIdentifier: 'bookorbit_notifications'),
-              ),
-        payload: key == null ? 'bonotif' : AchievementTap(n.id, key).payload,
+        unlock == null ? details : achievementDetails(details, unlock.body),
+        payload: phonePayloadFor(n),
       );
     }
     if (folded > 0) {

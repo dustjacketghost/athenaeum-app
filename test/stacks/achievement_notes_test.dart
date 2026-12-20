@@ -6,6 +6,7 @@ import 'package:absorb/services/api_service.dart';
 import 'package:absorb/services/server_notifications.dart';
 import 'package:absorb/stacks/notifications/achievement_notes.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -77,7 +78,16 @@ class FakeAchievementsApi extends ApiService {
 
   @override
   Future<List<AchievementHint>> achievementHints() async => const [];
+
+  final read = <int>[];
+  @override
+  Future<bool> markNotificationRead(int id) async {
+    read.add(id);
+    return true;
+  }
 }
+
+const scan = ServerNotification(id: 1, type: 'scan_completed', title: 'Scan done');
 
 void main() {
   group('achievementKeyOf', () {
@@ -141,6 +151,84 @@ void main() {
     expect(achievementEntryFor(c, 'genre_explorer_2')?.id, 'genre_explorer');
     expect(achievementEntryFor(c, 'night_owl')?.id, 'night_owl');
     expect(achievementEntryFor(c, 'gone'), isNull);
+  });
+
+  group('the phone notification', () {
+    test('looks the medals up only when an unlock is among them', () async {
+      final api = FakeAchievementsApi(catalogue());
+      expect(await unlockCatalogue(api, [scan]), isNull);
+      expect(api.fetches, isEmpty);
+      expect(await unlockCatalogue(api, [scan, unlock()]), isNotNull);
+      expect(api.fetches, [true]);
+    });
+
+    test('shows the whole description when expanded, on the same channel', () {
+      const plain = NotificationDetails(
+        android: AndroidNotificationDetails('bo', 'BookOrbit notifications',
+            channelDescription: 'What the server says', icon: 'drawable/ic_notification'),
+        iOS: DarwinNotificationDetails(threadIdentifier: 'bookorbit_notifications'),
+      );
+      final d = achievementDetails(plain, 'Finish books in 10 different genres');
+      expect(d.android?.channelId, 'bo');
+      expect(d.android?.channelName, 'BookOrbit notifications');
+      expect(d.android?.channelDescription, 'What the server says');
+      expect(d.android?.icon, 'drawable/ic_notification');
+      final style = d.android?.styleInformation;
+      expect(style, isA<BigTextStyleInformation>());
+      expect((style as BigTextStyleInformation).bigText, 'Finish books in 10 different genres');
+      expect(d.iOS?.threadIdentifier, 'bookorbit_notifications');
+      expect(achievementDetails(const NotificationDetails(), 'x').android, isNull);
+    });
+
+    test('an unlock opens its medal, anything else the list', () {
+      expect(AchievementTap.parse(phonePayloadFor(unlock(id: 9)))?.key, 'genre_explorer_2');
+      expect(phonePayloadFor(scan), 'bonotif');
+      expect(phonePayloadFor(unlock(key: null)), 'bonotif');
+    });
+  });
+
+  group('opening a tapped unlock', () {
+    Future<BuildContext> host(WidgetTester tester, ApiService? api, GlobalKey<NavigatorState> nav) async {
+      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+        value: FakeAuth(api),
+        child: MaterialApp(
+          navigatorKey: nav,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(),
+        ),
+      ));
+      return nav.currentContext!;
+    }
+
+    testWidgets('waits for an account', (tester) async {
+      final nav = GlobalKey<NavigatorState>();
+      final ctx = await host(tester, null, nav);
+      expect(openAchievementTap(ctx, const AchievementTap(7, 'genre_explorer_2')), isFalse);
+      expect(openAchievementToast(nav.currentState!, unlock()), isFalse);
+    });
+
+    testWidgets('marks it read and opens the medal', (tester) async {
+      final nav = GlobalKey<NavigatorState>();
+      final api = FakeAchievementsApi(catalogue());
+      final ctx = await host(tester, api, nav);
+      expect(openAchievementTap(ctx, const AchievementTap(7, 'genre_explorer_2')), isTrue);
+      await tester.pumpAndSettle();
+      expect(api.read, [7]);
+      expect(find.byType(AchievementsScreen), findsOneWidget);
+      expect(find.byType(AchievementDetailSheet), findsOneWidget);
+    });
+
+    testWidgets('the in-app pop-up opens an unlock and leaves the rest', (tester) async {
+      final nav = GlobalKey<NavigatorState>();
+      final api = FakeAchievementsApi(catalogue());
+      await host(tester, api, nav);
+      expect(openAchievementToast(nav.currentState!, scan), isFalse);
+      expect(openAchievementToast(nav.currentState!, unlock(id: 12)), isTrue);
+      await tester.pumpAndSettle();
+      expect(api.read, [12]);
+      expect(find.byType(AchievementDetailSheet), findsOneWidget);
+    });
   });
 
   group('AchievementsScreen', () {

@@ -30,12 +30,8 @@ void showIncomingNotificationToast(ServerNotification n) {
     n.message == null ? n.title : '${n.title}: ${n.message}',
     icon: notificationCategoryIcon(n.category),
     onTap: () {
-      final key = achievementKeyOf(n);
-      if (key != null) {
-        unawaited(navigator.context.read<AuthProvider>().apiService?.markNotificationRead(n.id));
-      }
-      navigator.push(MaterialPageRoute(
-          builder: (_) => key != null ? AchievementsScreen(focusKey: key) : const ServerNotificationsScreen()));
+      if (openAchievementToast(navigator, n)) return;
+      navigator.push(MaterialPageRoute(builder: (_) => const ServerNotificationsScreen()));
     },
   );
 }
