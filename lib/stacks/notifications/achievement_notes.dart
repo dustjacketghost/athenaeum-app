@@ -129,7 +129,7 @@ class AchievementTap {
     if (id == null) return null;
     try {
       return AchievementTap(id, parts[1], Uri.decodeComponent(parts[2]));
-    } on ArgumentError {
+    } on FormatException {
       return null;
     }
   }
