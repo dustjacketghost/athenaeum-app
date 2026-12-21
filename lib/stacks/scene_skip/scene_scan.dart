@@ -52,10 +52,11 @@ String sceneScanEstimateText(SceneSkipEstimate estimate) {
 
 bool _finished(SceneSkipStatus? s) => s?.state == 'ready' || s?.state == 'failed';
 
-/// The card's icon: its own for a clear book and for one with scenes found,
-/// the crossed-out eye before a scan, like the website's card.
+/// The card's icon: its own for a clear book, for one with scenes found and
+/// for a failed scan, and the crossed-out eye before a scan, like the
+/// website's card.
 IconData sceneScanIcon(SceneSkipStatus status) {
-  if (status.state == 'failed') return SiteIcons.triangleAlert;
+  if (status.state == 'failed') return SiteIcons.alertTriangle;
   if (status.state != 'ready') return SiteIcons.eyeOff;
   return status.scenes.isEmpty ? SiteIcons.shieldCheck : SiteIcons.shieldAlert;
 }

@@ -512,6 +512,7 @@
     "users": "iconoven:team"
   },
   "site": {
+    "alertTriangle": "solar:danger-triangle-linear",
     "audioLines": "iconoven:audio-wave",
     "bellPlus": "solar:bell-plus-linear",
     "bellRing": "hugeicons:bell-ring",
@@ -553,8 +554,8 @@
     "scrollText": "hugeicons:scroll-text",
     "search": "iconoven:search",
     "send": "solar:plain-linear",
-    "shieldAlert": "hugeicons:alert-02",
-    "shieldCheck": "solar:shield-check-linear",
+    "shieldAlert": "athenaeum:hot",
+    "shieldCheck": "athenaeum:protect",
     "signpost": "athenaeum:route-split",
     "skipForward": "hugeicons:skip-forward",
     "slidersHorizontal": "hugeicons:sliders-horizontal",

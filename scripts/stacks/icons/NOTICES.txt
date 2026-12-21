@@ -8,11 +8,22 @@ thinned to 1.5.
 --------------------------------------------------------------------------------
 Icons: Athenaeum's own drawings (athenaeum)
 
-Drawn for the Athenaeum website and used here for the CAWPILE Plot score:
-route-split, Solar's route sign by 480 Design with its arrow forked (Solar is
-CC BY 4.0, see its entry). It is part of this project and shared under this
-app's license, the GNU General Public License version 3:
-https://www.gnu.org/licenses/gpl-3.0.html
+Drawn for the Athenaeum website and used here: route-split (the CAWPILE Plot
+score), Solar's route sign by 480 Design with its arrow forked (Solar is CC BY
+4.0, see its entry); protect and hot (the Scene skip card). They are part of
+this project and shared under this app's license, the GNU General Public
+License version 3: https://www.gnu.org/licenses/gpl-3.0.html
+
+protect and hot are changed copies of other families' icons, under those
+families' own licenses:
+- hot: Boxicons' "hot" flame (https://github.com/box-icons/boxicons-core),
+  redrawn from a filled outline as a single line. MIT License, see the
+  Boxicons entry.
+- protect: IconPark's "protect" shield (https://github.com/bytedance/IconPark,
+  outline style), redrawn from a 48 grid to a 24 grid with thinner lines.
+  Copyright 2019-present Bytedance Inc. Licensed under the Apache License,
+  Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0); the full license
+  text is in the Carbon entry.
 
 The icons were changed as the "Icons in this app" entry describes.
 --------------------------------------------------------------------------------

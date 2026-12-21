@@ -174,4 +174,7 @@ abstract final class SiteIcons {
 
   /// Lucide `shieldAlert` at 1.00 of its size, for visibility_off_outlined.
   static const IconData shieldAlert = IconData(0xe037, fontFamily: _font);
+
+  /// Lucide `alertTriangle` at 0.86 of its size, for warning_amber_rounded.
+  static const IconData alertTriangle = IconData(0xe038, fontFamily: _font);
 }
