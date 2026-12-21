@@ -173,8 +173,17 @@ extension StacksReadingHelpApi on BookOrbitApiService {
       await _boGet('/books/$bookId/scene-skip', fileId == null ? null : {'fileId': fileId}) as Map<String, dynamic>);
 
   /// Starts the server's scan of the EPUB for scenes to skip. Answers with the status.
-  Future<Map<String, dynamic>> stacksSceneSkipScan(int bookId, {int? fileId}) => _stacks(() async =>
-      await _boPost('/books/$bookId/scene-skip', {if (fileId != null) 'fileId': fileId}) as Map<String, dynamic>);
+  /// [again] replaces a finished scan; [anyway] scans a book outside the scan rule.
+  Future<Map<String, dynamic>> stacksSceneSkipScan(int bookId, {int? fileId, bool again = false, bool anyway = false}) =>
+      _stacks(() async => await _boPost('/books/$bookId/scene-skip', {
+            if (fileId != null) 'fileId': fileId,
+            if (again) 'again': true,
+            if (anyway) 'anyway': true,
+          }) as Map<String, dynamic>);
+
+  /// What a scan of the book's EPUB would cost.
+  Future<Map<String, dynamic>> stacksSceneSkipEstimate(int bookId, {int? fileId}) => _stacks(() async =>
+      await _boGet('/books/$bookId/scene-skip/estimate', fileId == null ? null : {'fileId': fileId}) as Map<String, dynamic>);
 
   /// The server answers these POSTs with 201, not 200, so any success counts.
   bool _audioArrived(http.Response r) => r.statusCode >= 200 && r.statusCode < 300 && r.bodyBytes.isNotEmpty;

@@ -2079,6 +2079,8 @@ class CardActionDelegate {
   final VoidCallback? onReadAlongTap;
   // Dawson's Stacks: "Who is...?" and "What just happened?" while listening.
   final VoidCallback? onListeningHelpTap;
+  // Athenaeum: scan the book for scenes to skip, outside the scan rule too.
+  final VoidCallback? onSceneScanTap;
 
   /// The words of a narrated book's EPUB, from the book's details, for the
   /// card to show. Null leaves Read along to the reader.
@@ -2124,6 +2126,7 @@ class CardActionDelegate {
     this.onFindInEbookTap,
     this.onReadAlongTap,
     this.onListeningHelpTap,
+    this.onSceneScanTap,
     this.bookWords,
     this.allInMore = false,
   });
@@ -2235,6 +2238,10 @@ class CardActionDelegate {
       if (narrated && id == 'findinebook') return false;
       if (id == 'listenhelp' &&
           (episodeId != null || onListeningHelpTap == null || !_onBookOrbit || !context.read<AuthProvider>().bookOrbitMayUseReadingHelp)) {
+        return false;
+      }
+      if (id == 'scenescan' &&
+          (episodeId != null || !isEbookEpub || onSceneScanTap == null || !_onBookOrbit || !context.read<AuthProvider>().bookOrbitMayScanScenes)) {
         return false;
       }
       if (id == readStatusButtonId && (isPodcastEpisode || episodeId != null || !_onBookOrbit)) return false;
@@ -2420,6 +2427,7 @@ class CardActionDelegate {
         'download' => l.download,
         'ebook' => 'Read',
         'findinebook' => l.findInEbook,
+        'scenescan' => 'Scan',
         'lyrics' => _readAlongInstead ? l.readAlong : l.lyricsMode,
         'night' => l.tvNightMode,
         'chapters' => l.chapters,
@@ -2767,6 +2775,13 @@ class CardActionDelegate {
           accent: accent, isActive: true, alwaysEnabled: true, large: large, compact: compact, iconsOnly: iconsOnly,
           onTap: () => onListeningHelpTap?.call(),
         );
+      case 'scenescan':
+        return CardWideButton(
+          icon: SiteIcons.eyeOff,
+          label: 'Scan for scenes',
+          accent: accent, isActive: true, alwaysEnabled: true, large: large, compact: compact, iconsOnly: iconsOnly,
+          onTap: () => onSceneScanTap?.call(),
+        );
       case 'lyrics':
         if (_readAlongInstead) {
           return CardWideButton(
@@ -3013,6 +3028,15 @@ class CardActionDelegate {
           onTap: () {
             Navigator.pop(ctx);
             onListeningHelpTap?.call();
+          },
+        );
+      case 'scenescan':
+        return MoreMenuItem(
+          icon: SiteIcons.eyeOff,
+          label: 'Scan for scenes', accent: accent,
+          onTap: () {
+            Navigator.pop(ctx);
+            onSceneScanTap?.call();
           },
         );
       case 'lyrics':
