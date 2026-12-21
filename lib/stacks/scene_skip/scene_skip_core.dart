@@ -13,6 +13,10 @@ class SkipScene {
   final double from;
   final double to;
 
+  /// The scene's first and last sentences as the book has them.
+  final String first;
+  final String last;
+
   const SkipScene({
     required this.section,
     required this.start,
@@ -20,6 +24,8 @@ class SkipScene {
     required this.end,
     required this.from,
     required this.to,
+    this.first = '',
+    this.last = '',
   });
 
   factory SkipScene.fromJson(Map<String, dynamic> j) => SkipScene(
@@ -29,6 +35,8 @@ class SkipScene {
         end: (j['end'] as num?)?.toInt() ?? 0,
         from: (j['from'] as num?)?.toDouble() ?? 0,
         to: (j['to'] as num?)?.toDouble() ?? 0,
+        first: j['first'] as String? ?? '',
+        last: j['last'] as String? ?? '',
       );
 }
 
@@ -40,6 +48,9 @@ class SceneSkipStatus {
 
   /// Each section's length in the server's text, by section index.
   final Map<int, int> sectionChars;
+
+  /// Each section's chapter title, where the book has one.
+  final Map<int, String> sectionTitles;
   final int done;
   final int total;
   final String? error;
@@ -59,6 +70,7 @@ class SceneSkipStatus {
     this.fileId,
     this.scenes = const [],
     this.sectionChars = const {},
+    this.sectionTitles = const {},
     this.done = 0,
     this.total = 0,
     this.error,
@@ -79,6 +91,11 @@ class SceneSkipStatus {
         sectionChars: {
           for (final s in (j['sections'] as List? ?? const []))
             if (s is Map && s['section'] is num && s['chars'] is num) (s['section'] as num).toInt(): (s['chars'] as num).toInt(),
+        },
+        sectionTitles: {
+          for (final s in (j['sections'] as List? ?? const []))
+            if (s is Map && s['section'] is num && s['title'] is String && (s['title'] as String).trim().isNotEmpty)
+              (s['section'] as num).toInt(): (s['title'] as String).trim(),
         },
         done: (j['done'] as num?)?.toInt() ?? 0,
         total: (j['total'] as num?)?.toInt() ?? 0,
@@ -160,8 +177,25 @@ Future<List<SkipRange>> placeScenes({
   required int Function(int si) phoneChars,
   required double duration,
   required AudioEstimate estimate,
+}) async =>
+    mergeSkipRanges(await placeEachScene(
+      scenes: scenes,
+      serverChars: serverChars,
+      phoneChars: phoneChars,
+      duration: duration,
+      estimate: estimate,
+    ));
+
+/// Each scene's own place in the audio, padded, in the order of [scenes];
+/// null for a scene that lands nowhere in the audio.
+Future<List<SkipRange?>> placeEachScene({
+  required List<SkipScene> scenes,
+  required Map<int, int> serverChars,
+  required int Function(int si) phoneChars,
+  required double duration,
+  required AudioEstimate estimate,
 }) async {
-  if (duration <= 0) return const [];
+  if (duration <= 0) return [for (final _ in scenes) null];
   Future<double?> at(int si, int offset) async {
     final server = serverChars[si] ?? 0;
     final phone = phoneChars(si);
@@ -169,7 +203,7 @@ Future<List<SkipRange>> placeScenes({
     return estimate(si, offset / server * phone, phone.toDouble());
   }
 
-  final ranges = <SkipRange>[];
+  final placed = <SkipRange?>[];
   for (final scene in scenes) {
     final start = await at(scene.section, scene.start);
     final end = await at(scene.endSection, scene.end);
@@ -183,9 +217,14 @@ Future<List<SkipRange>> placeScenes({
     }
     from = (from - sceneSkipPadding).clamp(0, duration).toDouble();
     to = (to + sceneSkipPadding).clamp(0, duration).toDouble();
-    if (to > from) ranges.add(SkipRange(from, to, rough: rough));
+    placed.add(to > from ? SkipRange(from, to, rough: rough) : null);
   }
-  ranges.sort((a, b) => a.start.compareTo(b.start));
+  return placed;
+}
+
+/// [placed] in time order, with overlapping ranges merged into one.
+List<SkipRange> mergeSkipRanges(Iterable<SkipRange?> placed) {
+  final ranges = placed.whereType<SkipRange>().toList()..sort((a, b) => a.start.compareTo(b.start));
   final merged = <SkipRange>[];
   for (final r in ranges) {
     final last = merged.isEmpty ? null : merged.last;
@@ -229,4 +268,139 @@ class SceneSkipper {
 
   /// The listener wants to hear range [i] after all.
   void hear(int i) => _heard.add(i);
+
+  /// The index of the range that holds [seconds], or null.
+  int? rangeAt(double seconds) {
+    final i = ranges.indexWhere((r) => seconds >= r.start && seconds < r.end);
+    return i < 0 ? null : i;
+  }
+}
+
+/// Where scene skipping stands for the book playing now.
+enum SceneSkipPhase {
+  /// Skip sex scenes is off in Settings.
+  off,
+
+  /// Reading the book's scan and placing its scenes.
+  checking,
+
+  /// The book has no EPUB, so it can't be scanned.
+  noEpub,
+
+  /// No finished scan yet, or it could not be read; looked at again later.
+  waiting,
+
+  /// The scan found nothing to skip.
+  noScenes,
+
+  /// The scenes could not be placed in the audio.
+  unplaced,
+
+  /// The scenes are placed and are being skipped.
+  skipping,
+}
+
+class SceneSkipPlayback {
+  final String itemId;
+  final SceneSkipPhase phase;
+
+  /// Each scene's place in the audio, in the scan's order, when [phase] is skipping.
+  final List<SkipRange?> placed;
+
+  /// The scenes [placed] was worked out from.
+  final List<SkipScene> scenes;
+
+  const SceneSkipPlayback(this.itemId, this.phase, [this.placed = const [], this.scenes = const []]);
+
+  /// [placed], when it was worked out from [shown], the scenes a list shows.
+  List<SkipRange?>? placedFor(List<SkipScene> shown) => sameScenes(scenes, shown) ? placed : null;
+}
+
+/// Whether two scans' scenes are the same, in the same order.
+bool sameScenes(List<SkipScene> a, List<SkipScene> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    final x = a[i], y = b[i];
+    if (x.section != y.section || x.start != y.start || x.endSection != y.endSection || x.end != y.end) return false;
+  }
+  return true;
+}
+
+/// What a look at the book's scan found when there is nothing to place:
+/// no finished scan yet, or one with no scenes.
+SceneSkipPhase phaseBeforePlacing(SceneSkipStatus? status) =>
+    status == null ? SceneSkipPhase.waiting : SceneSkipPhase.noScenes;
+
+/// The range of scene [scene] of the playing book [itemId], marked heard in
+/// [skipper] so it plays through; null when it has no place in the audio.
+SkipRange? takeSceneToHear(SceneSkipPlayback? now, SceneSkipper? skipper, String itemId, int scene) {
+  if (skipper == null || now == null || now.itemId != itemId || scene < 0 || scene >= now.placed.length) return null;
+  final range = now.placed[scene];
+  if (range == null) return null;
+  final i = skipper.rangeAt(range.start);
+  if (i != null) skipper.hear(i);
+  return range;
+}
+
+/// Decides when the playing book's scenes are looked up again. A book with
+/// nothing to skip yet is looked at again every [recheckAfter] while it
+/// plays, and when play starts again after that long, so a scan that ends
+/// after the book started (one run from the website, say) is picked up.
+class SceneSkipChecks {
+  SceneSkipChecks({this.recheckAfter = const Duration(minutes: 5), DateTime Function()? now}) : _now = now ?? DateTime.now;
+
+  final Duration recheckAfter;
+  final DateTime Function() _now;
+
+  /// The book playing now, and the set-up for it that counts.
+  String? item;
+  int generation = 0;
+
+  /// What the last look found; null while one runs.
+  SceneSkipPhase? phase;
+
+  int? _preparing;
+  DateTime? _checkedAt;
+  bool _playing = false;
+
+  /// The player changed; true when the set-up should start again.
+  bool onPlayer(String? id, bool playing) {
+    final resumed = playing && !_playing;
+    _playing = playing;
+    if (id != item) {
+      item = id;
+      return true;
+    }
+    return resumed && due();
+  }
+
+  /// Whether to look again now. [force] skips the wait, for a scan just seen finished.
+  bool due({bool force = false}) {
+    if (item == null || phase == SceneSkipPhase.skipping || _preparing == generation) return false;
+    if (force) return true;
+    // Only a scan not picked up yet, or scenes that would not place, can change by waiting.
+    if (!_playing || phase == SceneSkipPhase.off || phase == SceneSkipPhase.noEpub || phase == SceneSkipPhase.noScenes) return false;
+    final at = _checkedAt;
+    return at == null || _now().difference(at) >= recheckAfter;
+  }
+
+  /// A new set-up starts; answers its generation.
+  int begin() {
+    phase = null;
+    generation++;
+    _preparing = item == null ? null : generation;
+    return generation;
+  }
+
+  /// Set-up [generation] ended.
+  void ended(int generation) {
+    if (_preparing != generation) return;
+    _preparing = null;
+    _checkedAt = _now();
+  }
+
+  bool current(String id, int generation) => item == id && this.generation == generation;
+
+  /// Look again for whatever plays next, as if it had just started.
+  void forget() => item = null;
 }

@@ -51,6 +51,37 @@ void main() {
     expect(s.canScan, isTrue);
   });
 
+  group('placeEachScene', () {
+    test('keeps each scene in its own order, null where it lands nowhere', () async {
+      final placed = await placeEachScene(
+        scenes: [scene(1, 500, 750), scene(1, 0, 10, from: 0.1, to: 0.12)],
+        serverChars: {1: 1000},
+        phoneChars: (_) => 1000,
+        duration: 1000,
+        estimate: (si, offset, total) async => offset == 0 || offset == 10 ? null : offset,
+      );
+      expect(placed[0]!.start, 500 - sceneSkipPadding);
+      expect(placed[1]!.rough, isTrue);
+      expect((await placeEachScene(scenes: [scene(1, 0, 10)], serverChars: {}, phoneChars: (_) => 0, duration: 0, estimate: (_, _, _) async => 0)),
+          [null]);
+    });
+
+    test('merges overlapping ranges in time order', () {
+      final merged = mergeSkipRanges([const SkipRange(50, 60), null, const SkipRange(10, 20), const SkipRange(15, 30, rough: true)]);
+      expect(merged.map((r) => [r.start, r.end, r.rough]), [
+        [10, 30, true],
+        [50, 60, false],
+      ]);
+    });
+
+    test('finds the range that holds a time', () {
+      final skipper = SceneSkipper(const [SkipRange(10, 20), SkipRange(50, 60)]);
+      expect(skipper.rangeAt(10), 0);
+      expect(skipper.rangeAt(55), 1);
+      expect(skipper.rangeAt(30), isNull);
+    });
+  });
+
   group('placeScenes', () {
     test('scales server offsets to the phone copy and pads the range', () async {
       final asked = <List<double>>[];
@@ -182,5 +213,99 @@ void main() {
       expect(s, isNull);
       expect(client.calls, ['status 4']);
     });
+  });
+  group('SceneSkipChecks', () {
+    late DateTime clock;
+    late SceneSkipChecks checks;
+    setUp(() {
+      clock = DateTime(2026, 12, 21, 12);
+      checks = SceneSkipChecks(now: () => clock);
+    });
+
+    int startFor(String? id, {bool playing = true}) {
+      expect(checks.onPlayer(id, playing), isTrue);
+      return checks.begin();
+    }
+
+    test('sets up once per book, and again for a new book', () {
+      final g = startFor('1');
+      expect(checks.current('1', g), isTrue);
+      expect(checks.onPlayer('1', true), isFalse);
+      startFor('2');
+      expect(checks.current('1', g), isFalse);
+    });
+
+    test('a book still waiting for its scan is looked at again after the wait', () {
+      final g = startFor('1');
+      expect(checks.due(), isFalse, reason: 'still setting up');
+      checks.phase = SceneSkipPhase.waiting;
+      checks.ended(g);
+      expect(checks.due(), isFalse);
+      clock = clock.add(const Duration(minutes: 5));
+      expect(checks.due(), isTrue);
+      expect(checks.due(force: true), isTrue);
+    });
+
+    test('pressing play again after the wait looks again; before it does not', () {
+      final g = startFor('1');
+      checks.phase = SceneSkipPhase.unplaced;
+      checks.ended(g);
+      expect(checks.onPlayer('1', false), isFalse);
+      expect(checks.onPlayer('1', true), isFalse);
+      expect(checks.onPlayer('1', false), isFalse);
+      clock = clock.add(const Duration(minutes: 6));
+      expect(checks.due(), isFalse, reason: 'paused');
+      expect(checks.onPlayer('1', true), isTrue);
+    });
+
+    test('settled books are left alone unless a finished scan is seen', () {
+      for (final phase in [SceneSkipPhase.off, SceneSkipPhase.noEpub, SceneSkipPhase.noScenes]) {
+        final g = startFor('$phase');
+        checks.phase = phase;
+        checks.ended(g);
+        clock = clock.add(const Duration(minutes: 10));
+        expect(checks.due(), isFalse, reason: '$phase');
+        expect(checks.due(force: true), isTrue, reason: '$phase');
+      }
+      final g = startFor('9');
+      checks.phase = SceneSkipPhase.skipping;
+      checks.ended(g);
+      expect(checks.due(force: true), isFalse);
+    });
+
+    test('nothing playing is never looked at, and forget starts over', () {
+      expect(checks.onPlayer(null, true), isFalse);
+      checks.begin();
+      expect(checks.due(force: true), isFalse);
+      final g = startFor('1');
+      checks.ended(g);
+      checks.ended(g);
+      checks.forget();
+      expect(checks.onPlayer('1', true), isTrue);
+    });
+  });
+
+  test('says whether a book waits for its scan or has nothing to skip', () {
+    expect(phaseBeforePlacing(null), SceneSkipPhase.waiting);
+    expect(phaseBeforePlacing(const SceneSkipStatus(state: 'ready')), SceneSkipPhase.noScenes);
+  });
+
+  test('a scene asked for is marked heard and its range answered', () {
+    final skipper = SceneSkipper(const [SkipRange(10, 30), SkipRange(50, 60)]);
+    const now = SceneSkipPlayback('7', SceneSkipPhase.skipping, [SkipRange(10, 20), null, SkipRange(15, 30), SkipRange(50, 60)]);
+    expect(takeSceneToHear(now, skipper, '7', 2)!.start, 15);
+    expect(skipper.onPosition(20, true), isNull, reason: 'heard, so not skipped');
+    expect(skipper.onPosition(55, true), 1);
+    expect(takeSceneToHear(now, skipper, '7', 1), isNull);
+    expect(takeSceneToHear(now, skipper, '7', 9), isNull);
+    expect(takeSceneToHear(now, skipper, '8', 0), isNull);
+    expect(takeSceneToHear(now, null, '7', 0), isNull);
+    expect(takeSceneToHear(null, skipper, '7', 0), isNull);
+  });
+  test('with no book playing, scan news and listen requests do nothing', () async {
+    SceneSkip.instance.scanStarted('1');
+    SceneSkip.instance.scanReady('1', const []);
+    await SceneSkip.instance.listenTo('1', 0);
+    expect(SceneSkip.instance.playback.value, isNull);
   });
 }
