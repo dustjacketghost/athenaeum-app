@@ -13,6 +13,10 @@ class SkipScene {
   final double from;
   final double to;
 
+  /// The scene's first and last sentences as the book has them.
+  final String first;
+  final String last;
+
   const SkipScene({
     required this.section,
     required this.start,
@@ -20,6 +24,8 @@ class SkipScene {
     required this.end,
     required this.from,
     required this.to,
+    this.first = '',
+    this.last = '',
   });
 
   factory SkipScene.fromJson(Map<String, dynamic> j) => SkipScene(
@@ -29,6 +35,8 @@ class SkipScene {
         end: (j['end'] as num?)?.toInt() ?? 0,
         from: (j['from'] as num?)?.toDouble() ?? 0,
         to: (j['to'] as num?)?.toDouble() ?? 0,
+        first: j['first'] as String? ?? '',
+        last: j['last'] as String? ?? '',
       );
 }
 
@@ -40,6 +48,9 @@ class SceneSkipStatus {
 
   /// Each section's length in the server's text, by section index.
   final Map<int, int> sectionChars;
+
+  /// Each section's chapter title, where the book has one.
+  final Map<int, String> sectionTitles;
   final int done;
   final int total;
   final String? error;
@@ -59,6 +70,7 @@ class SceneSkipStatus {
     this.fileId,
     this.scenes = const [],
     this.sectionChars = const {},
+    this.sectionTitles = const {},
     this.done = 0,
     this.total = 0,
     this.error,
@@ -79,6 +91,11 @@ class SceneSkipStatus {
         sectionChars: {
           for (final s in (j['sections'] as List? ?? const []))
             if (s is Map && s['section'] is num && s['chars'] is num) (s['section'] as num).toInt(): (s['chars'] as num).toInt(),
+        },
+        sectionTitles: {
+          for (final s in (j['sections'] as List? ?? const []))
+            if (s is Map && s['section'] is num && s['title'] is String && (s['title'] as String).trim().isNotEmpty)
+              (s['section'] as num).toInt(): (s['title'] as String).trim(),
         },
         done: (j['done'] as num?)?.toInt() ?? 0,
         total: (j['total'] as num?)?.toInt() ?? 0,
@@ -160,8 +177,25 @@ Future<List<SkipRange>> placeScenes({
   required int Function(int si) phoneChars,
   required double duration,
   required AudioEstimate estimate,
+}) async =>
+    mergeSkipRanges(await placeEachScene(
+      scenes: scenes,
+      serverChars: serverChars,
+      phoneChars: phoneChars,
+      duration: duration,
+      estimate: estimate,
+    ));
+
+/// Each scene's own place in the audio, padded, in the order of [scenes];
+/// null for a scene that lands nowhere in the audio.
+Future<List<SkipRange?>> placeEachScene({
+  required List<SkipScene> scenes,
+  required Map<int, int> serverChars,
+  required int Function(int si) phoneChars,
+  required double duration,
+  required AudioEstimate estimate,
 }) async {
-  if (duration <= 0) return const [];
+  if (duration <= 0) return [for (final _ in scenes) null];
   Future<double?> at(int si, int offset) async {
     final server = serverChars[si] ?? 0;
     final phone = phoneChars(si);
@@ -169,7 +203,7 @@ Future<List<SkipRange>> placeScenes({
     return estimate(si, offset / server * phone, phone.toDouble());
   }
 
-  final ranges = <SkipRange>[];
+  final placed = <SkipRange?>[];
   for (final scene in scenes) {
     final start = await at(scene.section, scene.start);
     final end = await at(scene.endSection, scene.end);
@@ -183,9 +217,14 @@ Future<List<SkipRange>> placeScenes({
     }
     from = (from - sceneSkipPadding).clamp(0, duration).toDouble();
     to = (to + sceneSkipPadding).clamp(0, duration).toDouble();
-    if (to > from) ranges.add(SkipRange(from, to, rough: rough));
+    placed.add(to > from ? SkipRange(from, to, rough: rough) : null);
   }
-  ranges.sort((a, b) => a.start.compareTo(b.start));
+  return placed;
+}
+
+/// [placed] in time order, with overlapping ranges merged into one.
+List<SkipRange> mergeSkipRanges(Iterable<SkipRange?> placed) {
+  final ranges = placed.whereType<SkipRange>().toList()..sort((a, b) => a.start.compareTo(b.start));
   final merged = <SkipRange>[];
   for (final r in ranges) {
     final last = merged.isEmpty ? null : merged.last;
@@ -229,4 +268,10 @@ class SceneSkipper {
 
   /// The listener wants to hear range [i] after all.
   void hear(int i) => _heard.add(i);
+
+  /// The index of the range that holds [seconds], or null.
+  int? rangeAt(double seconds) {
+    final i = ranges.indexWhere((r) => seconds >= r.start && seconds < r.end);
+    return i < 0 ? null : i;
+  }
 }

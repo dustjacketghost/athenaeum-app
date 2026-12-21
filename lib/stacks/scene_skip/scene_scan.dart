@@ -13,6 +13,7 @@ import '../../services/api_service.dart' show BookOrbitApiService, StacksApiExce
 import '../admin/ai_allowance_section.dart' show formatAiDollars;
 import '../dates.dart';
 import '../site_icons.dart';
+import 'scene_list.dart';
 import 'scene_skip.dart';
 
 export 'scene_skip.dart' show BookOrbitSceneSkipClient, SceneSkipClient;
@@ -246,6 +247,7 @@ class _SceneScanCardState extends State<SceneScanCard> {
     setState(() => _status = status);
     _timer?.cancel();
     if (status.state == 'running') _timer = Timer(widget.poll, _load);
+    if (status.state == 'ready' && status.scenes.isNotEmpty) SceneSkip.instance.scanReady(widget.itemId);
   }
 
   Future<void> _ask() async {
@@ -260,6 +262,12 @@ class _SceneScanCardState extends State<SceneScanCard> {
     if (started != null && mounted) _show(started);
   }
 
+  void _openList() {
+    final status = _status;
+    if (status == null) return;
+    unawaited(showSceneList(context, status: status, itemId: widget.itemId));
+  }
+
   @override
   Widget build(BuildContext context) {
     final status = _status;
@@ -270,6 +278,7 @@ class _SceneScanCardState extends State<SceneScanCard> {
     final failed = status.state == 'failed';
     final finished = _finished(status);
     final line = sceneScanLine(status);
+    final hasScenes = status.state == 'ready' && status.scenes.isNotEmpty;
     return Container(
       key: const ValueKey('scene-scan-card'),
       width: double.infinity,
@@ -287,18 +296,30 @@ class _SceneScanCardState extends State<SceneScanCard> {
             Icon(sceneScanIcon(status), size: 18, color: failed ? cs.error : cs.primary),
           const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Scene skip', style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
-                Text(
-                  line,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                ),
-              ],
+            child: InkWell(
+              key: const ValueKey('scene-scan-open-list'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: hasScenes ? _openList : null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Scene skip', style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          line,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: tt.bodySmall?.copyWith(color: hasScenes ? cs.primary : cs.onSurfaceVariant),
+                        ),
+                      ),
+                      if (hasScenes) Icon(SiteIcons.chevronRight, size: 16, color: cs.primary),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
           if (running)

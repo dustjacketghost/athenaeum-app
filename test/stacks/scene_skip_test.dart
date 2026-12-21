@@ -51,6 +51,37 @@ void main() {
     expect(s.canScan, isTrue);
   });
 
+  group('placeEachScene', () {
+    test('keeps each scene in its own order, null where it lands nowhere', () async {
+      final placed = await placeEachScene(
+        scenes: [scene(1, 500, 750), scene(1, 0, 10, from: 0.1, to: 0.12)],
+        serverChars: {1: 1000},
+        phoneChars: (_) => 1000,
+        duration: 1000,
+        estimate: (si, offset, total) async => offset == 0 || offset == 10 ? null : offset,
+      );
+      expect(placed[0]!.start, 500 - sceneSkipPadding);
+      expect(placed[1]!.rough, isTrue);
+      expect((await placeEachScene(scenes: [scene(1, 0, 10)], serverChars: {}, phoneChars: (_) => 0, duration: 0, estimate: (_, _, _) async => 0)),
+          [null]);
+    });
+
+    test('merges overlapping ranges in time order', () {
+      final merged = mergeSkipRanges([const SkipRange(50, 60), null, const SkipRange(10, 20), const SkipRange(15, 30, rough: true)]);
+      expect(merged.map((r) => [r.start, r.end, r.rough]), [
+        [10, 30, true],
+        [50, 60, false],
+      ]);
+    });
+
+    test('finds the range that holds a time', () {
+      final skipper = SceneSkipper(const [SkipRange(10, 20), SkipRange(50, 60)]);
+      expect(skipper.rangeAt(10), 0);
+      expect(skipper.rangeAt(55), 1);
+      expect(skipper.rangeAt(30), isNull);
+    });
+  });
+
   group('placeScenes', () {
     test('scales server offsets to the phone copy and pads the range', () async {
       final asked = <List<double>>[];
