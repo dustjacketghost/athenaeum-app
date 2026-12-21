@@ -95,7 +95,7 @@ class _TabbedBookPageState extends State<TabbedBookPage> {
       padding: EdgeInsets.only(bottom: widget.bottomPadding),
       children: [
         Stack(children: [
-          if (backdrop != null) Positioned.fill(child: _Backdrop(child: backdrop)),
+          if (backdrop != null) Positioned.fill(child: BlurredCoverBackdrop(child: backdrop)),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -138,8 +138,9 @@ class _TabbedBookPageState extends State<TabbedBookPage> {
   }
 }
 
-class _Backdrop extends StatelessWidget {
-  const _Backdrop({required this.child});
+/// The cover blurred behind the top of the page, fading out downwards.
+class BlurredCoverBackdrop extends StatelessWidget {
+  const BlurredCoverBackdrop({super.key, required this.child});
 
   final Widget child;
 
@@ -251,8 +252,10 @@ class BookFactsLine extends StatefulWidget {
     this.year = '',
     this.duration = 0,
     this.webRating,
+    this.center = false,
   });
 
+  final bool center;
   final Object? ageGroupId;
   final Color accent;
   final String year;
@@ -330,6 +333,7 @@ class _BookFactsLineState extends State<BookFactsLine> {
               excludeSemantics: true,
               child: Text.rich(
                 key: const ValueKey('book-facts-line'),
+                textAlign: widget.center ? TextAlign.center : TextAlign.start,
                 TextSpan(style: style.copyWith(height: 1.5), children: [
                   for (var i = 0; i < parts.length; i++) ...[
                     if (i > 0) const TextSpan(text: '\u00a0\u00a0\u00b7  '),
@@ -347,8 +351,15 @@ class _BookFactsLineState extends State<BookFactsLine> {
 
 /// The book's series as plain links in the accent colour.
 class SeriesLinks extends StatelessWidget {
-  const SeriesLinks({super.key, required this.entries, required this.accent, required this.onOpen});
+  const SeriesLinks({
+    super.key,
+    required this.entries,
+    required this.accent,
+    required this.onOpen,
+    this.center = false,
+  });
 
+  final bool center;
   final List<dynamic> entries;
   final Color accent;
   final ValueChanged<Map<dynamic, dynamic>> onOpen;
@@ -356,6 +367,7 @@ class SeriesLinks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Wrap(
+      alignment: center ? WrapAlignment.center : WrapAlignment.start,
       spacing: 14,
       runSpacing: 2,
       children: [

@@ -6,7 +6,9 @@ import 'package:absorb/providers/auth_provider.dart';
 import 'package:absorb/providers/library_provider.dart';
 import 'package:absorb/services/api_service.dart';
 import 'package:absorb/stacks/book_page/book_page_layout.dart';
+import 'package:absorb/stacks/book_page/poster_book_page.dart';
 import 'package:absorb/stacks/book_page/tabbed_book_page.dart';
+import 'package:absorb/widgets/action_pill.dart';
 import 'package:absorb/widgets/book_detail_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -164,8 +166,8 @@ Future<void> close(WidgetTester tester) async {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('the new page: cover header, rating row, tabs, Your Reading after the story guide', (tester) async {
-    BookPageLayoutPrefs.reset();
+  testWidgets('the tabbed page: cover header, rating row, tabs, Your Reading after the story guide', (tester) async {
+    BookPageLayoutPrefs.reset(BookPageLayout.tabs);
     await openBook(tester);
 
     expect(find.byType(TabbedBookPage), findsOneWidget);
@@ -202,6 +204,50 @@ void main() {
     await settle(tester);
     expect(find.text('Lantern House'), findsOneWidget);
     expect(find.text('High Water'), findsNothing);
+
+    await close(tester);
+    BookPageLayoutPrefs.reset();
+  });
+
+  testWidgets('the poster page: ratings strip, Play over one toolbar, recap, then tabs', (tester) async {
+    BookPageLayoutPrefs.reset();
+    await openBook(tester);
+
+    expect(find.byType(PosterBookPage), findsOneWidget);
+    expect(find.text('The Clockmaker of Saltmarsh'), findsOneWidget);
+    expect(find.byType(SeriesLinks), findsOneWidget);
+    expect(find.byKey(const ValueKey('book-ratings-strip')), findsOneWidget);
+    expect(find.text('7.75'), findsOneWidget);
+    expect(find.text('YOURS'), findsOneWidget);
+    expect(find.byKey(const ValueKey('book-toolbar')), findsOneWidget);
+    expect(find.byKey(const ValueKey('book-toolbar-finish')), findsOneWidget);
+    expect(find.byKey(const ValueKey('book-toolbar-More')), findsOneWidget);
+    // The old rating rows and tile grid are gone from this page.
+    expect(find.byKey(const ValueKey('my-rating-pill')), findsNothing);
+    expect(find.byType(ActionTileRows), findsNothing);
+
+    double top(Finder f) => tester.getTopLeft(f).dy;
+    final strip = find.byKey(const ValueKey('book-ratings-strip'));
+    final toolbar = find.byKey(const ValueKey('book-toolbar'));
+    expect(top(toolbar), greaterThan(top(strip)));
+    await tester.ensureVisible(find.byKey(const ValueKey('book-tab-overview')));
+    await settle(tester);
+    final recap = find.textContaining('Saltmarsh Tales').last;
+    expect(top(recap), greaterThan(top(toolbar)));
+    expect(top(find.byKey(const ValueKey('book-tab-overview'))), greaterThan(top(recap)));
+
+    await tester.tap(find.byKey(const ValueKey('book-tab-chapters')));
+    await settle(tester);
+    await tester.ensureVisible(find.text('High Water', skipOffstage: false));
+    await settle(tester);
+    expect(find.text('High Water'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('book-tab-details')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('book-tab-details')));
+    await settle(tester);
+    await tester.ensureVisible(find.text('Lantern House', skipOffstage: false));
+    expect(find.text('Lantern House'), findsOneWidget);
 
     await close(tester);
   });
