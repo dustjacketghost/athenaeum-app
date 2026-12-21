@@ -99,6 +99,7 @@ import '../stacks/taxonomy/age_groups.dart';
 import '../stacks/taxonomy/taxonomy_widgets.dart';
 import '../stacks/book_page/book_page_layout.dart';
 import '../stacks/book_page/tabbed_book_page.dart';
+import '../stacks/scene_skip/scene_scan.dart';
 import '../utils/local_path.dart';
 
 // ─── BOOK DETAIL BOTTOM SHEET ───────────────────────────────
@@ -1968,6 +1969,18 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       ],
     ];
     final rest = <Widget>[...about, ...note, ...story, ...chapterList, ...bookmarks, ...similar];
+    final sceneScan = <Widget>[
+      if (bookOrbitOnline && auth.bookOrbitMayScanScenes && auth.apiService is BookOrbitApiService && int.tryParse(widget.itemId) != null) ...[
+        const SizedBox(height: 12),
+        SceneScanCard(
+          key: ValueKey('scene-scan-${widget.itemId}'),
+          client: BookOrbitSceneSkipClient(auth.apiService as BookOrbitApiService),
+          bookId: int.parse(widget.itemId),
+          itemId: widget.itemId,
+          fileId: ebookFile != null && ebookExtFromFile(ebookFile) == '.epub' ? int.tryParse('${ebookFile['ino']}') : null,
+        ),
+      ],
+    ];
 
     final details = <Widget>[
       if (topics.isNotEmpty) ...[
@@ -1978,6 +1991,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         const SizedBox(height: 8),
       ],
       Wrap(spacing: 8, runSpacing: 8, children: [...facts, ...dates]),
+      ...sceneScan,
       ...rest,
     ];
 
@@ -1997,6 +2011,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                   _factRow(cs, tt, fact)
                 else if (fact == audioFacts.first)
                   _factRow(cs, tt, fact, label: audioFacts.map((f) => f.label).join('  \u00b7  ')),
+              ...sceneScan,
               ...activity,
             ]),
           ),
@@ -2159,6 +2174,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
               _factRow(cs, tt, fact)
             else if (fact == audioFacts.first)
               _factRow(cs, tt, fact, label: audioFacts.map((f) => f.label).join('  \u00b7  ')),
+          ...sceneScan,
         ],
       );
     }

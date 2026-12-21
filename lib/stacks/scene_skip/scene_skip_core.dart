@@ -45,6 +45,15 @@ class SceneSkipStatus {
   final String? error;
   final bool canScan;
 
+  /// Whether the book meets the server's scan rule, so playing it scans it.
+  final bool matchesRule;
+
+  /// When the kept scan finished, and what it cost in dollars on which
+  /// model. The cost only comes to people who manage app settings.
+  final DateTime? scannedAt;
+  final double? cost;
+  final String? model;
+
   const SceneSkipStatus({
     required this.state,
     this.fileId,
@@ -54,6 +63,10 @@ class SceneSkipStatus {
     this.total = 0,
     this.error,
     this.canScan = false,
+    this.matchesRule = false,
+    this.scannedAt,
+    this.cost,
+    this.model,
   });
 
   factory SceneSkipStatus.fromJson(Map<String, dynamic> j) => SceneSkipStatus(
@@ -71,6 +84,46 @@ class SceneSkipStatus {
         total: (j['total'] as num?)?.toInt() ?? 0,
         error: j['error'] as String?,
         canScan: j['canScan'] == true,
+        matchesRule: j['matchesRule'] == true,
+        scannedAt: DateTime.tryParse(j['scannedAt'] as String? ?? '')?.toLocal(),
+        cost: (j['cost'] as num?)?.toDouble(),
+        model: j['model'] as String?,
+      );
+}
+
+/// What a scan of a book would cost, worked out before it runs.
+class SceneSkipEstimate {
+  /// The EPUB that would be scanned; null when the book has none.
+  final int? fileId;
+  final int passages;
+
+  /// Dollars; null when the model has no prices and no earlier scans.
+  final double? cost;
+  final String? model;
+
+  /// `history` averages earlier scans on the model, `prices` works from its prices.
+  final String? basis;
+  final int scans;
+  final bool matchesRule;
+
+  const SceneSkipEstimate({
+    this.fileId,
+    this.passages = 0,
+    this.cost,
+    this.model,
+    this.basis,
+    this.scans = 0,
+    this.matchesRule = false,
+  });
+
+  factory SceneSkipEstimate.fromJson(Map<String, dynamic> j) => SceneSkipEstimate(
+        fileId: (j['fileId'] as num?)?.toInt(),
+        passages: (j['passages'] as num?)?.toInt() ?? 0,
+        cost: (j['cost'] as num?)?.toDouble(),
+        model: j['model'] as String?,
+        basis: j['basis'] as String?,
+        scans: (j['scans'] as num?)?.toInt() ?? 0,
+        matchesRule: j['matchesRule'] == true,
       );
 }
 

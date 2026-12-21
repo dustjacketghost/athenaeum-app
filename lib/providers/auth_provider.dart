@@ -130,6 +130,7 @@ class AuthProvider extends ChangeNotifier {
   /// Stacks: whether the server lets this account ask reading and listening
   /// help questions (the `reading_help_access` permission; superusers always).
   bool get bookOrbitMayUseReadingHelp => isBookOrbit && bookOrbitHasPermission(_userJson?['bookOrbit'] as Map?, 'reading_help_access');
+  bool get bookOrbitMayScanScenes => isBookOrbit && bookOrbitHasPermission(_userJson?['bookOrbit'] as Map?, 'scene_skip_access');
 
   Map<String, dynamic>? get userJson => _userJson;
   Map<String, dynamic>? get serverSettings => _serverSettings;

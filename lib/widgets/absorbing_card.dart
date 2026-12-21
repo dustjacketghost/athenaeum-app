@@ -26,6 +26,7 @@ import '../services/find_in_ebook.dart';
 import '../services/book_words.dart';
 import '../services/narration_service.dart';
 import '../stacks/listening/listening_spot.dart';
+import '../stacks/scene_skip/scene_scan.dart';
 import '../services/lyrics_service.dart';
 import '../services/transcript_line_store.dart';
 import 'lyrics_overlay.dart';
@@ -1347,8 +1348,9 @@ class AbsorbingCardState extends State<AbsorbingCard>
     final l = AppLocalizations.of(context)!;
 
     final lib = context.watch<LibraryProvider>();
-    // Stacks: rebuild the buttons when the account's reading help permission loads or changes.
+    // Stacks: rebuild the buttons when the account's reading help or scene skip permission loads or changes.
     context.select<AuthProvider, bool>((auth) => auth.bookOrbitMayUseReadingHelp);
+    context.select<AuthProvider, bool>((auth) => auth.bookOrbitMayScanScenes);
     final coverUrl = lib.getCoverUrl(_itemId, width: 1200);
     final coverIdentity = _coverIdentity(coverUrl, lib);
     final isLocalCover = coverUrl != null && isLocalFilePath(coverUrl);
@@ -2353,6 +2355,8 @@ class AbsorbingCardState extends State<AbsorbingCard>
     launchListeningHelp(context, itemId: _itemId, title: _title, ebookFile: ebookFile);
   }
 
+  void _sceneScan() => openSceneScan(context, itemId: _itemId, ebookFile: _ebookFile);
+
   int _currentChapterIndex() {
     final cast = ChromecastService();
     final chapters = _isCastingThis ? cast.castingChapters : (_isActive ? widget.player.chapters : _chapters);
@@ -2885,6 +2889,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
     onEbookTap: _openEbookReader,
     onFindInEbookTap: _findInEbook,
     onListeningHelpTap: _listeningHelp,
+    onSceneScanTap: _sceneScan,
     onReadAlongTap: _openReadAlong,
     bookWords: _bookWords,
     allInMore: _wordsUp && !_sideBySide,
