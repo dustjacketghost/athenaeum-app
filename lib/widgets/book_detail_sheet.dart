@@ -1129,7 +1129,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                           errorWidget: (_, __, ___) => const SizedBox(),
                         ),
                       ))
-                : CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
+                : isLocalFilePath(_coverUrl!)
+                    ? Image.file(File(_coverUrl!), fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const SizedBox())
+                    : CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
                     imageUrl: _coverUrl!, fit: BoxFit.contain,
                     httpHeaders: lib.mediaHeaders,
                     placeholder: (_, __) => const SizedBox(),

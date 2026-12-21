@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:absorb/l10n/app_localizations.dart';
 import 'package:absorb/providers/auth_provider.dart';
@@ -24,10 +25,12 @@ class _SignedIn extends AuthProvider {
 }
 
 class _Online extends LibraryProvider {
+  _Online([this.cover]);
+  final String? cover;
   @override
   bool get isOffline => false;
   @override
-  String? getCoverUrl(String? itemId, {int width = 400}) => null;
+  String? getCoverUrl(String? itemId, {int width = 400}) => cover;
 }
 
 Map<String, dynamic> book() => {
@@ -104,7 +107,7 @@ final _answers = <String, Object>{
   },
 };
 
-Future<void> openBook(WidgetTester tester, {bool withItem = true}) async {
+Future<void> openBook(WidgetTester tester, {bool withItem = true, String? savedCover}) async {
   tester.view.physicalSize = const Size(412 * 3, 1400 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -128,7 +131,7 @@ Future<void> openBook(WidgetTester tester, {bool withItem = true}) async {
   await tester.pumpWidget(MultiProvider(
     providers: [
       ChangeNotifierProvider<AuthProvider>.value(value: _SignedIn(api)),
-      ChangeNotifierProvider<LibraryProvider>.value(value: _Online()),
+      ChangeNotifierProvider<LibraryProvider>.value(value: _Online(savedCover)),
     ],
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -229,5 +232,23 @@ void main() {
     expect(find.byType(DraggableScrollableSheet), findsOneWidget);
 
     await close(tester);
+  });
+
+  testWidgets("shows an older download's saved cover from the phone", (tester) async {
+    BookPageLayoutPrefs.reset(BookPageLayout.classic);
+    final dir = Directory.systemTemp.createTempSync('cover');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final cover = File('${dir.path}/cover.jpg')..writeAsBytesSync(const [0]);
+    await openBook(tester, savedCover: cover.path);
+
+    expect(
+      find.byWidgetPredicate((w) => w is Image && w.image is FileImage && (w.image as FileImage).file.path == cover.path),
+      findsWidgets,
+    );
+
+    await close(tester);
+    // The cover colour lookup gives up after 15 seconds.
+    await tester.pump(const Duration(seconds: 20));
+    BookPageLayoutPrefs.reset();
   });
 }
