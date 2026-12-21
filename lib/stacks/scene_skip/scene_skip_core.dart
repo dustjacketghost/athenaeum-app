@@ -275,3 +275,116 @@ class SceneSkipper {
     return i < 0 ? null : i;
   }
 }
+
+/// Where scene skipping stands for the book playing now.
+enum SceneSkipPhase {
+  /// Skip sex scenes is off in Settings.
+  off,
+
+  /// Reading the book's scan and placing its scenes.
+  checking,
+
+  /// The book has no EPUB, so it can't be scanned.
+  noEpub,
+
+  /// No finished scan yet, or it could not be read; looked at again later.
+  waiting,
+
+  /// The scan found nothing to skip.
+  noScenes,
+
+  /// The scenes could not be placed in the audio.
+  unplaced,
+
+  /// The scenes are placed and are being skipped.
+  skipping,
+}
+
+class SceneSkipPlayback {
+  final String itemId;
+  final SceneSkipPhase phase;
+
+  /// Each scene's place in the audio, in the scan's order, when [phase] is skipping.
+  final List<SkipRange?> placed;
+
+  const SceneSkipPlayback(this.itemId, this.phase, [this.placed = const []]);
+}
+
+/// What a look at the book's scan found when there is nothing to place:
+/// no finished scan yet, or one with no scenes.
+SceneSkipPhase phaseBeforePlacing(SceneSkipStatus? status) =>
+    status == null ? SceneSkipPhase.waiting : SceneSkipPhase.noScenes;
+
+/// The range of scene [scene] of the playing book [itemId], marked heard in
+/// [skipper] so it plays through; null when it has no place in the audio.
+SkipRange? takeSceneToHear(SceneSkipPlayback? now, SceneSkipper? skipper, String itemId, int scene) {
+  if (skipper == null || now == null || now.itemId != itemId || scene < 0 || scene >= now.placed.length) return null;
+  final range = now.placed[scene];
+  if (range == null) return null;
+  final i = skipper.rangeAt(range.start);
+  if (i != null) skipper.hear(i);
+  return range;
+}
+
+/// Decides when the playing book's scenes are looked up again. A book with
+/// nothing to skip yet is looked at again every [recheckAfter] while it
+/// plays, and when play starts again after that long, so a scan that ends
+/// after the book started (one run from the website, say) is picked up.
+class SceneSkipChecks {
+  SceneSkipChecks({this.recheckAfter = const Duration(minutes: 5), DateTime Function()? now}) : _now = now ?? DateTime.now;
+
+  final Duration recheckAfter;
+  final DateTime Function() _now;
+
+  /// The book playing now, and the set-up for it that counts.
+  String? item;
+  int generation = 0;
+
+  /// What the last look found; null while one runs.
+  SceneSkipPhase? phase;
+
+  int? _preparing;
+  DateTime? _checkedAt;
+  bool _playing = false;
+
+  /// The player changed; true when the set-up should start again.
+  bool onPlayer(String? id, bool playing) {
+    final resumed = playing && !_playing;
+    _playing = playing;
+    if (id != item) {
+      item = id;
+      return true;
+    }
+    return resumed && due();
+  }
+
+  /// Whether to look again now. [force] skips the wait, for a scan just seen finished.
+  bool due({bool force = false}) {
+    if (item == null || phase == SceneSkipPhase.skipping || _preparing == generation) return false;
+    if (force) return true;
+    // Only a scan not picked up yet, or scenes that would not place, can change by waiting.
+    if (!_playing || phase == SceneSkipPhase.off || phase == SceneSkipPhase.noEpub || phase == SceneSkipPhase.noScenes) return false;
+    final at = _checkedAt;
+    return at == null || _now().difference(at) >= recheckAfter;
+  }
+
+  /// A new set-up starts; answers its generation.
+  int begin() {
+    phase = null;
+    generation++;
+    _preparing = item == null ? null : generation;
+    return generation;
+  }
+
+  /// Set-up [generation] ended.
+  void ended(int generation) {
+    if (_preparing != generation) return;
+    _preparing = null;
+    _checkedAt = _now();
+  }
+
+  bool current(String id, int generation) => item == id && this.generation == generation;
+
+  /// Look again for whatever plays next, as if it had just started.
+  void forget() => item = null;
+}

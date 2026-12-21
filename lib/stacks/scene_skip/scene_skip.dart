@@ -103,40 +103,6 @@ class _EpubSource implements BookTextSource {
   }
 }
 
-/// Where scene skipping stands for the book playing now.
-enum SceneSkipPhase {
-  /// Skip sex scenes is off in Settings.
-  off,
-
-  /// Reading the book's scan and placing its scenes.
-  checking,
-
-  /// The book has no EPUB, so it can't be scanned.
-  noEpub,
-
-  /// No finished scan yet, or it could not be read; looked at again later.
-  waiting,
-
-  /// The scan found nothing to skip.
-  noScenes,
-
-  /// The scenes could not be placed in the audio.
-  unplaced,
-
-  /// The scenes are placed and are being skipped.
-  skipping,
-}
-
-class SceneSkipPlayback {
-  final String itemId;
-  final SceneSkipPhase phase;
-
-  /// Each scene's place in the audio, in the scan's order, when [phase] is skipping.
-  final List<SkipRange?> placed;
-
-  const SceneSkipPlayback(this.itemId, this.phase, [this.placed = const []]);
-}
-
 /// Skips the scenes of the playing audiobook when Settings > Playback >
 /// "Skip sex scenes" is on, with a toast to hear the scene after all.
 class SceneSkip {
@@ -144,66 +110,51 @@ class SceneSkip {
   static final SceneSkip instance = SceneSkip._();
 
   bool _started = false;
-  String? _item;
-  int _generation = 0;
+  final SceneSkipChecks _checks = SceneSkipChecks();
   SceneSkipper? _skipper;
   StreamSubscription<Duration>? _sub;
 
   /// Where skipping stands for the book playing now; null when none is.
   final ValueNotifier<SceneSkipPlayback?> playback = ValueNotifier(null);
 
-  /// The generation whose set-up is still running, and when the last one ended.
-  int? _preparing;
-  DateTime? _checkedAt;
-  bool _wasPlaying = false;
-
-  /// A book with no scenes to skip yet is checked again this often while it
-  /// plays, and when play starts again after this long, so a scan that ends
-  /// after the book started (one run from the website, say) is picked up.
-  static const recheckAfter = Duration(minutes: 5);
-
   void start() {
     if (_started) return;
     _started = true;
     AudioPlayerService().addListener(_onPlayer);
-    Timer.periodic(recheckAfter, (_) => _recheck());
+    Timer.periodic(_checks.recheckAfter, (_) => _recheck());
   }
 
   /// The setting changed: set up again for the book playing now.
   void refresh() {
-    _item = null;
+    _checks.forget();
     _onPlayer();
   }
 
   /// Someone started a scan of [itemId] by hand: when it is the book playing,
   /// wait for that scan, since the book may be outside the scan rule.
   void scanStarted(String itemId) {
-    if (_item == itemId) refresh();
+    if (_checks.item == itemId) refresh();
   }
 
   /// The book page saw a finished scan of [itemId]: when it is playing with
   /// nothing to skip yet, look again now.
   void scanReady(String itemId) {
-    if (_item == itemId) _recheck(force: true);
+    if (_checks.item == itemId) _recheck(force: true);
   }
 
   void _onPlayer() {
     final p = AudioPlayerService();
     final id = p.hasBook && p.currentEpisodeId == null ? p.currentItemId : null;
-    final playing = p.isPlaying;
-    final resumed = playing && !_wasPlaying;
-    _wasPlaying = playing;
-    if (id == _item) {
-      if (resumed) _recheck();
-      return;
-    }
-    _item = id;
-    _restart();
+    if (_checks.onPlayer(id, p.isPlaying)) _restart();
+  }
+
+  void _recheck({bool force = false}) {
+    if (_checks.due(force: force)) _restart();
   }
 
   void _restart() {
-    final id = _item;
-    final generation = ++_generation;
+    final generation = _checks.begin();
+    final id = _checks.item;
     _sub?.cancel();
     _sub = null;
     _skipper = null;
@@ -211,37 +162,23 @@ class SceneSkip {
     if (id != null) unawaited(_run(id, generation));
   }
 
-  void _recheck({bool force = false}) {
-    if (_item == null || _skipper != null || _preparing == _generation) return;
-    if (!force) {
-      // Only a scan not picked up yet, or scenes that would not place, can change by waiting.
-      final phase = playback.value?.phase;
-      if (!_wasPlaying || phase == SceneSkipPhase.off || phase == SceneSkipPhase.noEpub || phase == SceneSkipPhase.noScenes) return;
-      final at = _checkedAt;
-      if (at != null && DateTime.now().difference(at) < recheckAfter) return;
-    }
-    _restart();
-  }
-
   Future<void> _run(String itemId, int generation) async {
-    _preparing = generation;
     try {
       await _prepare(itemId, generation);
     } finally {
-      if (_preparing == generation) {
-        _preparing = null;
-        _checkedAt = DateTime.now();
-      }
+      _checks.ended(generation);
     }
   }
 
-  bool _current(String id, int generation) => _item == id && _generation == generation;
+  bool _current(String id, int generation) => _checks.current(id, generation);
 
   /// Retries after a failed read (no connection, say), at 1, 2 and 4 minutes.
   static const int _maxRetries = 3;
 
   void _report(String itemId, int generation, SceneSkipPhase phase, [List<SkipRange?> placed = const []]) {
-    if (_current(itemId, generation)) playback.value = SceneSkipPlayback(itemId, phase, placed);
+    if (!_current(itemId, generation)) return;
+    _checks.phase = phase;
+    playback.value = SceneSkipPlayback(itemId, phase, placed);
   }
 
   Future<void> _prepare(String itemId, int generation, {int attempt = 0}) async {
@@ -264,8 +201,7 @@ class SceneSkip {
         stillWanted: () => _current(itemId, generation),
       );
       if (!_current(itemId, generation)) return;
-      if (status == null) return _report(itemId, generation, SceneSkipPhase.waiting);
-      if (status.scenes.isEmpty) return _report(itemId, generation, SceneSkipPhase.noScenes);
+      if (status == null || status.scenes.isEmpty) return _report(itemId, generation, phaseBeforePlacing(status));
       final placed = await _place(api, itemId, item, ebook, status);
       final ranges = mergeSkipRanges(placed);
       if (!_current(itemId, generation)) return;
@@ -315,14 +251,8 @@ class SceneSkip {
   /// Plays scene [scene] of the playing book [itemId] from its start, and
   /// leaves it unskipped from then on, as the toast's tap does.
   Future<void> listenTo(String itemId, int scene) async {
-    final skipper = _skipper;
-    final now = playback.value;
-    if (skipper == null || _item != itemId || now == null || now.itemId != itemId || scene >= now.placed.length) return;
-    final range = now.placed[scene];
-    if (range == null) return;
-    final i = skipper.rangeAt(range.start);
-    if (i != null) skipper.hear(i);
-    await AudioPlayerService().seekTo(_at(range.start), logDetail: 'scene listened to');
+    final range = _checks.item == itemId ? takeSceneToHear(playback.value, _skipper, itemId, scene) : null;
+    if (range != null) await AudioPlayerService().seekTo(_at(range.start), logDetail: 'scene listened to');
   }
 
   void _onPosition(Duration position) {
