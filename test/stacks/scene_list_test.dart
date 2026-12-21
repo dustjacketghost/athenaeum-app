@@ -74,7 +74,7 @@ void main() {
   testWidgets('shows where each scene is skipped and plays one on request', (tester) async {
     final heard = <String>[];
     final now = ValueNotifier<SceneSkipPlayback?>(
-      const SceneSkipPlayback('7', SceneSkipPhase.skipping, [SkipRange(3600, 3725), SkipRange(9000, 9100, rough: true)]),
+      const SceneSkipPlayback('7', SceneSkipPhase.skipping, [SkipRange(3600, 3725), SkipRange(9000, 9100, rough: true)], _scenes),
     );
     await tester.pumpWidget(host(SceneList(status: _status, itemId: '7', playback: now, casting: () => false, onListen: (id, i) async => heard.add('$id $i'))));
     expect(find.text('Skipping these scenes'), findsOneWidget);
@@ -88,6 +88,20 @@ void main() {
     await tester.pump();
     expect(find.text('Skip sex scenes is off in Settings'), findsOneWidget);
     expect(find.byKey(const ValueKey('scene-listen-1')), findsNothing);
+  });
+
+  testWidgets('shows no times or Listen when playback placed a different scan', (tester) async {
+    final now = ValueNotifier<SceneSkipPlayback?>(
+      const SceneSkipPlayback('7', SceneSkipPhase.skipping, [SkipRange(3600, 3725), SkipRange(9000, 9100)], [
+        SkipScene(section: 1, start: 0, endSection: 1, end: 9, from: 0.1, to: 0.2),
+        SkipScene(section: 9, start: 0, endSection: 9, end: 90, from: 0.6, to: 0.61),
+      ]),
+    );
+    await tester.pumpWidget(host(SceneList(status: _status, itemId: '7', playback: now, casting: () => false)));
+    expect(find.text('1:00:00 to 1:02:05'), findsNothing);
+    expect(find.byKey(const ValueKey('scene-listen-0')), findsNothing);
+    expect(sameScenes(_scenes, _scenes), isTrue);
+    expect(sameScenes(_scenes, _scenes.sublist(1)), isFalse);
   });
 
   testWidgets('the card opens the list when the scan found scenes', (tester) async {

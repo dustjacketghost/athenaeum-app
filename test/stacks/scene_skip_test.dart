@@ -304,7 +304,7 @@ void main() {
   });
   test('with no book playing, scan news and listen requests do nothing', () async {
     SceneSkip.instance.scanStarted('1');
-    SceneSkip.instance.scanReady('1');
+    SceneSkip.instance.scanReady('1', const []);
     await SceneSkip.instance.listenTo('1', 0);
     expect(SceneSkip.instance.playback.value, isNull);
   });

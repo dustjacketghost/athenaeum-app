@@ -82,7 +82,7 @@ class SceneList extends StatelessWidget {
         final tt = Theme.of(context).textTheme;
         final isCasting = (casting ?? () => ChromecastService().isCasting)();
         final line = sceneSkipLine(now, itemId, casting: isCasting);
-        final mine = now != null && now.itemId == itemId && now.phase == SceneSkipPhase.skipping;
+        final placed = now != null && now.itemId == itemId && now.phase == SceneSkipPhase.skipping ? now.placedFor(status.scenes) : null;
         final count = status.scenes.length;
         return ListView(
           controller: scrollController,
@@ -107,8 +107,8 @@ class SceneList extends StatelessWidget {
                 number: i + 1,
                 scene: status.scenes[i],
                 chapter: status.sectionTitles[status.scenes[i].section],
-                placed: mine && i < now.placed.length ? now.placed[i] : null,
-                onListen: mine && !isCasting && i < now.placed.length && now.placed[i] != null
+                placed: placed != null && i < placed.length ? placed[i] : null,
+                onListen: placed != null && !isCasting && i < placed.length && placed[i] != null
                     ? () => unawaited((onListen ?? SceneSkip.instance.listenTo)(itemId, i))
                     : null,
               ),

@@ -247,7 +247,7 @@ class _SceneScanCardState extends State<SceneScanCard> {
     setState(() => _status = status);
     _timer?.cancel();
     if (status.state == 'running') _timer = Timer(widget.poll, _load);
-    if (status.state == 'ready' && status.scenes.isNotEmpty) SceneSkip.instance.scanReady(widget.itemId);
+    if (status.state == 'ready' && status.scenes.isNotEmpty) SceneSkip.instance.scanReady(widget.itemId, status.scenes);
   }
 
   Future<void> _ask() async {

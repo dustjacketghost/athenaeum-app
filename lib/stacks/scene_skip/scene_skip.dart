@@ -121,7 +121,8 @@ class SceneSkip {
     if (_started) return;
     _started = true;
     AudioPlayerService().addListener(_onPlayer);
-    Timer.periodic(_checks.recheckAfter, (_) => _recheck());
+    // Ticks often so a look falls due soon after the wait, whenever the last one ended.
+    Timer.periodic(const Duration(minutes: 1), (_) => _recheck());
   }
 
   /// The setting changed: set up again for the book playing now.
@@ -138,8 +139,15 @@ class SceneSkip {
 
   /// The book page saw a finished scan of [itemId]: when it is playing with
   /// nothing to skip yet, look again now.
-  void scanReady(String itemId) {
-    if (_checks.item == itemId) _recheck(force: true);
+  /// A different set of [scenes] (a newer scan) replaces the placed ones.
+  void scanReady(String itemId, List<SkipScene> scenes) {
+    if (_checks.item != itemId) return;
+    final now = playback.value;
+    if (now != null && now.phase == SceneSkipPhase.skipping && !sameScenes(now.scenes, scenes)) {
+      _restart();
+    } else {
+      _recheck(force: true);
+    }
   }
 
   void _onPlayer() {
@@ -175,10 +183,10 @@ class SceneSkip {
   /// Retries after a failed read (no connection, say), at 1, 2 and 4 minutes.
   static const int _maxRetries = 3;
 
-  void _report(String itemId, int generation, SceneSkipPhase phase, [List<SkipRange?> placed = const []]) {
+  void _report(String itemId, int generation, SceneSkipPhase phase, [List<SkipRange?> placed = const [], List<SkipScene> scenes = const []]) {
     if (!_current(itemId, generation)) return;
     _checks.phase = phase;
-    playback.value = SceneSkipPlayback(itemId, phase, placed);
+    playback.value = SceneSkipPlayback(itemId, phase, placed, scenes);
   }
 
   Future<void> _prepare(String itemId, int generation, {int attempt = 0}) async {
@@ -209,7 +217,7 @@ class SceneSkip {
       debugPrint('[SceneSkip] $itemId: ${ranges.join(', ')}');
       _skipper = SceneSkipper(ranges);
       _sub = AudioPlayerService().absolutePositionStream.listen(_onPosition);
-      _report(itemId, generation, SceneSkipPhase.skipping, placed);
+      _report(itemId, generation, SceneSkipPhase.skipping, placed, status.scenes);
     } catch (e) {
       debugPrint('[SceneSkip] $itemId: $e');
       if (attempt >= _maxRetries) return _report(itemId, generation, SceneSkipPhase.waiting);
@@ -252,7 +260,10 @@ class SceneSkip {
   /// leaves it unskipped from then on, as the toast's tap does.
   Future<void> listenTo(String itemId, int scene) async {
     final range = _checks.item == itemId ? takeSceneToHear(playback.value, _skipper, itemId, scene) : null;
-    if (range != null) await AudioPlayerService().seekTo(_at(range.start), logDetail: 'scene listened to');
+    if (range == null) return;
+    final player = AudioPlayerService();
+    await player.seekTo(_at(range.start), logDetail: 'scene listened to');
+    if (!player.isPlaying) await player.play();
   }
 
   void _onPosition(Duration position) {

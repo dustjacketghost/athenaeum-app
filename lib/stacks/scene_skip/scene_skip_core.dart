@@ -307,7 +307,23 @@ class SceneSkipPlayback {
   /// Each scene's place in the audio, in the scan's order, when [phase] is skipping.
   final List<SkipRange?> placed;
 
-  const SceneSkipPlayback(this.itemId, this.phase, [this.placed = const []]);
+  /// The scenes [placed] was worked out from.
+  final List<SkipScene> scenes;
+
+  const SceneSkipPlayback(this.itemId, this.phase, [this.placed = const [], this.scenes = const []]);
+
+  /// [placed], when it was worked out from [shown], the scenes a list shows.
+  List<SkipRange?>? placedFor(List<SkipScene> shown) => sameScenes(scenes, shown) ? placed : null;
+}
+
+/// Whether two scans' scenes are the same, in the same order.
+bool sameScenes(List<SkipScene> a, List<SkipScene> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    final x = a[i], y = b[i];
+    if (x.section != y.section || x.start != y.start || x.endSection != y.endSection || x.end != y.end) return false;
+  }
+  return true;
 }
 
 /// What a look at the book's scan found when there is nothing to place:
