@@ -19,6 +19,7 @@ import '../services/book_requests.dart';
 import '../services/bookorbit_match.dart';
 import '../stacks/requests/other_languages_notice.dart';
 import '../stacks/requests/request_format_policy.dart';
+import '../stacks/requests/request_isbns.dart';
 import '../stacks/requests/request_language_filter.dart';
 import '../stacks/requests/stacks_request_row.dart';
 import '../widgets/absorb_page_header.dart';
@@ -889,10 +890,11 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant.withValues(alpha: 0.8))),
-                if (tags.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Wrap(spacing: 4, runSpacing: 4, children: tags),
-                ],
+                const SizedBox(height: 6),
+                Wrap(spacing: 4, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  RequestIsbnChip(work: work, providerLabel: _providerLabel),
+                  ...tags,
+                ]),
               ]),
             ),
           ]),
