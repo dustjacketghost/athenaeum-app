@@ -110,79 +110,123 @@ class SceneSkip {
   static final SceneSkip instance = SceneSkip._();
 
   bool _started = false;
-  String? _item;
-  int _generation = 0;
+  final SceneSkipChecks _checks = SceneSkipChecks();
   SceneSkipper? _skipper;
   StreamSubscription<Duration>? _sub;
+
+  /// Where skipping stands for the book playing now; null when none is.
+  final ValueNotifier<SceneSkipPlayback?> playback = ValueNotifier(null);
 
   void start() {
     if (_started) return;
     _started = true;
     AudioPlayerService().addListener(_onPlayer);
+    // Ticks often so a look falls due soon after the wait, whenever the last one ended.
+    Timer.periodic(const Duration(minutes: 1), (_) => _recheck());
   }
 
   /// The setting changed: set up again for the book playing now.
   void refresh() {
-    _item = null;
+    _checks.forget();
     _onPlayer();
   }
 
   /// Someone started a scan of [itemId] by hand: when it is the book playing,
   /// wait for that scan, since the book may be outside the scan rule.
   void scanStarted(String itemId) {
-    if (_item == itemId) refresh();
+    if (_checks.item == itemId) refresh();
+  }
+
+  /// The book page saw a finished scan of [itemId]: when it is playing with
+  /// nothing to skip yet, look again now.
+  /// A different set of [scenes] (a newer scan) replaces the placed ones.
+  void scanReady(String itemId, List<SkipScene> scenes) {
+    if (_checks.item != itemId) return;
+    final now = playback.value;
+    if (now != null && now.phase == SceneSkipPhase.skipping && !sameScenes(now.scenes, scenes)) {
+      _restart();
+    } else {
+      _recheck(force: true);
+    }
   }
 
   void _onPlayer() {
     final p = AudioPlayerService();
     final id = p.hasBook && p.currentEpisodeId == null ? p.currentItemId : null;
-    if (id == _item) return;
-    _item = id;
-    final generation = ++_generation;
+    if (_checks.onPlayer(id, p.isPlaying)) _restart();
+  }
+
+  void _recheck({bool force = false}) {
+    if (_checks.due(force: force)) _restart();
+  }
+
+  void _restart() {
+    final generation = _checks.begin();
+    final id = _checks.item;
     _sub?.cancel();
     _sub = null;
     _skipper = null;
-    if (id != null) unawaited(_prepare(id, generation));
+    playback.value = null;
+    if (id != null) unawaited(_run(id, generation));
   }
 
-  bool _current(String id, int generation) => _item == id && _generation == generation;
+  Future<void> _run(String itemId, int generation) async {
+    try {
+      await _prepare(itemId, generation);
+    } finally {
+      _checks.ended(generation);
+    }
+  }
+
+  bool _current(String id, int generation) => _checks.current(id, generation);
 
   /// Retries after a failed read (no connection, say), at 1, 2 and 4 minutes.
   static const int _maxRetries = 3;
 
+  void _report(String itemId, int generation, SceneSkipPhase phase, [List<SkipRange?> placed = const [], List<SkipScene> scenes = const []]) {
+    if (!_current(itemId, generation)) return;
+    _checks.phase = phase;
+    playback.value = SceneSkipPlayback(itemId, phase, placed, scenes);
+  }
+
   Future<void> _prepare(String itemId, int generation, {int attempt = 0}) async {
     try {
-      if (!await SceneSkipSettings.enabled()) return;
+      if (!await SceneSkipSettings.enabled()) return _report(itemId, generation, SceneSkipPhase.off);
       final bookId = int.tryParse(itemId);
       final ctx = rootNavigatorKey.currentContext;
       if (bookId == null || ctx == null) return;
       final api = ctx.read<AuthProvider>().apiService;
       if (api is! BookOrbitApiService) return;
+      if (attempt == 0) _report(itemId, generation, SceneSkipPhase.checking);
       final item = await api.getLibraryItem(itemId);
       if (item == null) throw StateError('book details could not be read');
       final ebook = resolveEbookFile(item);
-      if (ebook == null || ebookExtFromFile(ebook) != '.epub') return;
+      if (ebook == null || ebookExtFromFile(ebook) != '.epub') return _report(itemId, generation, SceneSkipPhase.noEpub);
       final status = await readyScenes(
         BookOrbitSceneSkipClient(api),
         bookId,
         int.tryParse('${ebook['ino']}'),
         stillWanted: () => _current(itemId, generation),
       );
-      if (status == null || status.scenes.isEmpty || !_current(itemId, generation)) return;
-      final ranges = await _place(api, itemId, item, ebook, status);
-      if (ranges.isEmpty || !_current(itemId, generation)) return;
+      if (!_current(itemId, generation)) return;
+      if (status == null || status.scenes.isEmpty) return _report(itemId, generation, phaseBeforePlacing(status));
+      final placed = await _place(api, itemId, item, ebook, status);
+      final ranges = mergeSkipRanges(placed);
+      if (!_current(itemId, generation)) return;
+      if (ranges.isEmpty) return _report(itemId, generation, SceneSkipPhase.unplaced);
       debugPrint('[SceneSkip] $itemId: ${ranges.join(', ')}');
       _skipper = SceneSkipper(ranges);
       _sub = AudioPlayerService().absolutePositionStream.listen(_onPosition);
+      _report(itemId, generation, SceneSkipPhase.skipping, placed, status.scenes);
     } catch (e) {
       debugPrint('[SceneSkip] $itemId: $e');
-      if (attempt >= _maxRetries) return;
+      if (attempt >= _maxRetries) return _report(itemId, generation, SceneSkipPhase.waiting);
       await Future<void>.delayed(Duration(minutes: 1 << attempt));
       if (_current(itemId, generation)) await _prepare(itemId, generation, attempt: attempt + 1);
     }
   }
 
-  Future<List<SkipRange>> _place(
+  Future<List<SkipRange?>> _place(
     ApiService api,
     String itemId,
     Map<String, dynamic>? item,
@@ -196,7 +240,7 @@ class SceneSkip {
     try {
       final locator = AudioLocator(itemId, _EpubSource(book));
       final audio = await resolveAudioChapters(itemId, api);
-      return await placeScenes(
+      return await placeEachScene(
         scenes: status.scenes,
         serverChars: status.sectionChars,
         phoneChars: (si) => si < book.spine.length ? book.sectionLength(si) : 0,
@@ -210,6 +254,16 @@ class SceneSkip {
     } finally {
       book.close();
     }
+  }
+
+  /// Plays scene [scene] of the playing book [itemId] from its start, and
+  /// leaves it unskipped from then on, as the toast's tap does.
+  Future<void> listenTo(String itemId, int scene) async {
+    final range = _checks.item == itemId ? takeSceneToHear(playback.value, _skipper, itemId, scene) : null;
+    if (range == null) return;
+    final player = AudioPlayerService();
+    await player.seekTo(_at(range.start), logDetail: 'scene listened to');
+    if (!player.isPlaying) await player.play();
   }
 
   void _onPosition(Duration position) {
