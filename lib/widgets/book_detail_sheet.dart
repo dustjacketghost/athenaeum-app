@@ -2111,6 +2111,13 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           ...guide,
           ...activity,
           ...note,
+          // Sites with no rating have no place in the ratings strip.
+          if (webRating == null && webRow != null) ...[
+            const SizedBox(height: 16),
+            Text('Around the web', style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            webRow,
+          ],
           ...similar,
         ],
         chapters: [...chapterList, ...bookmarks],

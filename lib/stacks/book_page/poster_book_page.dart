@@ -318,12 +318,15 @@ class _BookRatingsStripState extends State<BookRatingsStrip> {
     return ListenableBuilder(
       listenable: Listenable.merge([?rating, ?cawpile]),
       builder: (context, _) {
-        if (rating != null && rating.failed) return MyRatingLine(controller: rating);
         final cs = Theme.of(context).colorScheme;
         final line = cs.onSurface.withValues(alpha: 0.1);
         final web = _webCell(cs);
-        final mine = rating == null || !rating.loaded ? null : _myCell(cs, rating, cawpile);
-        if (web == null && mine == null) return const SizedBox.shrink();
+        final failed = rating != null && rating.failed;
+        final mine = rating == null || !rating.loaded || failed ? null : _myCell(cs, rating, cawpile);
+        if (web == null) {
+          if (failed) return MyRatingLine(controller: rating);
+          if (mine == null) return const SizedBox.shrink();
+        }
         final scored = _scored(cawpile);
         return Container(
           key: const ValueKey('book-ratings-strip'),
@@ -351,6 +354,10 @@ class _BookRatingsStripState extends State<BookRatingsStrip> {
                   const SizedBox(height: 12),
                   KeyedSubtree(key: const ValueKey('book-ratings-sites'), child: widget.sites!),
                   const SizedBox(height: 2),
+                ],
+                if (failed) ...[
+                  const SizedBox(height: 6),
+                  MyRatingLine(controller: rating),
                 ],
                 if (_cawpileOpen && scored != null) ...[
                   const SizedBox(height: 10),
@@ -561,13 +568,24 @@ class _CawpileScores extends StatelessWidget {
           ),
       ]),
       if (!controller.locked)
-        TextButton.icon(
-          key: const ValueKey('cawpile-edit'),
-          onPressed: () => showCawpileSheet(context, controller, color: accent),
-          style: TextButton.styleFrom(foregroundColor: accent, visualDensity: VisualDensity.compact),
-          icon: const Icon(SiteIcons.penLine, size: 14),
-          label: const Text('Edit CAWPILE', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-        ),
+        Wrap(alignment: WrapAlignment.center, spacing: 4, children: [
+          TextButton.icon(
+            key: const ValueKey('cawpile-edit'),
+            onPressed: () => showCawpileSheet(context, controller, color: accent),
+            style: TextButton.styleFrom(foregroundColor: accent, visualDensity: VisualDensity.compact),
+            icon: const Icon(SiteIcons.penLine, size: 14),
+            label: const Text('Edit CAWPILE', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          ),
+          // Stars changed by hand since scoring: set them back from the scores.
+          if (controller.changedByHand)
+            TextButton.icon(
+              key: const ValueKey('cawpile-match'),
+              onPressed: controller.busy != null ? null : controller.match,
+              style: TextButton.styleFrom(foregroundColor: accent, visualDensity: VisualDensity.compact),
+              icon: const Icon(SiteIcons.refreshCw, size: 14),
+              label: const Text('Match stars', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            ),
+        ]),
     ]);
   }
 }
@@ -575,7 +593,6 @@ class _CawpileScores extends StatelessWidget {
 /// Stars, with the way into CAWPILE under them while it's switched on.
 Future<void> showRateSheet(BuildContext context, PersonalRatingController rating, CawpileController? cawpile,
     {required Color accent}) {
-  final scores = cawpile != null && cawpile.loaded && cawpile.enabled && !cawpile.locked ? cawpile : null;
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -585,19 +602,26 @@ Future<void> showRateSheet(BuildContext context, PersonalRatingController rating
         padding: EdgeInsets.fromLTRB(20, 0, 12, 16 + MediaQuery.viewInsetsOf(sheet).bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           PersonalRatingEditor(controller: rating, autofocus: true),
-          if (scores != null) ...[
-            const SizedBox(height: 12),
-            Center(
-              child: CawpileEmptyChip(
-                color: accent,
-                label: 'Rate with CAWPILE',
-                onTap: () {
-                  Navigator.pop(sheet);
-                  showCawpileSheet(context, scores, color: accent);
-                },
-              ),
+          // CAWPILE may still be loading when the sheet opens.
+          if (cawpile != null)
+            ListenableBuilder(
+              listenable: cawpile,
+              builder: (_, __) => !cawpile.loaded || !cawpile.enabled || cawpile.locked
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Center(
+                        child: CawpileEmptyChip(
+                          color: accent,
+                          label: 'Rate with CAWPILE',
+                          onTap: () {
+                            Navigator.pop(sheet);
+                            showCawpileSheet(context, cawpile, color: accent);
+                          },
+                        ),
+                      ),
+                    ),
             ),
-          ],
         ]),
       ),
     ),
