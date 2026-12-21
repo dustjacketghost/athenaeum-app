@@ -6799,9 +6799,9 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         (v as List<dynamic>? ?? const []).whereType<Map<String, dynamic>>().toList();
 
     final days = <String, num>{}, listen = <String, num>{}, read = <String, num>{};
+    // Where the time went covers every year read, as in Absorb's version,
+    // with anything but a known app or e-reader counted as BookOrbit.
     final devices = <String, num>{};
-    final yearAgo = DateTime.tryParse(today)?.subtract(const Duration(days: 365));
-    final since = yearAgo == null ? today : _dayKey(yearAgo);
     for (final cal in calendars) {
       for (final d in rows(cal['days'])) {
         final day = d['day'] as String?;
@@ -6813,10 +6813,9 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         if (l + r > 0) days[day] = l + r;
       }
       for (final p in rows(cal['parts'])) {
-        final day = p['day'] as String?;
-        if (day == null || day.compareTo(since) <= 0) continue;
-        final device = '${p['device'] ?? 'unknown'}';
-        devices.update(device, (v) => v + ((p['seconds'] as num?) ?? 0), ifAbsent: () => (p['seconds'] as num?) ?? 0);
+        final device = '${p['device']}';
+        final bucket = const {'android', 'ios', 'watchos', 'koreader', 'kobo'}.contains(device) ? device : 'bookorbit';
+        devices.update(bucket, (v) => v + ((p['seconds'] as num?) ?? 0), ifAbsent: () => (p['seconds'] as num?) ?? 0);
       }
     }
 

@@ -113,8 +113,8 @@ void main() {
     expect(bo['medianDaysToFinish'], 3);
     expect(bo['peakHour'], 21);
     expect(bo['finishedMonths'], hasLength(2));
-    // Devices only count the last 12 months.
-    expect({for (final s in bo['sources'] as List) s['bucket']: s['time']}, {'android': 5400, 'web': 300});
+    // Devices count every year, and the website counts as BookOrbit.
+    expect({for (final s in bo['sources'] as List) s['bucket']: s['time']}, {'android': 5400, 'bookorbit': 300, 'kobo': 600});
     expect(bo['genres'], [
       {'genre': 'Fantasy', 'time': 7200},
     ]);
