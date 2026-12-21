@@ -31,7 +31,11 @@ class SceneSkipSettings {
 
 abstract class SceneSkipClient {
   Future<SceneSkipStatus> status(int bookId, int? fileId);
-  Future<SceneSkipStatus> scan(int bookId, int? fileId);
+
+  /// [again] replaces a finished scan; [anyway] scans a book outside the
+  /// server's scan rule, as a scan someone asks for does.
+  Future<SceneSkipStatus> scan(int bookId, int? fileId, {bool again = false, bool anyway = false});
+  Future<SceneSkipEstimate> estimate(int bookId, int? fileId);
 }
 
 class BookOrbitSceneSkipClient implements SceneSkipClient {
@@ -43,8 +47,12 @@ class BookOrbitSceneSkipClient implements SceneSkipClient {
       SceneSkipStatus.fromJson(await api.stacksSceneSkip(bookId, fileId: fileId));
 
   @override
-  Future<SceneSkipStatus> scan(int bookId, int? fileId) async =>
-      SceneSkipStatus.fromJson(await api.stacksSceneSkipScan(bookId, fileId: fileId));
+  Future<SceneSkipStatus> scan(int bookId, int? fileId, {bool again = false, bool anyway = false}) async =>
+      SceneSkipStatus.fromJson(await api.stacksSceneSkipScan(bookId, fileId: fileId, again: again, anyway: anyway));
+
+  @override
+  Future<SceneSkipEstimate> estimate(int bookId, int? fileId) async =>
+      SceneSkipEstimate.fromJson(await api.stacksSceneSkipEstimate(bookId, fileId: fileId));
 }
 
 /// The book's scenes once the server has them: starts a scan when there is
@@ -117,6 +125,12 @@ class SceneSkip {
   void refresh() {
     _item = null;
     _onPlayer();
+  }
+
+  /// Someone started a scan of [itemId] by hand: when it is the book playing,
+  /// wait for that scan, since the book may be outside the scan rule.
+  void scanStarted(String itemId) {
+    if (_item == itemId) refresh();
   }
 
   void _onPlayer() {

@@ -130,6 +130,7 @@ class AuthProvider extends ChangeNotifier {
   /// Stacks: whether the server lets this account ask reading and listening
   /// help questions (the `reading_help_access` permission; superusers always).
   bool get bookOrbitMayUseReadingHelp => isBookOrbit && bookOrbitHasPermission(_userJson?['bookOrbit'] as Map?, 'reading_help_access');
+  bool get bookOrbitMayScanScenes => isBookOrbit && bookOrbitHasPermission(_userJson?['bookOrbit'] as Map?, 'scene_skip_access');
 
   Map<String, dynamic>? get userJson => _userJson;
   Map<String, dynamic>? get serverSettings => _serverSettings;
@@ -1605,6 +1606,7 @@ class AuthProvider extends ChangeNotifier {
     PlayerSettings.coverSize = await PlayerSettings.getCoverSize();
     PlayerSettings.cardButtonFill = await PlayerSettings.getCardButtonFill();
     PlayerSettings.cardControlShapes = await PlayerSettings.getCardControlShapes();
+    PlayerSettings.haptics = await PlayerSettings.getHaptics();
 
     // The look of the app is kept per account too, and was only read at
     // startup: the theme, colors and Material 3 Expressive shapes stayed the

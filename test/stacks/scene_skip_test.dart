@@ -18,10 +18,13 @@ class FakeClient implements SceneSkipClient {
   }
 
   @override
-  Future<SceneSkipStatus> scan(int bookId, int? fileId) async {
+  Future<SceneSkipStatus> scan(int bookId, int? fileId, {bool again = false, bool anyway = false}) async {
     calls.add('scan $fileId');
     return _next();
   }
+
+  @override
+  Future<SceneSkipEstimate> estimate(int bookId, int? fileId) async => const SceneSkipEstimate();
 }
 
 Future<void> noWait(Duration _) async {}

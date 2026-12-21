@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
@@ -7,6 +6,7 @@ import '../providers/library_provider.dart';
 import 'adaptive_modal.dart';
 import 'section_labels.dart';
 import '../stacks/home/widget_customize.dart';
+import '../utils/haptics.dart';
 
 class HomeCustomizeSheet extends StatefulWidget {
   final ScrollController? scrollController;
@@ -271,7 +271,7 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
           scrollController: widget.scrollController,
           padding: EdgeInsets.only(top: 8, bottom: MediaQuery.of(context).padding.bottom + 8),
           itemCount: _sections.length,
-          onReorderStart: (_) => HapticFeedback.mediumImpact(),
+          onReorderStart: (_) => Haptics.medium(),
           onReorder: (oldIndex, newIndex) {
             setState(() {
               if (newIndex > oldIndex) newIndex--;
