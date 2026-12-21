@@ -84,7 +84,7 @@ void main() {
     expect(sceneScanIcon(const SceneSkipStatus(state: 'ready')), SiteIcons.shieldCheck);
     expect(sceneScanIcon(const SceneSkipStatus(state: 'ready', scenes: [scene])), SiteIcons.shieldAlert);
     expect(sceneScanIcon(const SceneSkipStatus(state: 'none')), SiteIcons.eyeOff);
-    expect(sceneScanIcon(const SceneSkipStatus(state: 'failed')), SiteIcons.triangleAlert);
+    expect(sceneScanIcon(const SceneSkipStatus(state: 'failed')), SiteIcons.alertTriangle);
   });
 
   test('gives the estimate the way the website does', () {

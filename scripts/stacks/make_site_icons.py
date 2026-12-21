@@ -100,6 +100,9 @@ ICONS = {
     # Scene skip results, sized like the crossed-out eye they stand beside.
     "shieldCheck": ["visibility_off_outlined"],
     "shieldAlert": ["visibility_off_outlined"],
+    # Lucide's older name for triangleAlert: its own glyph so a scan that failed
+    # can show a different warning sign from the rest of the app.
+    "alertTriangle": ["warning_amber_rounded"],
 }
 
 
