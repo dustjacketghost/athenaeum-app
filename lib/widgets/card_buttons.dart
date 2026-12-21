@@ -40,7 +40,6 @@ import '../stacks/status/read_status_button.dart';
 import '../stacks/status/reading_status.dart';
 import '../utils/read_status.dart';
 import 'absorb_slider.dart';
-import 'absorbing_card.dart';
 import 'absorbing_shared.dart';
 import 'adaptive_modal.dart';
 import 'book_detail_sheet.dart';
@@ -3188,13 +3187,8 @@ class CardActionDelegate {
       openTvBook(context, {...item, 'id': itemId});
       return;
     }
-    // The buttons carry the card's own context, which a search of what is
-    // above it would step right over.
-    final at = context;
-    final card = at is StatefulElement && at.state is AbsorbingCardState
-        ? at.state as AbsorbingCardState
-        : at.findAncestorStateOfType<AbsorbingCardState>();
-    if (card != null && card.turnToDetails()) return;
+    // Athenaeum: details open in their own pop-up over the player rather
+    // than turning the player card over to show them on its back.
     if (episodeId != null || isPodcastEpisode) {
       final (show, episode) = await _resolveEpisode();
       if (context.mounted) EpisodeDetailSheet.show(context, show, episode);

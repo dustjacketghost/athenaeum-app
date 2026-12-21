@@ -182,11 +182,19 @@ void main() {
     expect(tester.getTopLeft(guide).dy, greaterThan(tester.getTopLeft(recap).dy));
     expect(find.text('High Water'), findsNothing);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('book-tab-chapters')));
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('book-tab-chapters')));
+    await settle(tester);
+    // The sheet opens shorter than the screen, so the list's second row
+    // starts below it.
+    await tester.ensureVisible(find.text('High Water', skipOffstage: false));
     await settle(tester);
     expect(find.text('High Water'), findsOneWidget);
     expect(find.text('YOUR READING'), findsNothing);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('book-tab-details')));
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('book-tab-details')));
     await settle(tester);
     expect(find.text('Lantern House'), findsOneWidget);
@@ -202,8 +210,13 @@ void main() {
     expect(find.byType(TabbedBookPage), findsNothing);
     expect(find.byKey(const ValueKey('book-tab-chapters')), findsNothing);
     expect(find.text('The Clockmaker of Saltmarsh'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('High Water'),
+      300,
+      scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first,
+    );
     expect(find.text('High Water'), findsOneWidget);
-    expect(find.byKey(const ValueKey('my-rating-line')), findsOneWidget);
+    expect(find.byKey(const ValueKey('my-rating-line'), skipOffstage: false), findsOneWidget);
 
     await close(tester);
     BookPageLayoutPrefs.reset();

@@ -103,9 +103,9 @@ import '../utils/local_path.dart';
 
 // ─── BOOK DETAIL BOTTOM SHEET ───────────────────────────────
 
-/// A book's details, the size and place of a player card. Opened from a
-/// cover they grow out of it, and given a player card as [front] they are its
-/// back, which it turns over to.
+/// A book's details. Athenaeum: always the tall sheet that slides up from the
+/// bottom, as before Absorb's details cards (Hads' choice, 2026-12-21), so
+/// [front] is not used: the player card is never turned over.
 void showBookDetailSheet(
   BuildContext context,
   String itemId, {
@@ -119,32 +119,26 @@ void showBookDetailSheet(
     openTvBook(context, {'id': itemId});
     return;
   }
-  final origin = front == null ? CoverOrigin.within(context) : null;
   final lib = context.read<LibraryProvider>();
-  showStackableCard(
-    context,
+  final initialItem = (lib.isOffline ? _keptItem(itemId) : null) ??
+      WholeBooks.of(context.read<AuthProvider>(), itemId) ??
+      item ??
+      CoverOrigin.within(context)?.widget.item;
+  showStackableSheet(
+    context: context,
+    useSafeArea: true,
+    initialChildSize: 0.85,
+    maxChildSize: 0.95,
+    desktopWidth: 1040,
     address: WebLocation.bookPopup(itemId),
-    BookDetailsCardRoute(
-      workspace: isDesktopWorkspace(context),
-      still: PlayerSettings.einkMode || MediaQuery.disableAnimationsOf(context),
-      front: front,
-      origin: origin,
-      from: front == null ? cardSpot(context) : null,
-      cover: origin == null ? null : _bigCover(lib, itemId, square: origin.isSquare),
-      onClosed: stackableCardClosed,
-      builder: (ctx, sc) => TonalBookTheme(
+    builder: (ctx, sc) => TonalBookTheme(
       child: _BookDetailSheetContent(
         itemId: itemId,
         scrollController: sc,
-        initialItem: (lib.isOffline ? _keptItem(itemId) : null) ??
-            WholeBooks.of(context.read<AuthProvider>(), itemId) ??
-            item ??
-            origin?.widget.item,
-        coverShown: front?.backCover != null,
+        initialItem: initialItem,
         sourcePlaylistId: sourcePlaylistId,
         sourceCollectionId: sourceCollectionId,
         sourceCollectionName: sourceCollectionName,
-      ),
       ),
     ),
   );
@@ -175,25 +169,6 @@ Map<String, dynamic>? _keptItem(String itemId) {
   } catch (_) {
     return null;
   }
-}
-
-/// The full size cover, for over the tile's smaller one while it grows.
-Widget? _bigCover(LibraryProvider lib, String itemId, {required bool square}) {
-  final url = lib.getCoverUrl(itemId, width: 800);
-  if (url == null) return null;
-  final fit = square ? BoxFit.contain : BoxFit.cover;
-  if (isLocalFilePath(url)) {
-    return Image.file(File(url), fit: fit, errorBuilder: (_, __, ___) => const SizedBox.shrink());
-  }
-  return CachedNetworkImage(
-    imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
-    imageUrl: url,
-    fit: fit,
-    httpHeaders: lib.mediaHeaders,
-    fadeInDuration: const Duration(milliseconds: 150),
-    placeholder: (_, __) => const SizedBox.shrink(),
-    errorWidget: (_, __, ___) => const SizedBox.shrink(),
-  );
 }
 
 /// Long-press shortcut: a compact sheet with Absorb + Download up top and the
@@ -295,9 +270,6 @@ class _BookDetailSheetContent extends StatefulWidget {
   final String? sourceCollectionId;
   final String? sourceCollectionName;
 
-  /// The player card has a cover for the book, whatever the copy it was
-  /// opened with says.
-  final bool coverShown;
   const _BookDetailSheetContent({
     required this.itemId,
     required this.scrollController,
@@ -306,7 +278,6 @@ class _BookDetailSheetContent extends StatefulWidget {
     this.sourcePlaylistId,
     this.sourceCollectionId,
     this.sourceCollectionName,
-    this.coverShown = false,
   });
   @override State<_BookDetailSheetContent> createState() => _BookDetailSheetContentState();
 }
@@ -845,7 +816,6 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   }
 
   bool get _hasCover {
-    if (widget.coverShown) return true;
     if (MetadataOverrideService().coverUrlFor(widget.itemId) != null) return true;
     final media = _item?['media'] as Map<String, dynamic>?;
     final coverPath = media?['coverPath'] as String?;
@@ -872,7 +842,11 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     // rounded top inside that read as a phone sheet stuck in a box.
     final inCard = BookDetailsCardScope.maybeOf(context);
     final inDialog = inCard != null || ModalSurface.isDesktopOf(context);
-    Widget fadeIn(Widget child) => inCard == null ? child : CardContentFade(route: inCard.route, child: child);
+    // Fork: in the sheet, list rows need a Material above this container's
+    // fill to show their taps, as a card's fade gives them.
+    Widget fadeIn(Widget child) => inCard == null
+        ? Material(type: MaterialType.transparency, child: child)
+        : CardContentFade(route: inCard.route, child: child);
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
