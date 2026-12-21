@@ -104,7 +104,7 @@ final _answers = <String, Object>{
   },
 };
 
-Future<void> openBook(WidgetTester tester) async {
+Future<void> openBook(WidgetTester tester, {bool withItem = true}) async {
   tester.view.physicalSize = const Size(412 * 3, 1400 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -139,7 +139,7 @@ Future<void> openBook(WidgetTester tester) async {
       })),
     ),
   ));
-  showBookDetailSheet(ctx, '42', item: book());
+  showBookDetailSheet(ctx, '42', item: withItem ? book() : null);
   for (var i = 0; i < 10; i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
     await tester.pump(const Duration(milliseconds: 200));
@@ -220,5 +220,14 @@ void main() {
 
     await close(tester);
     BookPageLayoutPrefs.reset();
+  });
+
+  testWidgets('opens as a slide-up sheet, also with only the book id', (tester) async {
+    BookPageLayoutPrefs.reset();
+    await openBook(tester, withItem: false);
+
+    expect(find.byType(DraggableScrollableSheet), findsOneWidget);
+
+    await close(tester);
   });
 }

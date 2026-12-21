@@ -844,9 +844,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     final inDialog = inCard != null || ModalSurface.isDesktopOf(context);
     // Fork: in the sheet, list rows need a Material above this container's
     // fill to show their taps, as a card's fade gives them.
-    Widget fadeIn(Widget child) => inCard == null
-        ? Material(type: MaterialType.transparency, child: child)
-        : CardContentFade(route: inCard.route, child: child);
+    Widget fadeIn(Widget child) => inCard == null ? Material(type: MaterialType.transparency, child: child) : CardContentFade(route: inCard.route, child: child);
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
