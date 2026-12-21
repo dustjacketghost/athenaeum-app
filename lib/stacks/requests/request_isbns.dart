@@ -55,7 +55,7 @@ String requestIsbnSummary(BookRequestWork work) {
   final isbns = requestIsbns(work);
   if (isbns.isEmpty) return 'No ISBN';
   if (isbns.length > 1) return '${isbns.length} ISBNs';
-  final agreeing = requestIsbnSources(work).where((s) => s.isbn == isbns.first).length;
+  final agreeing = {for (final s in requestIsbnSources(work)) if (s.isbn == isbns.first) s.provider}.length;
   return agreeing > 1 ? 'ISBN confirmed' : '1 ISBN';
 }
 
@@ -178,12 +178,15 @@ class RequestIsbnSheet extends StatelessWidget {
             ),
             const SizedBox(width: 4),
           ],
-          Text(
-            isbn ?? 'No ISBN',
-            style: tt.bodyMedium?.copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
-              color: isbn == null ? cs.onSurfaceVariant : (used ? cs.primary : cs.onSurface),
-              fontWeight: used ? FontWeight.w600 : null,
+          Flexible(
+            child: Text(
+              isbn ?? 'No ISBN',
+              textAlign: TextAlign.end,
+              style: tt.bodyMedium?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: isbn == null ? cs.onSurfaceVariant : (used ? cs.primary : cs.onSurface),
+                fontWeight: used ? FontWeight.w600 : null,
+              ),
             ),
           ),
         ]),

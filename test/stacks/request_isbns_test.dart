@@ -40,6 +40,14 @@ void main() {
       expect(requestIsbnSummary(work), 'ISBN confirmed');
     });
 
+    test('needs two different sources to confirm an ISBN', () {
+      final work = _work([
+        _record('amazon', isbn13: '9780306406157'),
+        MatchCandidate({'provider': 'amazon', 'providerId': 'amazon-2', 'title': 'The Crafting Con', 'isbn13': '9780306406157'}),
+      ]);
+      expect(requestIsbnSummary(work), '1 ISBN');
+    });
+
     test('counts different ISBNs and ignores broken ones', () {
       final work = _work([
         _record('hardcover', isbn13: '9780306406157'),
