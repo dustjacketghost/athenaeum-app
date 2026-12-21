@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:absorb/l10n/app_localizations.dart';
 import 'package:absorb/providers/auth_provider.dart';
@@ -24,10 +25,12 @@ class _SignedIn extends AuthProvider {
 }
 
 class _Online extends LibraryProvider {
+  _Online([this.cover]);
+  final String? cover;
   @override
   bool get isOffline => false;
   @override
-  String? getCoverUrl(String? itemId, {int width = 400}) => null;
+  String? getCoverUrl(String? itemId, {int width = 400}) => cover;
 }
 
 Map<String, dynamic> book() => {
@@ -104,7 +107,7 @@ final _answers = <String, Object>{
   },
 };
 
-Future<void> openBook(WidgetTester tester) async {
+Future<void> openBook(WidgetTester tester, {bool withItem = true, String? savedCover}) async {
   tester.view.physicalSize = const Size(412 * 3, 1400 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -128,7 +131,7 @@ Future<void> openBook(WidgetTester tester) async {
   await tester.pumpWidget(MultiProvider(
     providers: [
       ChangeNotifierProvider<AuthProvider>.value(value: _SignedIn(api)),
-      ChangeNotifierProvider<LibraryProvider>.value(value: _Online()),
+      ChangeNotifierProvider<LibraryProvider>.value(value: _Online(savedCover)),
     ],
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -139,7 +142,7 @@ Future<void> openBook(WidgetTester tester) async {
       })),
     ),
   ));
-  showBookDetailSheet(ctx, '42', item: book());
+  showBookDetailSheet(ctx, '42', item: withItem ? book() : null);
   for (var i = 0; i < 10; i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
     await tester.pump(const Duration(milliseconds: 200));
@@ -182,11 +185,19 @@ void main() {
     expect(tester.getTopLeft(guide).dy, greaterThan(tester.getTopLeft(recap).dy));
     expect(find.text('High Water'), findsNothing);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('book-tab-chapters')));
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('book-tab-chapters')));
+    await settle(tester);
+    // The sheet opens shorter than the screen, so the list's second row
+    // starts below it.
+    await tester.ensureVisible(find.text('High Water', skipOffstage: false));
     await settle(tester);
     expect(find.text('High Water'), findsOneWidget);
     expect(find.text('YOUR READING'), findsNothing);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('book-tab-details')));
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('book-tab-details')));
     await settle(tester);
     expect(find.text('Lantern House'), findsOneWidget);
@@ -202,10 +213,42 @@ void main() {
     expect(find.byType(TabbedBookPage), findsNothing);
     expect(find.byKey(const ValueKey('book-tab-chapters')), findsNothing);
     expect(find.text('The Clockmaker of Saltmarsh'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('High Water'),
+      300,
+      scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first,
+    );
     expect(find.text('High Water'), findsOneWidget);
-    expect(find.byKey(const ValueKey('my-rating-line')), findsOneWidget);
+    expect(find.byKey(const ValueKey('my-rating-line'), skipOffstage: false), findsOneWidget);
 
     await close(tester);
+    BookPageLayoutPrefs.reset();
+  });
+
+  testWidgets('opens as a slide-up sheet, also with only the book id', (tester) async {
+    BookPageLayoutPrefs.reset();
+    await openBook(tester, withItem: false);
+
+    expect(find.byType(DraggableScrollableSheet), findsOneWidget);
+
+    await close(tester);
+  });
+
+  testWidgets("shows an older download's saved cover from the phone", (tester) async {
+    BookPageLayoutPrefs.reset(BookPageLayout.classic);
+    final dir = Directory.systemTemp.createTempSync('cover');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final cover = File('${dir.path}/cover.jpg')..writeAsBytesSync(const [0]);
+    await openBook(tester, savedCover: cover.path);
+
+    expect(
+      find.byWidgetPredicate((w) => w is Image && w.image is FileImage && (w.image as FileImage).file.path == cover.path),
+      findsWidgets,
+    );
+
+    await close(tester);
+    // The cover colour lookup gives up after 15 seconds.
+    await tester.pump(const Duration(seconds: 20));
     BookPageLayoutPrefs.reset();
   });
 }

@@ -342,6 +342,16 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   `match_word_picker.dart` and `match_tags_card.dart`, hooked into
   `lib/widgets/bookorbit_match_view.dart`.
 
+- **Book details slide up as a sheet again** (2026-12-21). Absorb 1.15.1
+  Beta 10 work opens a book's details as a card in the player card's place,
+  turned over from the player card on Now Playing. Here they open as the tall
+  sheet that slides up from the bottom, as before, from Now Playing, Library
+  and everywhere else (`showBookDetailSheet` in
+  `lib/widgets/book_detail_sheet.dart`); Now Playing's Book Details button no
+  longer turns the player card over (`_openDetails` in
+  `lib/widgets/card_buttons.dart`). Series, author, narrator and episode
+  details still open as cards.
+
 ## Installing on a phone
 
 1. On the phone, open this repo's
