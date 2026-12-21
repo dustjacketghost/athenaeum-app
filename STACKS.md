@@ -18,6 +18,8 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
 
 2026-12-17: now includes Absorb 1.15.1 Beta 9 (pre-release `v1.15.1-317`) plus the later Absorb main work up to its Beta 10 version bump (`0411afcb`), which Absorb had not published as a release yet.
 
+2026-12-21: now includes Absorb 1.15.1 Beta 11 (pre-release `v1.15.1-319`, `55d6a181`). Absorb's own fix for Stats on newer BookOrbit servers came in beside the app's; Stats still uses the app's version until Hads picks one.
+
 - **App name over page titles.** Absorb 1.15.1 Beta 7 dropped the small app
   name line from the top of each page; on phones the Athenaeum keeps a small
   "ATHENAEUM" line over each page's title (`lib/stacks/brand/brand_line.dart`,

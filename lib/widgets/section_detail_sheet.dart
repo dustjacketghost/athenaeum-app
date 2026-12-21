@@ -19,6 +19,7 @@ import 'swipe_action.dart';
 import 'stackable_sheet.dart';
 import '../stacks/explicit/explicit_title.dart';
 import '../utils/local_path.dart';
+import 'book_details_card.dart';
 
 /// Open the right detail sheet for a section entity: episode detail for
 /// podcast entries (which carry a `recentEpisode`), book detail otherwise.
@@ -186,7 +187,7 @@ class _SectionDetailSheetState extends State<SectionDetailSheet> {
                   AspectRatio(
                     aspectRatio: widget.coverAspectRatio,
                     child: Stack(children: [
-                      Positioned.fill(child: _cover(coverUrl, lib, cs)),
+                      Positioned.fill(child: coverToGrowFrom(item, radius: 14, _cover(coverUrl, lib, cs))),
                       if (progress > 0 && !isFinished) _progressBar(cs, progress),
                       if (isFinished || isDownloaded)
                         Positioned(
@@ -296,7 +297,7 @@ class _SectionDetailSheetState extends State<SectionDetailSheet> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: Stack(children: [
-                    Positioned.fill(child: _cover(coverUrl, lib, cs)),
+                    Positioned.fill(child: coverToGrowFrom(item, radius: 10, _cover(coverUrl, lib, cs))),
                     if (progress > 0 && !isFinished)
                       _progressBar(cs, progress),
                     if (isFinished || isDownloaded)
