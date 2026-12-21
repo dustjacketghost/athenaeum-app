@@ -817,6 +817,9 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
 
   bool get _hasCover {
     if (MetadataOverrideService().coverUrlFor(widget.itemId) != null) return true;
+    // A download's saved cover, which a copy kept with an older download
+    // doesn't list.
+    if (isLocalFilePath(context.read<LibraryProvider>().getCoverUrl(widget.itemId) ?? '')) return true;
     final media = _item?['media'] as Map<String, dynamic>?;
     final coverPath = media?['coverPath'] as String?;
     return coverPath != null && coverPath.isNotEmpty;

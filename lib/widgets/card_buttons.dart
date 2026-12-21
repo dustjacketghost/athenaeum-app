@@ -3193,7 +3193,7 @@ class CardActionDelegate {
       final (show, episode) = await _resolveEpisode();
       if (context.mounted) EpisodeDetailSheet.show(context, show, episode);
     } else {
-      showBookDetailSheet(context, itemId);
+      showBookDetailSheet(context, itemId, item: item);
     }
   }
 
