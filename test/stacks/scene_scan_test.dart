@@ -1,9 +1,13 @@
 import 'package:absorb/providers/auth_provider.dart';
-import 'package:absorb/services/api_service.dart' show StacksApiException;
+import 'dart:convert';
+
+import 'package:absorb/services/api_service.dart';
 import 'package:absorb/stacks/scene_skip/scene_scan.dart';
 import 'package:absorb/stacks/scene_skip/scene_skip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 class FakeScanClient implements SceneSkipClient {
   SceneSkipStatus current;
@@ -87,6 +91,42 @@ void main() {
       sceneScanEstimateText(const SceneSkipEstimate(passages: 5, model: 'x')),
       "The cost can't be worked out because the model has no prices. 5 passages on x.",
     );
+  });
+
+  test('asks the server for the status, the estimate and a scan outside the rule', () async {
+    final seen = <String>[];
+    final api = BookOrbitApiService(
+      baseUrl: 'http://orbit.test',
+      token: '',
+      httpClient: MockClient((req) async {
+        seen.add('${req.method} ${req.url.path}?${req.url.query} ${req.body}');
+        if (req.url.path.endsWith('/estimate')) {
+          return http.Response(
+            jsonEncode({'fileId': 4, 'passages': 60, 'words': 90000, 'cost': 0.03, 'model': 'deepseek', 'basis': 'history', 'scans': 2, 'matchesRule': false}),
+            200,
+          );
+        }
+        return http.Response(jsonEncode({'state': req.method == 'POST' ? 'running' : 'none', 'fileId': 4, 'canScan': false}), req.method == 'POST' ? 202 : 200);
+      }),
+    );
+    final client = BookOrbitSceneSkipClient(api);
+    expect((await client.status(1, 4)).state, 'none');
+    final estimate = await client.estimate(1, 4);
+    expect(estimate.fileId, 4);
+    expect(estimate.passages, 60);
+    expect(estimate.cost, 0.03);
+    expect(estimate.model, 'deepseek');
+    expect(estimate.basis, 'history');
+    expect(estimate.scans, 2);
+    expect(estimate.matchesRule, isFalse);
+    expect((await client.scan(1, 4, again: true, anyway: true)).state, 'running');
+    expect((await client.scan(1, null)).state, 'running');
+    expect(seen, [
+      'GET /api/v1/books/1/scene-skip?fileId=4 ',
+      'GET /api/v1/books/1/scene-skip/estimate?fileId=4 ',
+      'POST /api/v1/books/1/scene-skip? ${jsonEncode({'fileId': 4, 'again': true, 'anyway': true})}',
+      'POST /api/v1/books/1/scene-skip? {}',
+    ]);
   });
 
   test('an account that is not on BookOrbit may not scan for scenes', () {
