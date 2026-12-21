@@ -42,10 +42,12 @@ void main() {
   group('layout setting', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
-    test('new layout is the default', () async {
+    test('the poster is the default', () async {
       BookPageLayoutPrefs.reset();
-      expect(BookPageLayout.parse(null), BookPageLayout.tabs);
-      expect(BookPageLayout.parse('something else'), BookPageLayout.tabs);
+      expect(BookPageLayoutPrefs.layout.value, BookPageLayout.poster);
+      expect(BookPageLayout.parse(null), BookPageLayout.poster);
+      expect(BookPageLayout.parse('something else'), BookPageLayout.poster);
+      expect(BookPageLayout.parse('tabs'), BookPageLayout.tabs);
     });
 
     test('classic is saved and read back', () async {
@@ -63,9 +65,12 @@ void main() {
       await tester.tap(find.text('Classic'));
       await tester.pump();
       expect(BookPageLayoutPrefs.layout.value, BookPageLayout.classic);
-      await tester.tap(find.text('New'));
+      await tester.tap(find.text('Tabs'));
       await tester.pump();
       expect(BookPageLayoutPrefs.layout.value, BookPageLayout.tabs);
+      await tester.tap(find.text('Poster'));
+      await tester.pump();
+      expect(BookPageLayoutPrefs.layout.value, BookPageLayout.poster);
     });
   });
 

@@ -352,6 +352,17 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   `lib/widgets/card_buttons.dart`). Series, author, narrator and episode
   details still open as cards.
 
+- **Poster book page** (2026-12-21). The phone's book page now opens on the
+  poster layout: the big centred cover over a blurred copy of itself, the
+  title and byline under it, one ratings strip (the web average, which opens
+  to each site's rating, beside your own rating, which is your CAWPILE score
+  once you have one and opens to its seven scores), Play over one joined
+  toolbar (Read, download, Mark Finished, Preview, More, always rounded
+  whatever the Player Cards button shape), the series recap, then Overview,
+  Chapters and Details tabs. Settings > Appearance > Book page layout picks
+  Poster, Tabs or Classic. Code in `lib/stacks/book_page/poster_book_page.dart`;
+  the sheet's `actionItems` feed both Absorb's tile rows and the toolbar.
+
 ## Installing on a phone
 
 1. On the phone, open this repo's

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Which book page a phone shows: the tabbed one with the cover beside the
+/// Which book page a phone shows: the poster with the big cover over the
+/// ratings strip and toolbar, the tabbed one with the cover beside the
 /// title, or the classic page with the big centred cover.
 enum BookPageLayout {
-  tabs('tabs', 'New'),
+  poster('poster', 'Poster'),
+  tabs('tabs', 'Tabs'),
   classic('classic', 'Classic');
 
   const BookPageLayout(this.key, this.label);
@@ -12,7 +14,7 @@ enum BookPageLayout {
   final String label;
 
   static BookPageLayout parse(String? key) =>
-      values.firstWhere((layout) => layout.key == key, orElse: () => tabs);
+      values.firstWhere((layout) => layout.key == key, orElse: () => poster);
 }
 
 /// The phone's book page layout setting (Settings > Appearance).
@@ -21,7 +23,7 @@ class BookPageLayoutPrefs {
 
   static const key = 'stacks_book_page_layout';
 
-  static final ValueNotifier<BookPageLayout> layout = ValueNotifier(BookPageLayout.tabs);
+  static final ValueNotifier<BookPageLayout> layout = ValueNotifier(BookPageLayout.poster);
   static Future<void>? _loading;
 
   static Future<void> ensureLoaded() => _loading ??= _load();
@@ -37,7 +39,7 @@ class BookPageLayoutPrefs {
   }
 
   @visibleForTesting
-  static void reset([BookPageLayout value = BookPageLayout.tabs]) {
+  static void reset([BookPageLayout value = BookPageLayout.poster]) {
     layout.value = value;
     _loading = Future.value();
   }

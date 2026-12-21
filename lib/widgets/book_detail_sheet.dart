@@ -99,6 +99,7 @@ import '../stacks/explicit/explicit_title.dart';
 import '../stacks/taxonomy/age_groups.dart';
 import '../stacks/taxonomy/taxonomy_widgets.dart';
 import '../stacks/book_page/book_page_layout.dart';
+import '../stacks/book_page/poster_book_page.dart';
 import '../stacks/book_page/tabbed_book_page.dart';
 import '../stacks/scene_skip/scene_scan.dart';
 import '../utils/local_path.dart';
@@ -1043,6 +1044,9 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     // Fork: the tabbed page (Settings > Book page layout) puts a smaller
     // cover beside the title.
     final tabbed = !twoColumns && BookPageLayoutPrefs.layout.value == BookPageLayout.tabs;
+    // Fork: the poster page keeps the big centred cover, with the ratings
+    // in one strip and the buttons in one bar under Play.
+    final poster = !twoColumns && BookPageLayoutPrefs.layout.value == BookPageLayout.poster;
     final beside = MediaQuery.paddingOf(context);
     // What the server adds a moment after the card opens makes room for
     // itself instead of jumping in.
@@ -1631,11 +1635,11 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         canReadEbook(ebookFile);
     final dlGreen =
         Theme.of(context).brightness == Brightness.dark ? Colors.greenAccent : Colors.green.shade700;
-    Widget tiles(ActionPillData? download) {
+    List<ActionPillData> actionItems(ActionPillData? download) {
       final saved = ebookCopy && DownloadService().isDownloaded(widget.itemId);
       final syncing = ReadListenSync.instance.syncing.value.containsKey(widget.itemId);
       final previewing = _preview?.isPlaying ?? false;
-      return ActionTileRows(items: [
+      return [
         if (download != null) download,
         if (ebookCopy)
           ActionPillData(
@@ -1682,21 +1686,22 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           onTap: () => _showMoreSheet(context, auth, lib, title, authorName, progress, isFinished,
               duration, ebookFile, isEbookOnly),
         ),
-      ]);
+      ];
     }
-    final options = ListenableBuilder(
+    Widget actions(Widget Function(ActionPillData? download) shown) => ListenableBuilder(
       listenable: Listenable.merge([DownloadService(), ReadListenSync.instance.syncing]),
       builder: (context, _) => isEbookOnly || AppPlatform.lacksDownloads
-          ? tiles(null)
+          ? shown(null)
           : DownloadWideButton(
               itemId: widget.itemId,
               coverUrl: _coverUrl,
               title: title,
               author: authorName,
               accent: accent,
-              builder: (_, download) => tiles(download),
+              builder: (_, download) => shown(download),
             ),
     );
+    final options = actions((download) => ActionTileRows(items: actionItems(download)));
     final activity = <Widget>[
       if (!lib.isOffline && !isEbookOnly) ...[
         const SizedBox(height: 16),
@@ -1777,8 +1782,9 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         _personalNoteBlock(cs, tt, auth),
       ],
     ];
-    final story = <Widget>[
-      if (bookOrbitOnline && auth.apiService is BookOrbitApiService && int.tryParse(widget.itemId) != null) ...[
+    final storied = bookOrbitOnline && auth.apiService is BookOrbitApiService && int.tryParse(widget.itemId) != null;
+    final recap = <Widget>[
+      if (storied) ...[
         const SizedBox(height: 16),
         SeriesRecapCard(
           client: BookOrbitStoryClient(auth.apiService as BookOrbitApiService),
@@ -1791,6 +1797,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
             bookId: id,
           ),
         ),
+      ],
+    ];
+    final guide = <Widget>[
+      if (storied) ...[
         const SizedBox(height: 8),
         StoryGuideCard(
           client: BookOrbitStoryClient(auth.apiService as BookOrbitApiService),
@@ -1804,6 +1814,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         ),
       ],
     ];
+    final story = [...recap, ...guide];
     final chapterList = <Widget>[
       if (chapters.isNotEmpty) ...[const SizedBox(height: 16),
         Text(l.chaptersCount(chapters.length), style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
@@ -2002,6 +2013,111 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       ]);
     }
 
+    final detailsTab = <Widget>[
+      if (bookOrbitOnline && auth.apiService is BookOrbitApiService && int.tryParse(widget.itemId) != null)
+        EditionsRow(
+          key: ValueKey('editions-${widget.itemId}'),
+          bookId: int.parse(widget.itemId),
+          revision: _editionsRevision,
+          loadBook: (auth.apiService as BookOrbitApiService).stacksBook,
+          onOpen: (id) => showBookDetailSheet(context, '$id'),
+        ),
+      const SizedBox(height: 12),
+      for (final fact in facts.followedBy(dates))
+        if (!audioFacts.contains(fact))
+          _factRow(cs, tt, fact)
+        else if (fact == audioFacts.first)
+          _factRow(cs, tt, fact, label: audioFacts.map((f) => f.label).join('  \u00b7  ')),
+      ...sceneScan,
+    ];
+    final backdrop = PlayerSettings.einkMode || _coverUrl == null
+        ? null
+        : CoverBackdropImage(url: _coverUrl!, headers: lib.mediaHeaders);
+
+    if (poster) {
+      final heading = <Widget>[
+        Text.rich(explicitTitleSpan(title, explicit: showsExplicitMark(metadata), label: l.bookCardExplicitBadge, fontSize: 13),
+            textAlign: TextAlign.center,
+            style: tt.headlineSmall?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface)),
+        if (subtitle.isNotEmpty)
+          arrive('subtitle', Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(subtitle, textAlign: TextAlign.center, style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant)),
+          )),
+        const SizedBox(height: 6),
+        _buildAuthorLinks(context, metadata, cs, tt, accent, align: WrapAlignment.center),
+        if ((metadata['narrators'] as List?)?.isNotEmpty == true ||
+            (metadata['narratorName'] as String? ?? '').trim().isNotEmpty)
+          arrive('narrator', _buildNarratorLinks(context, metadata, cs, tt, accent, align: WrapAlignment.center)),
+        BookFactsLine(
+          ageGroupId: auth.isBookOrbit ? ageGroupId : null,
+          accent: accent,
+          year: year,
+          duration: duration,
+          center: true,
+        ),
+        if (seriesEntries.isNotEmpty)
+          arrive('series', Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: SeriesLinks(
+              entries: seriesEntries,
+              accent: accent,
+              center: true,
+              onOpen: (s) => _openSeries(context, s['id'] as String?, s['name'] as String? ?? ''),
+            ),
+          )),
+      ];
+      final webRating = averageWebRating(providerBadges, fallback: auth.isBookOrbit ? null : _rating?['rating'] as num?);
+      final readItem = !isEbookOnly && ebookFile != null && canReadEbook(ebookFile)
+          ? ActionPillData(
+              id: 'read',
+              icon: Icons.menu_book_rounded,
+              label: l.readEbook,
+              tint: accent,
+              fill: lib.getEbookProgress(widget.itemId) < 1 ? lib.getEbookProgress(widget.itemId) : null,
+              onTap: () => _openEbookReader(context, auth, ebookFile, title),
+            )
+          : null;
+      return PosterBookPage(
+        key: ValueKey('poster-book-${widget.itemId}'),
+        controller: widget.scrollController,
+        bottomPadding: 32 + MediaQuery.of(context).viewPadding.bottom,
+        accent: accent,
+        top: handle,
+        backdrop: backdrop,
+        cover: cover,
+        heading: [inCard != null ? settle(heading, across: CrossAxisAlignment.center) : Column(children: heading)],
+        ratings: webRating == null && myRating == null
+            ? null
+            : BookRatingsStrip(
+                webRating: webRating,
+                siteCount: providerBadges.where((b) => ((b['rating'] as num?) ?? 0) > 0).length,
+                sites: webRow,
+                rating: myRating,
+                cawpile: _cawpileFor(myRating),
+                accent: accent,
+              ),
+        actions: [
+          ...ExpressiveSquish.all(play),
+          ...syncNote,
+          const SizedBox(height: 8),
+          actions((download) => BookToolbar(items: [?readItem, ...actionItems(download)])),
+        ],
+        recap: recap,
+        // Hads' order: Your Reading comes after the story guide.
+        overview: [
+          ...about,
+          if (topics.isNotEmpty) ...[const SizedBox(height: 16), ...topics],
+          ...guide,
+          ...activity,
+          ...note,
+          ...similar,
+        ],
+        chapters: [...chapterList, ...bookmarks],
+        details: detailsTab,
+      );
+    }
+
     if (tabbed) {
       final byline = <Widget>[
         Text.rich(explicitTitleSpan(title, explicit: showsExplicitMark(metadata), label: l.bookCardExplicitBadge, fontSize: 13),
@@ -2029,9 +2145,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         controller: widget.scrollController,
         bottomPadding: 32 + MediaQuery.of(context).viewPadding.bottom,
         top: handle,
-        backdrop: PlayerSettings.einkMode || _coverUrl == null
-            ? null
-            : CoverBackdropImage(url: _coverUrl!, headers: lib.mediaHeaders),
+        backdrop: backdrop,
         cover: cover.isEmpty ? null : cover.first,
         clearOfClose: inCard?.route.front != null,
         byline: inCard != null
@@ -2075,23 +2189,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           ...similar,
         ],
         chapters: [...chapterList, ...bookmarks],
-        details: [
-          if (bookOrbitOnline && auth.apiService is BookOrbitApiService && int.tryParse(widget.itemId) != null)
-            EditionsRow(
-              key: ValueKey('editions-${widget.itemId}'),
-              bookId: int.parse(widget.itemId),
-              revision: _editionsRevision,
-              loadBook: (auth.apiService as BookOrbitApiService).stacksBook,
-              onOpen: (id) => showBookDetailSheet(context, '$id'),
-            ),
-          const SizedBox(height: 12),
-          for (final fact in facts.followedBy(dates))
-            if (!audioFacts.contains(fact))
-              _factRow(cs, tt, fact)
-            else if (fact == audioFacts.first)
-              _factRow(cs, tt, fact, label: audioFacts.map((f) => f.label).join('  \u00b7  ')),
-          ...sceneScan,
-        ],
+        details: detailsTab,
       );
     }
 
