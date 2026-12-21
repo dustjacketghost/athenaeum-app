@@ -553,6 +553,8 @@
     "scrollText": "hugeicons:scroll-text",
     "search": "iconoven:search",
     "send": "solar:plain-linear",
+    "shieldAlert": "hugeicons:alert-02",
+    "shieldCheck": "solar:shield-check-linear",
     "signpost": "athenaeum:route-split",
     "skipForward": "hugeicons:skip-forward",
     "slidersHorizontal": "hugeicons:sliders-horizontal",
