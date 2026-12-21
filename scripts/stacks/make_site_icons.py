@@ -97,6 +97,9 @@ ICONS = {
     "hatGlasses": ["masks_rounded"],
     "puzzle": ["extension_rounded"],
     "smile": ["sentiment_satisfied_rounded"],
+    # Scene skip results, sized like the crossed-out eye they stand beside.
+    "shieldCheck": ["visibility_off_outlined"],
+    "shieldAlert": ["visibility_off_outlined"],
 }
 
 

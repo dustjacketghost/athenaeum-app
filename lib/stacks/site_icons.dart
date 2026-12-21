@@ -168,4 +168,10 @@ abstract final class SiteIcons {
 
   /// Lucide `smile` at 0.91 of its size, for sentiment_satisfied_rounded.
   static const IconData smile = IconData(0xe035, fontFamily: _font);
+
+  /// Lucide `shieldCheck` at 1.00 of its size, for visibility_off_outlined.
+  static const IconData shieldCheck = IconData(0xe036, fontFamily: _font);
+
+  /// Lucide `shieldAlert` at 1.00 of its size, for visibility_off_outlined.
+  static const IconData shieldAlert = IconData(0xe037, fontFamily: _font);
 }

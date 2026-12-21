@@ -51,6 +51,14 @@ String sceneScanEstimateText(SceneSkipEstimate estimate) {
 
 bool _finished(SceneSkipStatus? s) => s?.state == 'ready' || s?.state == 'failed';
 
+/// The card's icon: its own for a clear book and for one with scenes found,
+/// the crossed-out eye before a scan, like the website's card.
+IconData sceneScanIcon(SceneSkipStatus status) {
+  if (status.state == 'failed') return SiteIcons.triangleAlert;
+  if (status.state != 'ready') return SiteIcons.eyeOff;
+  return status.scenes.isEmpty ? SiteIcons.shieldCheck : SiteIcons.shieldAlert;
+}
+
 String _errorText(Object e) {
   if (e is StacksApiException && (e.message ?? '').trim().isNotEmpty) return e.message!.trim();
   return 'The server could not be reached. Try again in a moment.';
@@ -276,7 +284,7 @@ class _SceneScanCardState extends State<SceneScanCard> {
           if (running)
             const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
           else
-            Icon(failed ? SiteIcons.triangleAlert : SiteIcons.eyeOff, size: 18, color: failed ? cs.error : cs.primary),
+            Icon(sceneScanIcon(status), size: 18, color: failed ? cs.error : cs.primary),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

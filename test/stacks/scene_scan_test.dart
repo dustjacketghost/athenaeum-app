@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:absorb/services/api_service.dart';
 import 'package:absorb/stacks/scene_skip/scene_scan.dart';
+import 'package:absorb/stacks/site_icons.dart';
 import 'package:absorb/stacks/scene_skip/scene_skip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -76,6 +77,14 @@ void main() {
     );
     expect(sceneScanLine(ready), '1 scene found · \$0.02 · deepseek · Dec 20, 2026');
     expect(sceneScanLine(const SceneSkipStatus(state: 'ready')), 'No scenes found');
+  });
+
+  test('shows its own icon for a clear book and for one with scenes found', () {
+    const scene = SkipScene(section: 1, start: 0, endSection: 1, end: 9, from: 0.1, to: 0.2);
+    expect(sceneScanIcon(const SceneSkipStatus(state: 'ready')), SiteIcons.shieldCheck);
+    expect(sceneScanIcon(const SceneSkipStatus(state: 'ready', scenes: [scene])), SiteIcons.shieldAlert);
+    expect(sceneScanIcon(const SceneSkipStatus(state: 'none')), SiteIcons.eyeOff);
+    expect(sceneScanIcon(const SceneSkipStatus(state: 'failed')), SiteIcons.triangleAlert);
   });
 
   test('gives the estimate the way the website does', () {
