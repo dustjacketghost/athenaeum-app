@@ -313,12 +313,14 @@ void main() {
       expect(sentRules(), [g]);
     });
 
-    test('a filter whose base64 has + or / arrives whole', () async {
+    test('a filter whose base64 has a + arrives whole', () async {
       final a = api();
-      var name = 'a';
-      for (var i = 0; base64Encode(utf8.encode(jsonEncode(groupOf([rule('genre', 'includesAny', [name])])))).contains(RegExp('[+/]')) == false; i++) {
-        name = '?>~$i';
+      String plain(String name) => base64Encode(utf8.encode(jsonEncode(groupOf([rule('genre', 'includesAny', [name])]))));
+      var name = '~';
+      for (var i = 0; !plain(name).contains('+'); i++) {
+        name = '~$i';
       }
+      expect(plain(name), contains('+'));
       final g = groupOf([rule('genre', 'includesAny', [name])]);
       final query = rulesFilterQuery(jsonEncode(g))!;
       expect(query.contains(RegExp('[+/]')), isFalse);
