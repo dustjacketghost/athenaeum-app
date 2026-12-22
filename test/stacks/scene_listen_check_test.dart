@@ -135,11 +135,11 @@ void main() {
       expect(pinned, 2);
       expect(book.heard, ['1:400', '2:0', '2:100']);
       expect(book.closed, isTrue);
-      expect(prefs['${SceneListenCheck.triedKey}b1'], ['2:0']);
+      expect(prefs['${SceneListenCheck.triedKey}b1'], ['1:400', '2:100', '2:0']);
 
       final again = FakeBook(answer: (_) => 1);
-      await make().check('b1', ready([scene(2, 0, 50)]), () async => again);
-      expect(again.heard, ['2:100']);
+      expect(await make().check('b1', ready([scene(2, 0, 50), scene(2, 300, 400)]), () async => again), 2);
+      expect(again.heard, ['2:600', '2:800']);
     });
 
     test('does nothing without a speech model or a book', () async {
@@ -161,7 +161,7 @@ void main() {
       expect(prefs, isEmpty);
     });
 
-    test('runs one book at a time and drops a repeat while queued', () async {
+    test('runs one book at a time and a repeat shares the queued run', () async {
       final check = make();
       final gate = Completer<void>();
       final order = <String>[];
@@ -175,11 +175,11 @@ void main() {
         order.add('b2');
         return FakeBook(answer: (_) => 1);
       });
-      expect(await repeat, 0);
       await Future<void>.delayed(Duration.zero);
       expect(order, ['b1']);
       gate.complete();
       expect(await first, 2);
+      expect(await repeat, 2);
       expect(await second, 2);
       expect(order, ['b1', 'b2']);
     });

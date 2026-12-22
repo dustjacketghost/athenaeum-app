@@ -205,7 +205,8 @@ Future<List<SkipRange?>> placeEachScene({
   final placed = <SkipRange?>[];
   for (final scene in scenes) {
     final start = await at(scene.section, scene.start, scene.from);
-    final end = await at(scene.endSection, scene.end, scene.to);
+    // One section's two ends share a share-of-book, so a title that repeats picks the same chapter for both.
+    final end = await at(scene.endSection, scene.end, scene.endSection == scene.section ? scene.from : scene.to);
     // Both ends from the same basis: an anchored start with a share-of-book end could be minutes apart.
     final rough = start == null || end == null;
     var from = rough ? scene.from * duration : start;
@@ -346,6 +347,17 @@ class SceneSkipper {
 
   /// The listener wants to hear range [i] after all.
   void hear(int i) => _heard.add(i);
+
+  /// The ranges the listener chose to hear.
+  List<SkipRange> get heardRanges => [for (final i in _heard) ranges[i]];
+
+  /// Leaves unskipped every range that overlaps one of [spans], so a choice to
+  /// hear a scene survives the scenes being placed again.
+  void hearOverlapping(List<SkipRange> spans) {
+    for (var i = 0; i < ranges.length; i++) {
+      if (spans.any((s) => s.start < ranges[i].end && ranges[i].start < s.end)) _heard.add(i);
+    }
+  }
 
   /// The index of the range that holds [seconds], or null.
   int? rangeAt(double seconds) {

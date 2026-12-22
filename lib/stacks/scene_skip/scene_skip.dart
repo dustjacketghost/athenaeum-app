@@ -150,6 +150,7 @@ class SceneSkip {
   final ValueNotifier<SceneSkipPlayback?> playback = ValueNotifier(null);
 
   final Set<String> _downloading = {};
+  ({String itemId, List<SkipRange> spans})? _keepHeard;
 
   @visibleForTesting
   SceneListenCheck listenCheck = SceneListenCheck(canListen: _canListen, stillOn: SceneSkipSettings.enabled);
@@ -311,6 +312,9 @@ class SceneSkip {
       if (ranges.isEmpty) return _report(itemId, generation, SceneSkipPhase.unplaced);
       debugPrint('[SceneSkip] $itemId: ${ranges.join(', ')}');
       _skipper = SceneSkipper(ranges);
+      final keep = _keepHeard;
+      if (keep != null && keep.itemId == itemId) _skipper!.hearOverlapping(keep.spans);
+      _keepHeard = null;
       _sub = AudioPlayerService().absolutePositionStream.listen(_onPosition);
       _report(itemId, generation, SceneSkipPhase.skipping, placed, status.scenes);
       unawaited(listenThenPlace(api, itemId, generation, item, ebook, status));
@@ -368,7 +372,10 @@ class SceneSkip {
     final started = DateTime.now();
     try {
       final pinned = await listenCheck.check(itemId, status, () => _openListenBook(api, itemId, item, ebook), after: after);
-      if (pinned > 0 && _current(itemId, generation)) _restart();
+      if (pinned > 0 && _current(itemId, generation)) {
+        _keepHeard = (itemId: itemId, spans: _skipper?.heardRanges ?? const []);
+        _restart();
+      }
     } catch (e) {
       debugPrint('[scene_skip.listen_check] [fail] itemId=$itemId trigger=play '
           'durationMs=${DateTime.now().difference(started).inMilliseconds} '
@@ -389,6 +396,11 @@ class SceneSkip {
     if (book == null) return null;
     try {
       final audio = await resolveAudioChapters(itemId, api);
+      // Without chapters nothing is heard, and a miss would be remembered.
+      if (audio.chapters.isEmpty) {
+        book.close();
+        return null;
+      }
       final points = await SyncPointStore.instance.load(
         itemId,
         audioDuration: audio.duration > 0 ? audio.duration : null,

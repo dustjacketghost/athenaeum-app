@@ -311,8 +311,8 @@ void main() {
   test('asks for each end with how far through the story it is', () async {
     final pcts = <double>[];
     await placeScenes(
-      scenes: [scene(1, 0, 10, from: 0.25, to: 0.26)],
-      serverChars: {1: 1000},
+      scenes: [scene(1, 0, 10, from: 0.25, to: 0.26), scene(2, 0, 10, endSection: 3, from: 0.5, to: 0.6)],
+      serverChars: {1: 1000, 2: 1000, 3: 1000},
       phoneChars: (_) => 1000,
       duration: 1000,
       estimate: (si, offset, total, pct) async {
@@ -320,6 +320,15 @@ void main() {
         return 100 + offset;
       },
     );
-    expect(pcts, [0.25, 0.26]);
+    // Both ends in one section share the start's share, so they land in the same chapter.
+    expect(pcts, [0.25, 0.25, 0.5, 0.6]);
+  });
+
+  test('a choice to hear a scene carries over to ranges placed again', () {
+    final old = SceneSkipper(const [SkipRange(100, 200), SkipRange(400, 450)])..hear(1);
+    expect(old.heardRanges.map((r) => r.start), [400]);
+    final again = SceneSkipper(const [SkipRange(90, 190), SkipRange(410, 460)])..hearOverlapping(old.heardRanges);
+    expect(again.onPosition(420, true), isNull);
+    expect(again.onPosition(100, true), 0);
   });
 }

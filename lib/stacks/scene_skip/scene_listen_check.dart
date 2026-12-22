@@ -41,14 +41,18 @@ class SceneListenCheck {
   static const triedKey = 'stacks_scene_listen_tried_';
 
   Future<void> _queue = Future<void>.value();
-  final Set<String> _running = {};
+  final Map<String, Future<int>> _running = {};
 
   /// Queues the check for [itemId]'s [status], with the book [open] gives:
   /// how many scene ends it pinned. Ends at or past [after] (a share of the
-  /// story) go first. A book already queued adds nothing.
+  /// story) go first. A book already queued answers with that run's result.
   Future<int> check(String itemId, SceneSkipStatus status, Future<ListenBook?> Function() open, {double after = 0}) {
-    if (!_running.add(itemId)) return Future.value(0);
-    final run = _queue.then((_) => _check(itemId, status, open, after)).whenComplete(() => _running.remove(itemId));
+    final queued = _running[itemId];
+    if (queued != null) return queued;
+    final run = _queue.then((_) => _check(itemId, status, open, after)).whenComplete(() {
+      _running.remove(itemId);
+    });
+    _running[itemId] = run;
     _queue = run.then((_) {}, onError: (_) {});
     return run;
   }
@@ -65,16 +69,21 @@ class SceneListenCheck {
       final ends = sceneEnds(status.scenes, status.sectionChars, book.sectionLength, after: after);
       debugPrint('[scene_skip.listen_check] [start] itemId=$itemId ends=${ends.length} '
           'tried=${tried.length} syncPoints=${points.length} - listening for scene ends');
+      // Pinned ends are remembered too: the store may fold a new point into a
+      // nearby one, and the end would otherwise look unheard every time.
+      final pinned = <String>[];
       final result = await listenForSceneEnds(
         ends: ends,
         settled: (end) =>
             tried.contains(sceneEndKey(end)) || points.any((p) => p.si == end.si && (p.off - end.offset).abs() < 2),
         pin: (end) async {
           if (!await stillOn()) throw const ListenLater();
-          return book.locate(end);
+          final at = await book.locate(end);
+          if (at != null) pinned.add(sceneEndKey(end));
+          return at;
         },
       );
-      if (result.missed.isNotEmpty) await _writeTried(key, [...tried, ...result.missed]);
+      if (pinned.isNotEmpty || result.missed.isNotEmpty) await _writeTried(key, [...tried, ...pinned, ...result.missed]);
       debugPrint('[scene_skip.listen_check] [end] itemId=$itemId '
           'durationMs=${DateTime.now().difference(started).inMilliseconds} '
           'pinned=${result.pinned} missed=${result.missed.length} stopped=${result.stopped} - listening check done');
