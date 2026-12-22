@@ -158,6 +158,9 @@ class SceneSkip {
   /// The scene about to be skipped in the playing book, while its countdown
   /// runs; null otherwise.
   ValueNotifier<SceneCountdown?> get countdown => _countdowns.showing;
+
+  /// The scene playing now that the listener chose to hear; null otherwise.
+  ValueNotifier<HeardScene?> get hearing => _countdowns.hearing;
   final SceneCountdowns _countdowns = SceneCountdowns();
 
   final Set<String> _downloading = {};
@@ -453,6 +456,13 @@ class SceneSkip {
   Future<void> skipNow(String itemId) async {
     final range = _countdowns.skipNow(itemId, _skipper);
     if (range != null) await AudioPlayerService().seekTo(_at(range.end), logDetail: 'scene skipped early');
+  }
+
+  /// Skips the scene of [itemId] that the listener chose to hear, from
+  /// wherever it has got to.
+  Future<void> skipHeard(String itemId) async {
+    final range = _countdowns.skipHeard(itemId, _skipper);
+    if (range != null) await AudioPlayerService().seekTo(_at(range.end), logDetail: 'heard scene skipped');
   }
 
   /// Leaves the scene whose countdown is showing for [itemId] unskipped.

@@ -99,6 +99,41 @@ void main() {
     });
   });
 
+  group('heard scenes', () {
+    test('a scene chosen to hear can still be skipped while it plays', () {
+      final c = SceneCountdowns();
+      final skipper = SceneSkipper(ranges)..hear(0);
+      expect(skipper.heardAt(150), 0);
+      expect(skipper.heardAt(420), isNull);
+      c.at(skipper, 'b1', 50, 1, true);
+      expect(c.hearing.value, isNull);
+      c.at(skipper, 'b1', 150, 1, false);
+      expect(c.hearing.value, (itemId: 'b1', index: 0));
+      expect(c.skipHeard('b2', skipper), isNull);
+      expect(c.skipHeard('b1', null), isNull);
+      expect(c.skipHeard('b1', skipper)?.end, ranges[0].end);
+      expect(c.hearing.value, isNull);
+      expect(c.skipHeard('b1', skipper), isNull);
+      c.at(skipper, 'b1', 150, 1, true);
+      c.clear();
+      expect(c.hearing.value, isNull);
+    });
+
+    testWidgets('the cover shows Skip scene only for its book', (tester) async {
+      addTearDown(() => SceneSkip.instance.hearing.value = null);
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SizedBox(width: 360, height: 360, child: SceneCountdownCover(itemId: 'b1', accent: Colors.purple)))));
+      expect(find.text('Skip scene'), findsNothing);
+      SceneSkip.instance.hearing.value = (itemId: 'b2', index: 0);
+      await tester.pumpAndSettle();
+      expect(find.text('Skip scene'), findsNothing);
+      SceneSkip.instance.hearing.value = (itemId: 'b1', index: 0);
+      await tester.pumpAndSettle();
+      expect(find.text('Skip scene'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('scene-skip-heard-button')));
+      await tester.pump();
+    });
+  });
+
   group('SceneCountdowns', () {
     test('shows the countdown and buzzes once per scene while playing', () {
       final c = SceneCountdowns();
@@ -153,6 +188,7 @@ void main() {
   test('skipNow and letItPlay do nothing with no countdown', () async {
     await SceneSkip.instance.skipNow('b1');
     SceneSkip.instance.letItPlay('b1');
+    await SceneSkip.instance.skipHeard('b1');
     expect(SceneSkip.instance.countdown.value, isNull);
   });
 }

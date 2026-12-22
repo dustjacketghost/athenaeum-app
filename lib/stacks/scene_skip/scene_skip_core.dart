@@ -350,6 +350,13 @@ class SceneSkipper {
   /// The listener wants to hear range [i] after all.
   void hear(int i) => _heard.add(i);
 
+  /// The index of the range the listener chose to hear that holds
+  /// [position], or null.
+  int? heardAt(double position) {
+    final i = rangeAt(position);
+    return i != null && _heard.contains(i) ? i : null;
+  }
+
   /// The ranges the listener chose to hear.
   List<SkipRange> get heardRanges => [for (final i in _heard) ranges[i]];
 
@@ -413,20 +420,30 @@ class SceneCountdown {
   int get hashCode => Object.hash(itemId, index, seconds);
 }
 
+/// A scene the listener chose to hear: the book and its range's index.
+typedef HeardScene = ({String itemId, int index});
+
 /// The countdown for the playing book: what to show, which scenes were
 /// buzzed for, and the listener's two answers to it.
 class SceneCountdowns {
   final ValueNotifier<SceneCountdown?> showing = ValueNotifier(null);
+
+  /// The scene the listener chose to hear while it plays, so it can still be
+  /// skipped; null otherwise.
+  final ValueNotifier<HeardScene?> hearing = ValueNotifier(null);
   final Set<int> _warned = {};
 
   void clear() {
     showing.value = null;
+    hearing.value = null;
     _warned.clear();
   }
 
   /// Updates the countdown at [position]; true when the phone should buzz now,
   /// once per scene and only while [playing].
   bool at(SceneSkipper skipper, String itemId, double position, double speed, bool playing) {
+    final heard = skipper.heardAt(position);
+    hearing.value = heard == null ? null : (itemId: itemId, index: heard);
     final next = sceneCountdownAt(skipper, itemId, position, speed, _warned);
     showing.value = next.countdown;
     if (!next.buzz || !playing) return false;
@@ -440,6 +457,15 @@ class SceneCountdowns {
     if (c == null || c.itemId != itemId || skipper == null || c.index >= skipper.ranges.length) return null;
     showing.value = null;
     return skipper.ranges[c.index];
+  }
+
+  /// Skip scene: the range of [itemId]'s heard scene playing now, to jump
+  /// past, or null.
+  SkipRange? skipHeard(String itemId, SceneSkipper? skipper) {
+    final h = hearing.value;
+    if (h == null || h.itemId != itemId || skipper == null || h.index >= skipper.ranges.length) return null;
+    hearing.value = null;
+    return skipper.ranges[h.index];
   }
 
   /// Let it play: leaves [itemId]'s counted-down scene unskipped.

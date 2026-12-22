@@ -87,16 +87,62 @@ class SceneCountdownCover extends StatelessWidget {
   final Color accent;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<SceneCountdown?>(
-        valueListenable: SceneSkip.instance.countdown,
-        builder: (context, countdown, _) {
-          final showing = countdown != null && countdown.itemId == itemId;
-          return AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            child: showing ? _CountdownFace(key: const ValueKey('scene-countdown'), itemId: itemId, seconds: countdown.seconds, accent: accent) : const SizedBox.shrink(),
-          );
-        },
+  Widget build(BuildContext context) => Stack(
+        fit: StackFit.expand,
+        children: [
+          ValueListenableBuilder<HeardScene?>(
+            valueListenable: SceneSkip.instance.hearing,
+            builder: (context, heard, _) => AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: heard != null && heard.itemId == itemId
+                  ? _SkipScenePill(key: const ValueKey('scene-skip-heard'), itemId: itemId, accent: accent)
+                  : const SizedBox.shrink(),
+            ),
+          ),
+          ValueListenableBuilder<SceneCountdown?>(
+            valueListenable: SceneSkip.instance.countdown,
+            builder: (context, countdown, _) {
+              final showing = countdown != null && countdown.itemId == itemId;
+              return AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: showing ? _CountdownFace(key: const ValueKey('scene-countdown'), itemId: itemId, seconds: countdown.seconds, accent: accent) : const SizedBox.shrink(),
+              );
+            },
+          ),
+        ],
       );
+}
+
+/// Skip scene, low on the cover, while a scene the listener chose to hear plays.
+class _SkipScenePill extends StatelessWidget {
+  const _SkipScenePill({super.key, required this.itemId, required this.accent});
+
+  final String itemId;
+  final Color accent;
+
+  void _skip() => SceneSkip.instance.skipHeard(itemId);
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: FilledButton.icon(
+          key: const ValueKey('scene-skip-heard-button'),
+          onPressed: _skip,
+          style: FilledButton.styleFrom(
+            backgroundColor: cs.surface.withValues(alpha: 0.84),
+            foregroundColor: cs.onSurface,
+            shape: const StadiumBorder(),
+          ),
+          icon: Icon(SiteIcons.fastForward, size: 18, color: accent),
+          label: const Text('Skip scene'),
+        ),
+      ),
+    );
+  }
 }
 
 class _CountdownFace extends StatelessWidget {
