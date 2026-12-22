@@ -45,6 +45,7 @@ import '../services/achievements.dart';
 import '../services/bookorbit_notification_socket.dart';
 import '../services/api_service.dart';
 import '../stacks/player/button_shape_setting.dart';
+import '../stacks/notifications/notification_bell.dart';
 import '../stacks/releases/new_releases_screen.dart';
 import '../stacks/releases/new_releases_hold.dart';
 import '../stacks/status/cover_status_badge.dart';
@@ -534,7 +535,7 @@ class SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _inboxTile(ColorScheme cs, TextTheme tt,
-      {required IconData icon, required String title, required String subtitle, bool dot = false, required VoidCallback onTap}) {
+      {required IconData icon, required String title, required String subtitle, bool dot = false, Widget? leading, required VoidCallback onTap}) {
     return Material(
       color: cs.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(14),
@@ -544,11 +545,12 @@ class SettingsScreenState extends State<SettingsScreen> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(children: [
-            Badge(
-              isLabelVisible: dot,
-              smallSize: 8,
-              child: Icon(icon, color: cs.onSurfaceVariant, size: 22),
-            ),
+            leading ??
+                Badge(
+                  isLabelVisible: dot,
+                  smallSize: 8,
+                  child: Icon(icon, color: cs.onSurfaceVariant, size: 22),
+                ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2357,6 +2359,8 @@ class SettingsScreenState extends State<SettingsScreen> {
                                   title: l.notifications,
                                   subtitle: unread == null ? '' : l.boNotificationsUnread(unread),
                                   dot: (unread ?? 0) > 0,
+                                  leading: NotificationBellIcon(
+                                      api: auth.apiService, fallbackCount: unread, showCount: false, size: 22),
                                   onTap: () async {
                                     await ServerNotificationsScreen.open(context);
                                     if (mounted) _loadBookOrbitInbox();
