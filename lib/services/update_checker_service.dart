@@ -34,6 +34,7 @@ class UpdateInfo {
   /// Whether pre-releases counted, so Download can ask GitHub again the same
   /// way before installing.
   final bool includedPreReleases;
+  final DateTime? publishedAt;
 
   UpdateInfo({
     required this.latestVersion,
@@ -46,6 +47,7 @@ class UpdateInfo {
     this.expectedSize,
     this.expectedSha256,
     this.includedPreReleases = false,
+    this.publishedAt,
   });
 
   bool get hasUpdate =>
@@ -65,10 +67,17 @@ int? betaNumberFromReleaseNotes(String notes) {
 
 class UpdateCheckerService {
   static const _repo = 'dustjacketghost/athenaeum-app';
-  static const _checkInterval = Duration(hours: 12);
+  // Athenaeum: every open looks for an update. GitHub allows 60 looks an hour,
+  // so coming straight back to the app doesn't look again.
+  static const checkInterval = Duration(minutes: 5);
+  static DateTime? _lastCheck;
+
+  @visibleForTesting
+  static DateTime Function() clock = DateTime.now;
+
+  @visibleForTesting
+  static void debugForgetLastCheck() => _lastCheck = null;
   static const _dismissedKey = 'update_dismissed_version';
-  static const _lastCheckKey = 'update_last_check';
-  static const _lastCheckVersionKey = 'update_last_check_version';
   static const _updateChannel = MethodChannel('com.absorb.update');
 
   /// Whether this copy updates itself from GitHub releases: the GitHub
@@ -108,24 +117,20 @@ class UpdateCheckerService {
   }
 
   /// Check for updates. Returns UpdateInfo if a newer version exists, null otherwise.
-  /// Respects a 12-hour cooldown between checks and skips dismissed versions.
+  /// Waits [checkInterval] between checks that got an answer and skips dismissed versions.
   /// When [includePreReleases] is true, pre-release/alpha builds are also considered.
   static Future<UpdateInfo?> check({bool force = false, bool includePreReleases = false}) async {
+    var asked = false;
+    var answered = false;
     try {
       final prefs = await SharedPreferences.getInstance();
 
       final currentVersion = await currentInstalledVersion();
 
-      // Cooldown check (skip if forced). Right after an update the app looks
-      // again, since a newer release may have come out while it updated.
-      if (!force && prefs.getString(_lastCheckVersionKey) == currentVersion) {
-        final lastCheck = prefs.getInt(_lastCheckKey) ?? 0;
-        final elapsed = DateTime.now().millisecondsSinceEpoch - lastCheck;
-        if (elapsed < _checkInterval.inMilliseconds) return null;
-      }
-
-      await prefs.setInt(_lastCheckKey, DateTime.now().millisecondsSinceEpoch);
-      await prefs.setString(_lastCheckVersionKey, currentVersion);
+      final now = clock();
+      if (!force && _lastCheck != null && now.difference(_lastCheck!).abs() < checkInterval) return null;
+      _lastCheck = now;
+      asked = true;
 
       Map<String, dynamic>? data;
 
@@ -148,6 +153,7 @@ class UpdateCheckerService {
         data = jsonDecode(response.body) as Map<String, dynamic>;
       }
 
+      answered = true;
       final tagName = data['tag_name'] as String? ?? '';
       final body = data['body'] as String? ?? '';
       final assets = data['assets'] as List<dynamic>? ?? [];
@@ -213,6 +219,7 @@ class UpdateCheckerService {
         expectedSize: selectedAsset?.size,
         expectedSha256: selectedAsset?.sha256,
         includedPreReleases: includePreReleases,
+        publishedAt: DateTime.tryParse(data['published_at'] as String? ?? ''),
       );
 
       if (!info.hasUpdate) return null;
@@ -227,6 +234,9 @@ class UpdateCheckerService {
     } catch (e) {
       debugPrint('[UpdateChecker] Error: $e');
       return null;
+    } finally {
+      // Offline or refused: the next open looks again.
+      if (asked && !answered) _lastCheck = null;
     }
   }
 

@@ -493,6 +493,12 @@ class SceneSkip {
   /// The notification shows Skip scene or Undo skip only while they apply.
   static void _refreshControls() => AudioPlayerService.handler?.refreshPlaybackState();
 
+  /// The exact seconds left on [itemId]'s countdown right now, or null.
+  double? countdownLeft(String itemId) {
+    final player = AudioPlayerService();
+    return _countdowns.left(itemId, _skipper, player.position.inMilliseconds / 1000.0, player.speed);
+  }
+
   /// Leaves the scene whose countdown is showing for [itemId] unskipped.
   void letItPlay(String itemId) => _countdowns.letItPlay(itemId, _skipper);
 

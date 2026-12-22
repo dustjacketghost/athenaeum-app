@@ -7,6 +7,7 @@ import '../../screens/server_notifications_screen.dart';
 import '../../services/api_service.dart';
 import '../../services/bookorbit_notification_socket.dart';
 import '../../services/server_notifications.dart';
+import '../updates/update_notice.dart';
 
 /// Athenaeum: server notifications arrive without an in-app pop-up. They go
 /// to the notification list, and every bell on screen gives a short wiggle
@@ -15,7 +16,7 @@ final notificationNudges = ValueNotifier<int>(0);
 
 void nudgeNotificationBells(ServerNotification _) => notificationNudges.value++;
 
-/// The bell icon with its unread badge. Wiggles once whenever a notification
+/// The bell icon with its unread badge, which counts a waiting app update too. Wiggles once whenever a notification
 /// arrives while it is on screen. [api] picks whose unread count it shows;
 /// [fallbackCount] is used until the live feed has given one.
 class NotificationBellIcon extends StatefulWidget {
@@ -68,10 +69,11 @@ class _NotificationBellIconState extends State<NotificationBellIcon> with Single
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return ValueListenableBuilder(
-      valueListenable: BookOrbitNotificationSocket.instance.unread,
-      builder: (context, _, _) {
-        final count = BookOrbitNotificationSocket.instance.unreadFor(widget.api) ?? widget.fallbackCount ?? 0;
+    return ListenableBuilder(
+      listenable: Listenable.merge([BookOrbitNotificationSocket.instance.unread, UpdateNotice.instance]),
+      builder: (context, _) {
+        final count = (BookOrbitNotificationSocket.instance.unreadFor(widget.api) ?? widget.fallbackCount ?? 0) +
+            UpdateNotice.instance.unread;
         final icon = AnimatedBuilder(
           animation: _wiggle,
           builder: (context, child) => Transform.rotate(
