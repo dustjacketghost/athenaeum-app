@@ -1,8 +1,38 @@
+import 'dart:async';
+
+import 'package:absorb/services/sync_point_store.dart';
+import 'package:absorb/stacks/scene_skip/scene_listen_check.dart';
 import 'package:absorb/stacks/scene_skip/scene_skip.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 SkipScene scene(int section, int start, int end, {double from = 0.1, double to = 0.12, int? endSection}) =>
     SkipScene(section: section, start: start, endSection: endSection ?? section, end: end, from: from, to: to);
+
+class FakeBook implements ListenBook {
+  FakeBook({this.points = const [], this.answer, this.later = false});
+  @override
+  final List<SyncPoint> points;
+  final double? Function(SceneEnd end)? answer;
+  final bool later;
+  final heard = <String>[];
+  var closed = false;
+
+  @override
+  int sectionLength(int si) => 2000;
+
+  @override
+  Future<double?> locate(SceneEnd end) async {
+    if (later) throw const ListenLater();
+    heard.add(sceneEndKey(end));
+    return answer?.call(end);
+  }
+
+  @override
+  void close() => closed = true;
+}
+
+SceneSkipStatus ready(List<SkipScene> scenes) =>
+    SceneSkipStatus(state: 'ready', scenes: scenes, sectionChars: const {1: 1000, 2: 1000});
 
 void main() {
   int phone(int si) => si == 9 ? 0 : 2000;
@@ -84,5 +114,96 @@ void main() {
       expect(result.missed, isEmpty);
       expect(result.stopped, isTrue);
     });
+  });
+
+  group('SceneListenCheck', () {
+    late Map<String, List<String>> prefs;
+    SceneListenCheck make({bool can = true, bool on = true}) => SceneListenCheck(
+          canListen: (_) async => can,
+          stillOn: () async => on,
+          readTried: (key) async => prefs[key] ?? const [],
+          writeTried: (key, value) async => prefs[key] = value,
+        );
+    setUp(() => prefs = {});
+
+    test('pins each end once, skips known ones, and remembers misses', () async {
+      final book = FakeBook(
+        points: const [SyncPoint(t: 5, si: 1, off: 200, src: 'a')],
+        answer: (end) => sceneEndKey(end) == '2:0' ? null : 99,
+      );
+      final pinned = await make().check('b1', ready([scene(1, 100, 200), scene(2, 0, 50)]), () async => book);
+      expect(pinned, 2);
+      expect(book.heard, ['1:400', '2:0', '2:100']);
+      expect(book.closed, isTrue);
+      expect(prefs['${SceneListenCheck.triedKey}b1'], ['2:0']);
+
+      final again = FakeBook(answer: (_) => 1);
+      await make().check('b1', ready([scene(2, 0, 50)]), () async => again);
+      expect(again.heard, ['2:100']);
+    });
+
+    test('does nothing without a speech model or a book', () async {
+      var opened = false;
+      expect(await make(can: false).check('b1', ready([scene(1, 0, 10)]), () async {
+        opened = true;
+        return FakeBook();
+      }), 0);
+      expect(opened, isFalse);
+      expect(await make().check('b1', ready([scene(1, 0, 10)]), () async => null), 0);
+    });
+
+    test('stops when the setting goes off or it has to listen later', () async {
+      final off = FakeBook(answer: (_) => 1);
+      expect(await make(on: false).check('b1', ready([scene(1, 0, 10)]), () async => off), 0);
+      expect(off.heard, isEmpty);
+      expect(off.closed, isTrue);
+      expect(await make().check('b1', ready([scene(1, 0, 10)]), () async => FakeBook(later: true)), 0);
+      expect(prefs, isEmpty);
+    });
+
+    test('runs one book at a time and drops a repeat while queued', () async {
+      final check = make();
+      final gate = Completer<void>();
+      final order = <String>[];
+      final first = check.check('b1', ready([scene(1, 0, 10)]), () async {
+        order.add('b1');
+        await gate.future;
+        return FakeBook(answer: (_) => 1);
+      });
+      final repeat = check.check('b1', ready([scene(1, 0, 10)]), () async => FakeBook(answer: (_) => 1));
+      final second = check.check('b2', ready([scene(1, 0, 10)]), () async {
+        order.add('b2');
+        return FakeBook(answer: (_) => 1);
+      });
+      expect(await repeat, 0);
+      await Future<void>.delayed(Duration.zero);
+      expect(order, ['b1']);
+      gate.complete();
+      expect(await first, 2);
+      expect(await second, 2);
+      expect(order, ['b1', 'b2']);
+    });
+
+    test('a failing book does not hold up the next', () async {
+      final check = make();
+      final broken = check.check('b1', ready([scene(1, 0, 10)]), () async => throw StateError('no file'));
+      await expectLater(broken, throwsStateError);
+      expect(await check.check('b1', ready([scene(1, 0, 10)]), () async => FakeBook(answer: (_) => 1)), 2);
+    });
+  });
+
+  test('finishedDownloads hands over each book once it is downloaded', () {
+    final downloading = <String>{};
+    expect(finishedDownloads(downloading, ['a', 'b'], (_) => false), isEmpty);
+    expect(finishedDownloads(downloading, ['b'], (id) => id == 'a'), ['a']);
+    expect(downloading, {'b'});
+    expect(finishedDownloads(downloading, const [], (_) => true), ['b']);
+    expect(downloading, isEmpty);
+  });
+
+  test('shareThrough', () {
+    expect(shareThrough(30, 120), 0.25);
+    expect(shareThrough(30, 0), 0);
+    expect(shareThrough(200, 120), 1);
   });
 }

@@ -19,6 +19,7 @@ import '../../services/transcription_service.dart';
 import '../../widgets/overlay_toast.dart';
 import '../../widgets/settings_tiles.dart';
 import '../site_icons.dart';
+import 'scene_listen_check.dart';
 import 'scene_skip_core.dart';
 
 export 'scene_skip_core.dart';
@@ -106,6 +107,33 @@ class _EpubSource implements BookTextSource {
   }
 }
 
+class _EpubListenBook implements ListenBook {
+  _EpubListenBook(this.book, this.locator, this.points, this.api);
+  final EpubBookText book;
+  final AudioLocator locator;
+  @override
+  final List<SyncPoint> points;
+  final ApiService api;
+
+  @override
+  int sectionLength(int si) => si < book.spine.length ? book.sectionLength(si) : 0;
+
+  @override
+  Future<double?> locate(SceneEnd end) async {
+    try {
+      return await locator.locate(
+        {'si': end.si, 'offset': end.offset, 'total': end.total, 'href': book.spine[end.si], 'pct': end.pct},
+        api,
+      );
+    } on TranscriptionException {
+      throw const ListenLater();
+    }
+  }
+
+  @override
+  void close() => book.close();
+}
+
 /// Skips the scenes of the playing audiobook when Settings > Playback >
 /// "Skip sex scenes" is on, with a toast to hear the scene after all.
 class SceneSkip {
@@ -120,12 +148,13 @@ class SceneSkip {
   /// Where skipping stands for the book playing now; null when none is.
   final ValueNotifier<SceneSkipPlayback?> playback = ValueNotifier(null);
 
-  // The listening check runs for one book at a time, since the speech model
-  // only takes one job.
-  Future<void> _listening = Future<void>.value();
-  final Set<String> _listeningFor = {};
   final Set<String> _downloading = {};
-  static const _triedKey = 'stacks_scene_listen_tried_';
+
+  @visibleForTesting
+  SceneListenCheck listenCheck = SceneListenCheck(canListen: _canListen, stillOn: SceneSkipSettings.enabled);
+
+  static Future<bool> _canListen(String itemId) async =>
+      TranscriptionService.instance.canTranscribeBook(itemId) && await TranscriptionService.instance.canTranscribeNow();
 
   void start() {
     if (_started) return;
@@ -165,18 +194,16 @@ class SceneSkip {
   /// now, so they are ready before playback reaches them.
   void _onDownloads() {
     final downloads = DownloadService();
-    for (final d in downloads.activeDownloads) {
-      _downloading.add(d.itemId);
-    }
-    if (_downloading.isEmpty) return;
-    final done = _downloading.where(downloads.isDownloaded).toList();
-    for (final id in done) {
-      _downloading.remove(id);
-      unawaited(_getReady(id));
+    final active = downloads.activeDownloads.map((d) => d.itemId);
+    for (final id in finishedDownloads(_downloading, active, downloads.isDownloaded)) {
+      unawaited(getReady(id));
     }
   }
 
-  Future<void> _getReady(String itemId) async {
+  /// Gets [itemId]'s scenes (asking for a scan when the server's rule allows)
+  /// and runs its listening check.
+  @visibleForTesting
+  Future<void> getReady(String itemId) async {
     final started = DateTime.now();
     try {
       if (!await SceneSkipSettings.enabled()) return;
@@ -192,7 +219,7 @@ class SceneSkip {
         stillWanted: () => true,
       );
       if (status == null || status.scenes.isEmpty) return;
-      await _listenFor(api, itemId, book.item, book.ebook, status);
+      await listenCheck.check(itemId, status, () => _openListenBook(api, itemId, book.item, book.ebook));
     } catch (e) {
       debugPrint('[scene_skip.listen_check] [fail] itemId=$itemId trigger=download '
           'durationMs=${DateTime.now().difference(started).inMilliseconds} '
@@ -334,11 +361,10 @@ class SceneSkip {
     SceneSkipStatus status,
   ) async {
     final player = AudioPlayerService();
-    final total = player.totalDuration;
-    final after = total > 0 ? player.position.inMilliseconds / 1000.0 / total : 0.0;
+    final after = shareThrough(player.position.inMilliseconds / 1000.0, player.totalDuration);
     final started = DateTime.now();
     try {
-      final pinned = await _listenFor(api, itemId, item, ebook, status, after: after);
+      final pinned = await listenCheck.check(itemId, status, () => _openListenBook(api, itemId, item, ebook), after: after);
       if (pinned > 0 && _current(itemId, generation)) _restart();
     } catch (e) {
       debugPrint('[scene_skip.listen_check] [fail] itemId=$itemId trigger=play '
@@ -347,83 +373,28 @@ class SceneSkip {
     }
   }
 
-  /// Queues the listening check for [itemId]: how many scene ends it pinned.
-  Future<int> _listenFor(
+  /// The phone's copy of [itemId]'s EPUB, for the listening check.
+  static Future<ListenBook?> _openListenBook(
     ApiService api,
     String itemId,
     Map<String, dynamic> item,
     Map<String, dynamic> ebook,
-    SceneSkipStatus status, {
-    double after = 0,
-  }) {
-    if (!_listeningFor.add(itemId)) return Future.value(0);
-    final run = _listening
-        .then((_) => _listenNow(api, itemId, item, ebook, status, after))
-        .whenComplete(() => _listeningFor.remove(itemId));
-    _listening = run.then((_) {}, onError: (_) {});
-    return run;
-  }
-
-  /// Hears each scene's start and end with the on-device speech model, the
-  /// way Find in audiobook does, and keeps what it finds as sync points that
-  /// placing the scenes then goes by. Ends it heard but couldn't match aren't
-  /// tried again.
-  Future<int> _listenNow(
-    ApiService api,
-    String itemId,
-    Map<String, dynamic> item,
-    Map<String, dynamic> ebook,
-    SceneSkipStatus status,
-    double after,
   ) async {
-    final speech = TranscriptionService.instance;
-    if (!speech.canTranscribeBook(itemId) || !await speech.canTranscribeNow()) return 0;
     final title = ((item['media'] as Map?)?['metadata'] as Map?)?['title'] as String? ?? '';
     final file = await NarrationService.instance.readerFile(api, itemId, ebook, title);
     final book = EpubBookText.open(file.path);
-    if (book == null) return 0;
+    if (book == null) return null;
     try {
-      final key = '$_triedKey$itemId';
-      final tried = (await ScopedPrefs.getStringList(key)).toSet();
       final audio = await resolveAudioChapters(itemId, api);
       final points = await SyncPointStore.instance.load(
         itemId,
         audioDuration: audio.duration > 0 ? audio.duration : null,
         spineLength: book.spine.length,
       );
-      final ends = sceneEnds(
-        status.scenes,
-        status.sectionChars,
-        (si) => si < book.spine.length ? book.sectionLength(si) : 0,
-        after: after,
-      );
-      final locator = AudioLocator(itemId, _EpubSource(book));
-      final started = DateTime.now();
-      debugPrint('[scene_skip.listen_check] [start] itemId=$itemId ends=${ends.length} '
-          'tried=${tried.length} syncPoints=${points.length} - listening for scene ends');
-      final result = await listenForSceneEnds(
-        ends: ends,
-        settled: (end) =>
-            tried.contains(sceneEndKey(end)) || points.any((p) => p.si == end.si && (p.off - end.offset).abs() < 2),
-        pin: (end) async {
-          if (!await SceneSkipSettings.enabled()) throw const ListenLater();
-          try {
-            return await locator.locate(
-              {'si': end.si, 'offset': end.offset, 'total': end.total, 'href': book.spine[end.si], 'pct': end.pct},
-              api,
-            );
-          } on TranscriptionException {
-            throw const ListenLater();
-          }
-        },
-      );
-      if (result.missed.isNotEmpty) await ScopedPrefs.setStringList(key, [...tried, ...result.missed]);
-      debugPrint('[scene_skip.listen_check] [end] itemId=$itemId '
-          'durationMs=${DateTime.now().difference(started).inMilliseconds} '
-          'pinned=${result.pinned} missed=${result.missed.length} stopped=${result.stopped} - listening check done');
-      return result.pinned;
-    } finally {
+      return _EpubListenBook(book, AudioLocator(itemId, _EpubSource(book)), points, api);
+    } catch (_) {
       book.close();
+      rethrow;
     }
   }
 
