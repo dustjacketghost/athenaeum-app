@@ -1192,10 +1192,9 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
       case 'libraries':
         if (method == 'POST' && n == 4 && at(3) == 'scan') return _json(await _scanLibrary(at(2)));
         if (method != 'GET') return null;
-        if (n == 2) {
-          final dock = await _dockLibrary();
-          return _json({'libraries': [...await _libraries(), if (dock != null) dock]});
-        }
+        // Fork: Book Dock has its own page (lib/stacks/book_dock/), so it is not
+        // listed here. The routes below still answer for its files.
+        if (n == 2) return _json({'libraries': await _libraries()});
         final libId = at(2);
         if (libId == ApiService.bookDockLibraryId) return _routeDockLibrary(n, at(3), q);
         if (n == 3) {

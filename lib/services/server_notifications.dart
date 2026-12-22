@@ -89,7 +89,7 @@ String resolveNotificationLevel(Object? raw) {
 }
 
 /// Where a notification's link goes, among the places Absorb can open.
-enum NotificationLinkKind { book, requests, achievements }
+enum NotificationLinkKind { book, requests, achievements, bookDock }
 
 class NotificationLink {
   final NotificationLinkKind kind;
@@ -106,6 +106,7 @@ class NotificationLink {
       return NotificationLink(NotificationLinkKind.book, parts[1]);
     }
     if (parts[0] == 'requests') return const NotificationLink(NotificationLinkKind.requests);
+    if (parts[0] == 'book-dock') return const NotificationLink(NotificationLinkKind.bookDock);
     if (parts[0] == 'statistics' && uri.queryParameters['tab'] == 'achievements') {
       return const NotificationLink(NotificationLinkKind.achievements);
     }

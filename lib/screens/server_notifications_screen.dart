@@ -11,6 +11,7 @@ import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../services/bookorbit_notification_socket.dart';
 import '../services/server_notifications.dart';
+import '../stacks/book_dock/book_dock_screen.dart';
 import '../stacks/notifications/achievement_notes.dart';
 import '../stacks/notifications/notification_inbox.dart';
 import '../stacks/updates/update_notice.dart';
@@ -159,6 +160,8 @@ class _ServerNotificationsScreenState extends State<ServerNotificationsScreen> {
         BookRequestsScreen.open(context, openList: true);
       case NotificationLinkKind.achievements:
         AchievementsScreen.open(context, focusKey: achievementKeyOf(n));
+      case NotificationLinkKind.bookDock:
+        BookDockScreen.open(context);
       case null:
         break;
     }
