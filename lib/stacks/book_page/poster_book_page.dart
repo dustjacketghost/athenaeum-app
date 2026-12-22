@@ -6,6 +6,7 @@ import '../rating/cawpile.dart';
 import '../rating/cawpile_widgets.dart';
 import '../rating/my_rating_display.dart';
 import '../rating/personal_rating_card.dart';
+import '../rating/rate_sheet.dart';
 import '../site_icons.dart';
 import 'tabbed_book_page.dart';
 
@@ -419,7 +420,7 @@ class _BookRatingsStripState extends State<BookRatingsStrip> {
       );
     }
     final stars = rating.shown;
-    void rate() => showRateSheet(context, rating, cawpile, accent: accent);
+    void rate() => openRating(context, rating, cawpile, accent: accent);
     if (stars == null) {
       return _Cell(
         key: const ValueKey('book-ratings-mine'),
@@ -588,42 +589,4 @@ class _CawpileScores extends StatelessWidget {
         ]),
     ]);
   }
-}
-
-/// Stars, with the way into CAWPILE under them while it's switched on.
-Future<void> showRateSheet(BuildContext context, PersonalRatingController rating, CawpileController? cawpile,
-    {required Color accent}) {
-  return showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (sheet) => SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 12, 16 + MediaQuery.viewInsetsOf(sheet).bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          PersonalRatingEditor(controller: rating, autofocus: true),
-          // CAWPILE may still be loading when the sheet opens.
-          if (cawpile != null)
-            ListenableBuilder(
-              listenable: cawpile,
-              builder: (_, __) => !cawpile.loaded || !cawpile.enabled || cawpile.locked
-                  ? const SizedBox.shrink()
-                  : Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Center(
-                        child: CawpileEmptyChip(
-                          color: accent,
-                          label: 'Rate with CAWPILE',
-                          onTap: () {
-                            Navigator.pop(sheet);
-                            showCawpileSheet(context, cawpile, color: accent);
-                          },
-                        ),
-                      ),
-                    ),
-            ),
-        ]),
-      ),
-    ),
-  );
 }

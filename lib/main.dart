@@ -84,6 +84,7 @@ import 'services/app_icon_service.dart';
 import 'stacks/story/previously.dart';
 import 'stacks/scene_skip/scene_skip.dart';
 import 'stacks/book_page/book_page_layout.dart';
+import 'stacks/rating/rating_default.dart';
 
 /// Global notifier so any widget (e.g. settings) can change the theme instantly.
 final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.dark);
@@ -398,6 +399,7 @@ void main(List<String> args) async {
     PlayerSettings.cardButtonFill = await PlayerSettings.getCardButtonFill();
     PlayerSettings.cardControlShapes = await PlayerSettings.getCardControlShapes();
     await BookPageLayoutPrefs.ensureLoaded();
+    await RatingDefaultPrefs.ensureLoaded();
     PlayerSettings.haptics = await PlayerSettings.getHaptics();
     await PlayerSettings.getCardBackground();
     // Restore last cover seed color so the theme doesn't flash on startup

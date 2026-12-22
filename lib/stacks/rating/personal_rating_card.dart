@@ -8,6 +8,7 @@ import 'cawpile.dart';
 import 'cawpile_widgets.dart';
 import 'cover_rating_pill.dart';
 import 'personal_rating.dart';
+import 'rate_sheet.dart';
 
 /// Loads and saves one book's personal rating so the "My rating" line and
 /// the rating sheet always agree. Saves run one at a time and always end on
@@ -267,31 +268,33 @@ class _PersonalRatingEditorState extends State<PersonalRatingEditor> {
   }
 }
 
-/// Opens the rating editor in a bottom sheet.
-Future<void> showPersonalRatingSheet(BuildContext context, PersonalRatingController controller) {
-  return showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (context) => SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 12, 16 + MediaQuery.viewInsetsOf(context).bottom),
-        child: PersonalRatingEditor(controller: controller, autofocus: true),
-      ),
-    ),
-  );
-}
-
-/// After a book is marked finished, asks for a rating when it has none yet.
-/// With CAWPILE turned on, the prompt also offers to score it that way.
+/// After a book is marked finished, asks for a rating when it has none yet,
+/// opening on the default rating. With CAWPILE turned on, the plain prompt
+/// also offers to score it that way.
 Future<void> askForRatingAfterFinish(BuildContext context, PersonalRatingController controller, String title,
     {CawpileController? cawpile}) async {
   if (!controller.loaded || controller.failed || controller.shown != null) return;
   final scores = cawpile ?? cawpileFor(controller);
   final owned = cawpile == null;
   if (owned) scores?.load();
-  var openCawpile = false;
-  await showModalBottomSheet<void>(
+  final heading = title.isEmpty ? 'Finished! How was it?' : 'Finished! How was $title?';
+  final cawpileFirst = await opensOnCawpile(controller, scores);
+  if (context.mounted) {
+    await rateEitherWay(
+      context,
+      cawpile: scores,
+      cawpileFirst: cawpileFirst,
+      heading: heading,
+      askNumber: () => _showFinishedPrompt(context, controller, heading, scores),
+    );
+  }
+  if (owned) scores?.dispose();
+}
+
+/// True when the reader asks to rate with CAWPILE.
+Future<bool> _showFinishedPrompt(
+    BuildContext context, PersonalRatingController controller, String heading, CawpileController? scores) async {
+  final wantsCawpile = await showModalBottomSheet<bool>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
@@ -300,26 +303,22 @@ Future<void> askForRatingAfterFinish(BuildContext context, PersonalRatingControl
         padding: EdgeInsets.fromLTRB(20, 0, 12, 8 + MediaQuery.viewInsetsOf(sheet).bottom),
         child: _FinishedRatingPrompt(
           controller: controller,
-          title: title,
+          heading: heading,
           cawpile: scores,
-          onCawpile: () {
-            openCawpile = true;
-            Navigator.of(sheet).pop();
-          },
+          onCawpile: () => Navigator.of(sheet).pop(true),
         ),
       ),
     ),
   );
-  if (openCawpile && scores != null && context.mounted) await showCawpileSheet(context, scores);
-  if (owned) scores?.dispose();
+  return wantsCawpile ?? false;
 }
 
 class _FinishedRatingPrompt extends StatelessWidget {
   final PersonalRatingController controller;
-  final String title;
+  final String heading;
   final CawpileController? cawpile;
   final VoidCallback onCawpile;
-  const _FinishedRatingPrompt({required this.controller, required this.title, required this.cawpile, required this.onCawpile});
+  const _FinishedRatingPrompt({required this.controller, required this.heading, required this.cawpile, required this.onCawpile});
 
   @override
   Widget build(BuildContext context) {
@@ -327,15 +326,14 @@ class _FinishedRatingPrompt extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final scores = cawpile;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(title.isEmpty ? 'Finished! How was it?' : 'Finished! How was $title?',
-          style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+      Text(heading, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
       PersonalRatingEditor(controller: controller, autofocus: true),
       if (scores != null)
         ListenableBuilder(
           listenable: Listenable.merge([scores, controller]),
           builder: (context, _) {
-            if (!scores.enabled || scores.locked || scores.saved != null || controller.shown != null) {
+            if (!scores.canStart || controller.shown != null) {
               return const SizedBox.shrink();
             }
             return Padding(

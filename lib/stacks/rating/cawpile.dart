@@ -224,6 +224,9 @@ class CawpileController extends ChangeNotifier {
     locked = locks is List && locks.contains('rating');
   }
 
+  /// Scoring this book can begin: switched on, unlocked, and not scored yet.
+  bool get canStart => loaded && enabled && !locked && saved == null;
+
   bool get changedByHand => saved?.starsChangedByHand(rating.shown) ?? false;
 
   /// Saves the scores, which also sets the stars. False when it failed.

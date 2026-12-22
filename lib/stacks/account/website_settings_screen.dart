@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
+import '../rating/rating_default.dart';
 import 'request_languages.dart';
 
 /// Reads and saves the account settings the website keeps.
@@ -97,7 +98,28 @@ class _WebsiteSettingsScreenState extends State<WebsiteSettingsScreen> {
   @override
   void initState() {
     super.initState();
+    RatingDefaultPrefs.cawpile.addListener(_changed);
     _load();
+  }
+
+  @override
+  void dispose() {
+    RatingDefaultPrefs.cawpile.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() => setState(() {});
+
+  /// CAWPILE as the default needs its switch on, and leaves the scale plain
+  /// numbers use as it was.
+  void _pickRating(String rating) {
+    final cawpile = rating == 'cawpile';
+    RatingDefaultPrefs.setCawpile(cawpile);
+    if (cawpile) {
+      _set('cawpileRatings', true, 'Could not update the CAWPILE setting');
+    } else {
+      _set('ratingScale', rating, 'Could not change the rating scale');
+    }
   }
 
   Future<void> _load() async {
@@ -292,10 +314,11 @@ class _WebsiteSettingsScreenState extends State<WebsiteSettingsScreen> {
                 const _GroupLabel('Ratings'),
                 _SettingsCard(
                   children: [
-                    _RatingScaleRow(
-                      scale: settings['ratingScale'] == 'ten' ? 'ten' : 'five',
-                      busy: _saving.contains('ratingScale'),
-                      onPick: (scale) => _set('ratingScale', scale, 'Could not change the rating scale'),
+                    _DefaultRatingRow(
+                      ten: settings['ratingScale'] == 'ten',
+                      cawpile: RatingDefaultPrefs.cawpile.value && settings['cawpileRatings'] == true,
+                      busy: _saving.contains('ratingScale') || _saving.contains('cawpileRatings'),
+                      onPick: _pickRating,
                     ),
                     _SwitchRow(
                       title: 'Rate with CAWPILE',
@@ -462,11 +485,13 @@ class _SettingsCard extends StatelessWidget {
   }
 }
 
-class _RatingScaleRow extends StatelessWidget {
-  final String scale;
+class _DefaultRatingRow extends StatelessWidget {
+  /// Plain numbers are out of 10 rather than 5 stars.
+  final bool ten;
+  final bool cawpile;
   final bool busy;
   final ValueChanged<String> onPick;
-  const _RatingScaleRow({required this.scale, required this.busy, required this.onPick});
+  const _DefaultRatingRow({required this.ten, required this.cawpile, required this.busy, required this.onPick});
 
   @override
   Widget build(BuildContext context) {
@@ -477,11 +502,12 @@ class _RatingScaleRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Rating scale', style: tt.titleSmall),
+          Text('Default rating', style: tt.titleSmall),
           const SizedBox(height: 2),
           Text(
-            'How you see and give personal ratings. Your ratings stay the same when you switch: '
-            '4 stars shows as 8 out of 10.',
+            cawpile
+                ? 'Rate in this app opens your seven scores. Plain numbers stay out of ${ten ? 10 : 5}.'
+                : 'How you see and give ratings. Switching keeps the ones you have: 4 stars shows as 8 out of 10.',
             style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
@@ -490,10 +516,12 @@ class _RatingScaleRow extends StatelessWidget {
             child: SegmentedButton<String>(
               showSelectedIcon: false,
               segments: const [
-                ButtonSegment(value: 'five', label: _ScaleLabel('5 stars', 'Quarter stars, like 4.25')),
-                ButtonSegment(value: 'ten', label: _ScaleLabel('10 points', 'Out of 10, like 8.5')),
+                ButtonSegment(value: 'five', label: _ScaleLabel('5 stars', 'Like 4.25')),
+                ButtonSegment(value: 'ten', label: _ScaleLabel('10 points', 'Like 8.5')),
+                ButtonSegment(value: 'cawpile', label: _ScaleLabel('CAWPILE', 'Seven scores')),
               ],
-              selected: {scale},
+              style: SegmentedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+              selected: {cawpile ? 'cawpile' : ten ? 'ten' : 'five'},
               onSelectionChanged: busy ? null : (picked) => onPick(picked.first),
             ),
           ),
@@ -514,8 +542,8 @@ class _ScaleLabel extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-        Text(hint, style: const TextStyle(fontSize: 11), textAlign: TextAlign.center),
+        Text(label, maxLines: 1, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+        Text(hint, maxLines: 1, style: const TextStyle(fontSize: 11)),
       ],
     ),
   );
