@@ -473,7 +473,7 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
       // extras so the phone and lock screen show them.
       if (SceneSkip.instance.skipped.value != null) {
         controls.insert(3, MediaControl.custom(
-          androidIcon: 'drawable/ic_undo_skip',
+          androidIcon: 'drawable/ic_skip_undo',
           label: 'Undo skip',
           name: 'undoSkip',
         ));
