@@ -168,6 +168,11 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   phone. It also reads New Releases and sends one alert on the day a followed
   book comes out, per format date, up to two days late if the phone held the
   check back. Tapping it opens New Releases (`lib/stacks/releases/release_day_alerts.dart`).
+- **No in-app pop-ups for server notifications** (2026-12-22). Absorb shows
+  every new BookOrbit notification as a pop-up while the app is open; here they
+  only go to the notification list, and the notification bell gives a short
+  wiggle instead (still on e-ink or with reduced motion). The bell with its
+  unread badge is `lib/stacks/notifications/notification_bell.dart`.
 - **Year in Review** (2026-12-10). The Stats tab's Year in Review section has a
   button for the full review, the same as the website's Year in Review page:
   books, hours, reading and listening split, last year compared, goal, reading
