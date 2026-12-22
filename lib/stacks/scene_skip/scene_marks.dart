@@ -86,6 +86,9 @@ class SceneCountdownCover extends StatelessWidget {
   final String itemId;
   final Color accent;
 
+  void _skipHeard() => SceneSkip.instance.skipHeard(itemId);
+  void _undoSkip() => SceneSkip.instance.undoSkip(itemId);
+
   @override
   Widget build(BuildContext context) => Stack(
         fit: StackFit.expand,
@@ -95,7 +98,31 @@ class SceneCountdownCover extends StatelessWidget {
             builder: (context, heard, _) => AnimatedSwitcher(
               duration: const Duration(milliseconds: 220),
               child: heard != null && heard.itemId == itemId
-                  ? _SkipScenePill(key: const ValueKey('scene-skip-heard'), itemId: itemId, accent: accent)
+                  ? _CoverPill(
+                      key: const ValueKey('scene-skip-heard'),
+                      buttonKey: const ValueKey('scene-skip-heard-button'),
+                      label: 'Skip scene',
+                      icon: SiteIcons.fastForward,
+                      accent: accent,
+                      onPressed: _skipHeard,
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+          ValueListenableBuilder<HeardScene?>(
+            valueListenable: SceneSkip.instance.skipped,
+            builder: (context, skipped, _) => AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: skipped != null && skipped.itemId == itemId
+                  ? _CoverPill(
+                      key: ValueKey('scene-undo-${skipped.index}'),
+                      buttonKey: const ValueKey('scene-undo-button'),
+                      label: 'Undo skip',
+                      icon: SiteIcons.headphones,
+                      accent: accent,
+                      onPressed: _undoSkip,
+                      drain: sceneUndoWindow,
+                    )
                   : const SizedBox.shrink(),
             ),
           ),
@@ -113,32 +140,67 @@ class SceneCountdownCover extends StatelessWidget {
       );
 }
 
-/// Skip scene, low on the cover, while a scene the listener chose to hear plays.
-class _SkipScenePill extends StatelessWidget {
-  const _SkipScenePill({super.key, required this.itemId, required this.accent});
+/// A pill low on the cover: Skip scene while a heard scene plays, Undo skip
+/// just after a skip. [drain] runs a line down along its bottom for that long.
+class _CoverPill extends StatelessWidget {
+  const _CoverPill({
+    super.key,
+    required this.buttonKey,
+    required this.label,
+    required this.icon,
+    required this.accent,
+    required this.onPressed,
+    this.drain,
+  });
 
-  final String itemId;
+  final Key buttonKey;
+  final String label;
+  final IconData icon;
   final Color accent;
-
-  void _skip() => SceneSkip.instance.skipHeard(itemId);
+  final VoidCallback onPressed;
+  final Duration? drain;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final time = drain;
     return Align(
       alignment: Alignment.bottomCenter,
       child: Padding(
         padding: const EdgeInsets.only(bottom: 18),
-        child: FilledButton.icon(
-          key: const ValueKey('scene-skip-heard-button'),
-          onPressed: _skip,
-          style: FilledButton.styleFrom(
-            backgroundColor: cs.surface.withValues(alpha: 0.84),
-            foregroundColor: cs.onSurface,
-            shape: const StadiumBorder(),
-          ),
-          icon: Icon(SiteIcons.fastForward, size: 18, color: accent),
-          label: const Text('Skip scene'),
+        child: Stack(
+          alignment: Alignment.bottomCenter,
+          children: [
+            FilledButton.icon(
+              key: buttonKey,
+              onPressed: onPressed,
+              style: FilledButton.styleFrom(
+                backgroundColor: cs.surface.withValues(alpha: 0.84),
+                foregroundColor: cs.onSurface,
+                shape: const StadiumBorder(),
+              ),
+              icon: Icon(icon, size: 18, color: accent),
+              label: Text(label),
+            ),
+            if (time != null)
+              Positioned(
+                left: 18,
+                right: 18,
+                bottom: 3,
+                child: IgnorePointer(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 1, end: 0),
+                    duration: time,
+                    builder: (context, left, _) => LinearProgressIndicator(
+                      value: left,
+                      minHeight: 2,
+                      color: accent,
+                      backgroundColor: cs.onSurface.withValues(alpha: 0.18),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

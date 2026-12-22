@@ -2,6 +2,8 @@
 /// the book's EPUB; this file places them in the audio and decides when to skip.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 /// One scene, as a range of the server's copy of the EPUB text.
@@ -423,6 +425,9 @@ class SceneCountdown {
 /// A scene the listener chose to hear: the book and its range's index.
 typedef HeardScene = ({String itemId, int index});
 
+/// How long a skip can be undone from the cover or the lock screen.
+const Duration sceneUndoWindow = Duration(seconds: 10);
+
 /// The countdown for the playing book: what to show, which scenes were
 /// buzzed for, and the listener's two answers to it.
 class SceneCountdowns {
@@ -431,12 +436,41 @@ class SceneCountdowns {
   /// The scene the listener chose to hear while it plays, so it can still be
   /// skipped; null otherwise.
   final ValueNotifier<HeardScene?> hearing = ValueNotifier(null);
+
+  /// The scene just skipped, while it can still be undone; null otherwise.
+  final ValueNotifier<HeardScene?> skipped = ValueNotifier(null);
   final Set<int> _warned = {};
+  Timer? _undoTimer;
 
   void clear() {
     showing.value = null;
     hearing.value = null;
+    _forgetSkip();
     _warned.clear();
+  }
+
+  /// [itemId]'s range [index] was just skipped: it can be undone for
+  /// [sceneUndoWindow].
+  void justSkipped(String itemId, int index) {
+    _undoTimer?.cancel();
+    skipped.value = (itemId: itemId, index: index);
+    _undoTimer = Timer(sceneUndoWindow, _forgetSkip);
+  }
+
+  /// Undo skip: leaves [itemId]'s just-skipped scene unskipped and hands back
+  /// its range to play from the start, or null.
+  SkipRange? undoSkip(String itemId, SceneSkipper? skipper) {
+    final s = skipped.value;
+    if (s == null || s.itemId != itemId || skipper == null || s.index >= skipper.ranges.length) return null;
+    _forgetSkip();
+    skipper.hear(s.index);
+    return skipper.ranges[s.index];
+  }
+
+  void _forgetSkip() {
+    _undoTimer?.cancel();
+    _undoTimer = null;
+    skipped.value = null;
   }
 
   /// Updates the countdown at [position]; true when the phone should buzz now,

@@ -37,6 +37,7 @@ import 'home_widget_service.dart';
 import 'bookmark_service.dart';
 import 'review_service.dart';
 import 'user_account_service.dart';
+import '../stacks/scene_skip/scene_skip.dart';
 import 'dart:io' show ProcessInfo;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import '../utils/app_platform.dart';
@@ -466,6 +467,22 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
         controls.addAll([speed, bookmark, prevChapter, nextChapter]);
       } else {
         controls.addAll([prevChapter, nextChapter, speed, bookmark]);
+      }
+      // Athenaeum: Undo skip just after a scene is skipped, and Skip scene
+      // while a scene the listener chose to hear plays, go first among the
+      // extras so the phone and lock screen show them.
+      if (SceneSkip.instance.skipped.value != null) {
+        controls.insert(3, MediaControl.custom(
+          androidIcon: 'drawable/ic_undo_skip',
+          label: 'Undo skip',
+          name: 'undoSkip',
+        ));
+      } else if (SceneSkip.instance.hearing.value != null) {
+        controls.insert(3, MediaControl.custom(
+          androidIcon: 'drawable/ic_skip_scene',
+          label: 'Skip scene',
+          name: 'skipScene',
+        ));
       }
     }
 
@@ -1148,6 +1165,12 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
         break;
       case 'bookmark':
         return await _bookmarkCurrentPosition();
+      case 'skipScene':
+        await SceneSkip.instance.skipHeardNow();
+        break;
+      case 'undoSkip':
+        await SceneSkip.instance.undoSkipNow();
+        break;
     }
   }
 

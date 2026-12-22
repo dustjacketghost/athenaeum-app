@@ -17,9 +17,7 @@ import '../../services/narration_service.dart';
 import '../../services/scoped_prefs.dart';
 import '../../services/sync_point_store.dart';
 import '../../services/transcription_service.dart';
-import '../../widgets/overlay_toast.dart';
 import '../../widgets/settings_tiles.dart';
-import '../site_icons.dart';
 import 'scene_listen_check.dart';
 import 'scene_skip_core.dart';
 
@@ -161,6 +159,9 @@ class SceneSkip {
 
   /// The scene playing now that the listener chose to hear; null otherwise.
   ValueNotifier<HeardScene?> get hearing => _countdowns.hearing;
+
+  /// The scene just skipped in the playing book, while it can be undone.
+  ValueNotifier<HeardScene?> get skipped => _countdowns.skipped;
   final SceneCountdowns _countdowns = SceneCountdowns();
 
   final Set<String> _downloading = {};
@@ -178,6 +179,8 @@ class SceneSkip {
     _started = true;
     AudioPlayerService().addListener(_onPlayer);
     DownloadService().addListener(onDownloads);
+    hearing.addListener(_refreshControls);
+    skipped.addListener(_refreshControls);
     // Ticks often so a look falls due soon after the wait, whenever the last one ended.
     Timer.periodic(const Duration(minutes: 1), (_) => _recheck());
   }
@@ -465,6 +468,28 @@ class SceneSkip {
     if (range != null) await AudioPlayerService().seekTo(_at(range.end), logDetail: 'heard scene skipped');
   }
 
+  /// Skips the heard scene playing now, for the notification's Skip scene.
+  Future<void> skipHeardNow() async {
+    final heard = hearing.value;
+    if (heard != null) await skipHeard(heard.itemId);
+  }
+
+  /// Undoes the skip just made in [itemId]: plays the scene from its start
+  /// and leaves it unskipped.
+  Future<void> undoSkip(String itemId) async {
+    final range = _countdowns.undoSkip(itemId, _skipper);
+    if (range != null) await AudioPlayerService().seekTo(_at(range.start), logDetail: 'skipped scene undone');
+  }
+
+  /// Undoes the skip just made, for the notification's Undo skip.
+  Future<void> undoSkipNow() async {
+    final s = skipped.value;
+    if (s != null) await undoSkip(s.itemId);
+  }
+
+  /// The notification shows Skip scene or Undo skip only while they apply.
+  static void _refreshControls() => AudioPlayerService.handler?.refreshPlaybackState();
+
   /// Leaves the scene whose countdown is showing for [itemId] unskipped.
   void letItPlay(String itemId) => _countdowns.letItPlay(itemId, _skipper);
 
@@ -486,17 +511,7 @@ class SceneSkip {
     if (i == null) return;
     final range = skipper.ranges[i];
     unawaited(player.seekTo(_at(range.end), logDetail: 'scene skipped'));
-    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
-    showNavigatorOverlayToast(
-      rootNavigatorKey.currentState,
-      'Skipped a scene. Tap to hear it.',
-      icon: SiteIcons.fastForward,
-      onTap: () {
-        if (_skipper != skipper) return;
-        skipper.hear(i);
-        unawaited(player.seekTo(_at(range.start), logDetail: 'skipped scene undone'));
-      },
-    );
+    _countdowns.justSkipped(itemId, i);
   }
 
   static Duration _at(double seconds) => Duration(milliseconds: (seconds * 1000).round());
