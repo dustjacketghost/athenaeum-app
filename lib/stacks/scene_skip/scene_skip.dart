@@ -107,8 +107,9 @@ class _EpubSource implements BookTextSource {
   }
 }
 
-class _EpubListenBook implements ListenBook {
-  _EpubListenBook(this.book, this.locator, this.points, this.api);
+/// The listening check's view of the phone's EPUB copy, heard through [locator].
+class EpubListenBook implements ListenBook {
+  EpubListenBook(this.book, this.locator, this.points, this.api);
   final EpubBookText book;
   final AudioLocator locator;
   @override
@@ -393,7 +394,7 @@ class SceneSkip {
         audioDuration: audio.duration > 0 ? audio.duration : null,
         spineLength: book.spine.length,
       );
-      return _EpubListenBook(book, AudioLocator(itemId, _EpubSource(book)), points, api);
+      return EpubListenBook(book, AudioLocator(itemId, _EpubSource(book)), points, api);
     } catch (_) {
       book.close();
       rethrow;
