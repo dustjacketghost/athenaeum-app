@@ -31,6 +31,7 @@ import 'server_backend.dart';
 import 'socket_service.dart';
 import 'user_account_service.dart';
 import '../models/auth_session.dart';
+import '../stacks/book_dock/book_dock_counts.dart';
 import '../stacks/requests/request_format_policy.dart';
 import '../stacks/status/reading_status.dart';
 import '../stacks/status/started_status.dart';
@@ -56,6 +57,7 @@ part 'stacks_dashboard_api.dart';
 part 'stacks_account_settings_api.dart';
 part 'stacks_taxonomy_api.dart';
 part 'stacks_filters_api.dart';
+part 'stacks_book_dock_api.dart';
 
 /// Outcome of a local-session upsert. [serverTooOld] flags a 404/501 (the
 /// server predates /api/session/local) so the caller can fall back to the

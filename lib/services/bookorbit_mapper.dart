@@ -515,6 +515,10 @@ class BookOrbitMapper {
         'format': file['format'],
         'fileSize': file['fileSize'],
         'errorMessage': file['errorMessage'],
+        // Fork: why a ready file waits, and the files merged under this one.
+        'holdReason': file['holdReason'],
+        'holdDetail': file['holdDetail'],
+        'mergedFormats': [for (final f in _maps(file['mergedFiles'])) _str(f['format'])],
         'hasFoundDetails': _hasContent(file['fetchedMetadata']),
         'detailsState': _hasContent(file['selectedMetadata'])
             ? 'edited'

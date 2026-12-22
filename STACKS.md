@@ -415,6 +415,14 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   10, like your own rating. Saved ratings and filters stay out of 5
   (`RatingScale.site` in `lib/stacks/rating/personal_rating.dart`,
   `siteRatingStars` in `lib/stacks/filters/filter_fields.dart`).
+- **Book Dock on its own page** (2026-12-22). Absorb lists Book Dock as one
+  more library. Here it is a page of its own, as on the website
+  (`lib/stacks/book_dock/`): one row per file saying what it waits for, chips
+  with counts, and a search done by the server. A tile in Settings opens it
+  and shows how many files wait, and so does a tap on a Book Dock
+  notification. The Library's search adds an "In Book Dock" part. The
+  `book-dock` library routes in `bookorbit_api_service.dart` stay, since the
+  file details sheet uses them; only the libraries list leaves it out.
 
 ## Installing on a phone
 

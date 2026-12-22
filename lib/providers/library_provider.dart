@@ -467,6 +467,18 @@ class LibraryProvider extends ChangeNotifier
   }
 
   Future<void> _restoreSelectedLibrary() async {
+    await _pickRestoredLibrary();
+    // Fork: Book Dock used to be a library. Someone who left it selected would
+    // keep searching it from the car, which reads the saved choice.
+    final landed = _selectedLibraryId;
+    if (landed != null &&
+        landed != ApiService.bookDockLibraryId &&
+        await ScopedPrefs.getString('last_selected_library') == ApiService.bookDockLibraryId) {
+      await ScopedPrefs.setString('last_selected_library', landed);
+    }
+  }
+
+  Future<void> _pickRestoredLibrary() async {
     if (_libraries.isEmpty) {
       _selectedLibraryId = null;
       return;

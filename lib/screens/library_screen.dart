@@ -55,6 +55,7 @@ import '../services/user_account_service.dart';
 import '../l10n/app_localizations.dart';
 import 'smart_scope_editor_screen.dart';
 import '../stacks/rating/cover_rating_pill.dart';
+import '../stacks/book_dock/book_dock_search.dart';
 import '../stacks/layout/measured_height.dart';
 import '../widgets/new_list_flow.dart';
 import '../widgets/cover_glow.dart';
@@ -820,6 +821,7 @@ class LibraryScreenState extends State<LibraryScreen>
     SocketService().addAuthorsChangedListener(_onAuthorsChanged);
     SocketService().addItemRemovedListener(_onItemRemoved);
     RatingMemory.saved.addListener(_onRatingSaved);
+    _bookDockSearch.addListener(_onBookDockFound);
   }
 
   // A book deleted on the server or added to a library out of Book Dock
@@ -827,6 +829,7 @@ class LibraryScreenState extends State<LibraryScreen>
   void _onItemRemoved(Map<String, dynamic> data) {
     final id = data['id'];
     if (!mounted || id is! String) return;
+    _bookDockSearch.remove(id);
     final index = _items.indexWhere((i) => !i.containsKey('collapsedSeries') && i['id'] == id);
     if (index < 0) return;
     setState(() {
@@ -881,6 +884,13 @@ class LibraryScreenState extends State<LibraryScreen>
     final api = context.read<AuthProvider>().apiService;
     final on = api != null && (await api.bookRequestAccess()).canRequest;
     if (mounted && on != _bookRequestsOn) setState(() => _bookRequestsOn = on);
+  }
+
+  // Athenaeum: Book Dock is not a library, so its matches are added here.
+  final _bookDockSearch = BookDockSearch();
+
+  void _onBookDockFound() {
+    if (mounted) setState(() {});
   }
 
   void _openBookRequests() {
@@ -1410,6 +1420,7 @@ class LibraryScreenState extends State<LibraryScreen>
     RatingMemory.saved.removeListener(_onRatingSaved);
     _authorsRefreshDebounce?.cancel();
     _debounce?.cancel();
+    _bookDockSearch.dispose();
     _searchController.dispose();
     _focusNode.dispose();
     _revealDriver.dispose();
@@ -2571,6 +2582,7 @@ class LibraryScreenState extends State<LibraryScreen>
     if (query.trim().isEmpty) {
       _searchGen++;
       _pendingSearch = null;
+      _bookDockSearch.clear();
       setState(() {
         _searchBookResults = [];
         _searchSeriesResults = [];
@@ -2607,6 +2619,11 @@ class LibraryScreenState extends State<LibraryScreen>
     final gen = ++_searchGen;
     final isPodcast = lib.isPodcastLibrary;
     final libId = lib.selectedLibraryId!;
+    if (isPodcast || lib.isOffline) {
+      _bookDockSearch.clear();
+    } else {
+      unawaited(_bookDockSearch.search(api, query));
+    }
     Map<String, dynamic>? result;
     _searchInFlight = true;
     try {
@@ -4834,7 +4851,8 @@ class LibraryScreenState extends State<LibraryScreen>
         _searchNarratorResults.isEmpty &&
         _searchEpisodeResults.isEmpty &&
         _searchTagResults.isEmpty &&
-        _searchGenreResults.isEmpty) {
+        _searchGenreResults.isEmpty &&
+        _bookDockSearch.items.isEmpty) {
       final showBookRequestCta = _bookRequestsOn && !libProv.isPodcastLibrary;
       final showRmabCta = !showBookRequestCta && _rmabConfigured && !libProv.isPodcastLibrary;
       return CustomScrollView(
@@ -5102,6 +5120,8 @@ class LibraryScreenState extends State<LibraryScreen>
               TagResultTile(name: name, onTap: () => _applyTagFilter(name)),
         ),
       ],
+      if (_bookDockSearch.items.isNotEmpty)
+        BookDockSearchSection(search: _bookDockSearch, serverUrl: auth.serverUrl, token: auth.token),
       // ─── RMAB FOOTER (when results exist + RMAB configured) ───
       if (showPodcastLookup || ((_bookRequestsOn || _rmabConfigured) && !isPodcast)) ...[
         Padding(

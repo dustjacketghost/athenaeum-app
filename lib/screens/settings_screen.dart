@@ -11,6 +11,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart' show AudioPlayer;
 import '../providers/auth_provider.dart';
 import '../stacks/account/website_settings_screen.dart';
+import '../stacks/book_dock/book_dock_screen.dart';
+import '../stacks/book_dock/book_dock_waiting_builder.dart';
 import '../stacks/brand/stacks_brand.dart';
 import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
@@ -2387,6 +2389,19 @@ class SettingsScreenState extends State<SettingsScreen> {
                               }),
                         ),
                     ]),
+                  ),
+
+                // ── Book Dock (Athenaeum) ──
+                if (auth.isBookOrbit && (!isDesktopSettings || _desktopSection == 'General'))
+                  BookDockWaitingBuilder(
+                    builder: (context, count) => Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                      child: _inboxTile(cs, tt,
+                          icon: Icons.move_to_inbox_rounded,
+                          title: 'Book Dock',
+                          subtitle: bookDockWaitingText(count),
+                          onTap: () => BookDockScreen.open(context)),
+                    ),
                   ),
 
                 // ── Admin Controls ──
