@@ -161,7 +161,8 @@ class SceneSkip {
   final SceneCountdowns _countdowns = SceneCountdowns();
 
   final Set<String> _downloading = {};
-  ({String itemId, List<SkipRange> spans})? _keepHeard;
+  ({String itemId, List<SkipScene> scenes, Set<int> heard})? _keepHeard;
+  final Set<Future<int>> _placing = {};
 
   @visibleForTesting
   SceneListenCheck listenCheck = SceneListenCheck(canListen: _canListen, stillOn: SceneSkipSettings.enabled);
@@ -233,7 +234,7 @@ class SceneSkip {
         stillWanted: () => true,
       );
       if (status == null || status.scenes.isEmpty) return;
-      await listenCheck.check(itemId, status, () => _openListenBook(api, itemId, book.item, book.ebook));
+      await _placeAfter(itemId, listenCheck.check(itemId, status, () => _openListenBook(api, itemId, book.item, book.ebook)));
     } catch (e) {
       debugPrint('[scene_skip.listen_check] [fail] itemId=$itemId trigger=download '
           'durationMs=${DateTime.now().difference(started).inMilliseconds} '
@@ -325,11 +326,13 @@ class SceneSkip {
       debugPrint('[SceneSkip] $itemId: ${ranges.join(', ')}');
       _skipper = SceneSkipper(ranges);
       final keep = _keepHeard;
-      if (keep != null && keep.itemId == itemId) _skipper!.hearOverlapping(keep.spans);
+      if (keep != null && keep.itemId == itemId && sameScenes(keep.scenes, status.scenes)) {
+        _skipper!.hearScenes(keep.heard, placed);
+      }
       _keepHeard = null;
       _sub = AudioPlayerService().absolutePositionStream.listen(_onPosition);
       _report(itemId, generation, SceneSkipPhase.skipping, placed, status.scenes);
-      unawaited(listenThenPlace(api, itemId, generation, item, ebook, status));
+      unawaited(listenThenPlace(api, itemId, item, ebook, status));
     } catch (e) {
       debugPrint('[SceneSkip] $itemId: $e');
       if (attempt >= _maxRetries) return _report(itemId, generation, SceneSkipPhase.waiting);
@@ -374,7 +377,6 @@ class SceneSkip {
   Future<void> listenThenPlace(
     ApiService api,
     String itemId,
-    int generation,
     Map<String, dynamic> item,
     Map<String, dynamic> ebook,
     SceneSkipStatus status,
@@ -383,11 +385,7 @@ class SceneSkip {
     final after = shareThrough(player.position.inMilliseconds / 1000.0, player.totalDuration);
     final started = DateTime.now();
     try {
-      final pinned = await listenCheck.check(itemId, status, () => _openListenBook(api, itemId, item, ebook), after: after);
-      if (pinned > 0 && _current(itemId, generation)) {
-        _keepHeard = (itemId: itemId, spans: _skipper?.heardRanges ?? const []);
-        _restart();
-      }
+      await _placeAfter(itemId, listenCheck.check(itemId, status, () => _openListenBook(api, itemId, item, ebook), after: after));
     } catch (e) {
       debugPrint('[scene_skip.listen_check] [fail] itemId=$itemId trigger=play '
           'durationMs=${DateTime.now().difference(started).inMilliseconds} '
@@ -423,6 +421,29 @@ class SceneSkip {
       book.close();
       rethrow;
     }
+  }
+
+  /// Waits for a listening check [run] of [itemId], and places the scenes
+  /// again once if it pinned any while the book is playing, whichever of
+  /// playback or a download started it.
+  Future<void> _placeAfter(String itemId, Future<int> run) async {
+    if (!_placing.add(run)) return;
+    try {
+      if (await run > 0 && _checks.item == itemId) _placeAgain(itemId);
+    } finally {
+      _placing.remove(run);
+    }
+  }
+
+  /// Places the playing book's scenes again, keeping the ones the listener
+  /// chose to hear unskipped wherever they land.
+  void _placeAgain(String itemId) {
+    final now = playback.value;
+    final skipper = _skipper;
+    _keepHeard = now == null || skipper == null || now.itemId != itemId
+        ? null
+        : (itemId: itemId, scenes: now.scenes, heard: heardScenes(now.placed, skipper.heardRanges));
+    _restart();
   }
 
   /// Plays scene [scene] of the playing book [itemId] from its start, and

@@ -331,4 +331,17 @@ void main() {
     expect(again.onPosition(420, true), isNull);
     expect(again.onPosition(100, true), 0);
   });
+
+  test('a scene chosen to hear stays unskipped when it moves somewhere new', () {
+    const before = [SkipRange(100, 200), null, SkipRange(400, 450)];
+    final old = SceneSkipper(const [SkipRange(100, 200), SkipRange(400, 450)])..hear(0);
+    final heard = heardScenes(before, old.heardRanges);
+    expect(heard, {0});
+
+    const after = [SkipRange(900, 960), SkipRange(1200, 1250), SkipRange(400, 450)];
+    final again = SceneSkipper(mergeSkipRanges(after))..hearScenes({...heard, 7}, after);
+    expect(again.onPosition(920, true), isNull);
+    expect(again.onPosition(150, true), isNull);
+    expect(again.onPosition(410, true), isNotNull);
+  });
 }

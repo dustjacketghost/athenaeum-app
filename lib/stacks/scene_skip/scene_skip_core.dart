@@ -361,6 +361,13 @@ class SceneSkipper {
     }
   }
 
+  /// Leaves unskipped the ranges that hold any scene in [scenes], each placed
+  /// at its index in [placed].
+  void hearScenes(Set<int> scenes, List<SkipRange?> placed) => hearOverlapping([
+        for (final i in scenes)
+          if (i < placed.length && placed[i] != null) placed[i]!,
+      ]);
+
   /// The index of the range that holds [seconds], or null.
   int? rangeAt(double seconds) {
     final i = ranges.indexWhere((r) => seconds >= r.start && seconds < r.end);
@@ -492,6 +499,13 @@ class SceneSkipPlayback {
   /// [placed], when it was worked out from [shown], the scenes a list shows.
   List<SkipRange?>? placedFor(List<SkipScene> shown) => sameScenes(scenes, shown) ? placed : null;
 }
+
+/// The scenes, by their index in [placed], that one of the [heard] ranges
+/// holds, so a choice to hear them can follow them to a new place.
+Set<int> heardScenes(List<SkipRange?> placed, List<SkipRange> heard) => {
+      for (var i = 0; i < placed.length; i++)
+        if (placed[i] != null && heard.any((h) => h.start < placed[i]!.end && placed[i]!.start < h.end)) i,
+    };
 
 /// Whether two scans' scenes are the same, in the same order.
 bool sameScenes(List<SkipScene> a, List<SkipScene> b) {

@@ -12,6 +12,17 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _Pins extends SceneListenCheck {
+  _Pins() : super(canListen: (_) async => true, stillOn: () async => true);
+  final List<String> asked = [];
+
+  @override
+  Future<int> check(String itemId, SceneSkipStatus status, Future<ListenBook?> Function() open, {double after = 0}) {
+    asked.add(itemId);
+    return Future.value(2);
+  }
+}
+
 class _SignedIn extends AuthProvider {
   _SignedIn(this.api);
   final ApiService api;
@@ -87,6 +98,16 @@ void main() {
     expect(checked, ['42']);
   });
 
+  testWidgets('a download that pins scene ends leaves a book that is not playing alone', (tester) async {
+    SharedPreferences.setMockInitialValues({SceneSkipSettings.key: true});
+    final pins = _Pins();
+    SceneSkip.instance.listenCheck = pins;
+    await signIn(tester, epubBook());
+    await tester.runAsync(() => SceneSkip.instance.getReady('42'));
+    expect(pins.asked, ['42']);
+    expect(SceneSkip.instance.playback.value, isNull);
+  });
+
   testWidgets('nothing to check without the setting, an EPUB, or scenes', (tester) async {
     SharedPreferences.setMockInitialValues({SceneSkipSettings.key: false});
     await signIn(tester, epubBook());
@@ -121,7 +142,6 @@ void main() {
     await tester.runAsync(() => SceneSkip.instance.listenThenPlace(
           api,
           '42',
-          0,
           epubBook(),
           epubBook()['media']['ebookFile'] as Map<String, dynamic>,
           SceneSkipStatus.fromJson(_status),
@@ -132,7 +152,6 @@ void main() {
     await tester.runAsync(() => SceneSkip.instance.listenThenPlace(
           api,
           '42',
-          0,
           epubBook(),
           epubBook()['media']['ebookFile'] as Map<String, dynamic>,
           SceneSkipStatus.fromJson(_status),
