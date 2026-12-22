@@ -1,13 +1,8 @@
 // Athenaeum: the Menu tab of Home's Customize sheet.
 
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
 
-import '../../providers/auth_provider.dart';
-import 'dashboard_view.dart' show stacksHomeScope;
 import 'home_menu_prefs.dart';
 import 'widget_customize.dart' show StacksCustomizeRow;
 
@@ -21,14 +16,6 @@ class HomeMenuCustomizeList extends StatefulWidget {
 }
 
 class _HomeMenuCustomizeListState extends State<HomeMenuCustomizeList> {
-  @override
-  void initState() {
-    super.initState();
-    final auth = context.read<AuthProvider?>();
-    final scope = auth == null ? null : stacksHomeScope(auth);
-    if (scope != null) unawaited(widget.draft.prefs.load(scope));
-  }
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: widget.draft.prefs,

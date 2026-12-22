@@ -40,8 +40,8 @@ class _HeaderNotificationBellState extends State<HeaderNotificationBell> {
   Future<void> _ask(ApiService api) async {
     final has = await api.hasServerNotifications();
     if (mounted && identical(api, _api) && has != _has) setState(() => _has = has);
-    // Another tab's bell may have asked already.
-    if (has && BookOrbitNotificationSocket.instance.unreadFor(api) == null) await _count(api);
+    final feed = BookOrbitNotificationSocket.instance;
+    if (has && !(feed.isConnected && feed.unreadFor(api) != null)) await _count(api);
   }
 
   /// The live feed keeps the count, but it may be down or not up yet.

@@ -24,6 +24,10 @@ class _Auth extends AuthProvider {
   ApiService? get apiService => api;
   @override
   bool get isBookOrbit => true;
+  @override
+  String? get serverUrl => 'http://orbit.test';
+  @override
+  String? get username => 'ann';
 }
 
 class _Library extends LibraryProvider {
@@ -119,7 +123,7 @@ void main() {
   });
 
   test('offline it keeps only what works without the server', () {
-    List<HomeMenuEntry> entries({required bool offline, bool downloads = true}) => homeMenuEntries(
+    List<HomeMenuEntry> entries({required bool offline, bool downloads = true, bool achievements = true}) => homeMenuEntries(
           chosen: HomeMenuEntry.values,
           website: true,
           offline: offline,
@@ -127,11 +131,13 @@ void main() {
           severalLibraries: true,
           canRequest: true,
           newReleases: true,
+          achievements: achievements,
           downloads: downloads,
         );
     expect(entries(offline: false), HomeMenuEntry.values);
     expect(entries(offline: true), [HomeMenuEntry.library, HomeMenuEntry.downloads, HomeMenuEntry.bookmarks]);
     expect(entries(offline: false, downloads: false), isNot(contains(HomeMenuEntry.goOffline)));
+    expect(entries(offline: false, achievements: false), isNot(contains(HomeMenuEntry.achievements)));
   });
 
   testWidgets('offline there is nothing to customize, unless the menu would be empty', (tester) async {
@@ -188,6 +194,32 @@ void main() {
     await tester.tap(find.byKey(const Key('customize-tab-2')));
     await tester.pump();
     expect(find.byType(HomeMenuCustomizeList), findsOneWidget);
+  });
+
+  testWidgets('Reset from another tab is kept for the account, without the menu opened first', (tester) async {
+    const key = 'stacks_home_menu_http://orbit.test|ann';
+    SharedPreferences.setMockInitialValues({key: '{"order":["downloads"],"hidden":["library"]}'});
+    await prefs.load('someone|else');
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AuthProvider>(create: (_) => _Auth(_Server().api)),
+        ChangeNotifierProvider<LibraryProvider>(create: (_) => _Library(['Shelf'])),
+      ],
+      child: const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: HomeCustomizeSheet()),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(prefs.order.first, HomeMenuEntry.downloads);
+    await tester.tap(find.text('Reset'));
+    await tester.pump();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    final saved = decodeHomeMenu((await SharedPreferences.getInstance()).getString(key));
+    expect(saved.order, HomeMenuEntry.values);
+    expect(saved.hidden, HomeMenuEntry.defaultHidden);
   });
 
   testWidgets('the Menu tab hides, reorders and resets, and keeps nothing until saved', (tester) async {

@@ -29,12 +29,14 @@ class HomeMenuStatus extends ChangeNotifier {
   ApiService? _api;
   bool canRequest = false;
   bool newReleases = false;
+  bool achievements = true;
   int? openRequests;
 
   Future<void> follow(ApiService? api) async {
     if (identical(api, _api)) return;
     _api = api;
     canRequest = newReleases = false;
+    achievements = true;
     openRequests = null;
     await _askAccess(api);
   }
@@ -52,10 +54,17 @@ class HomeMenuStatus extends ChangeNotifier {
 
   Future<void> _askAccess(ApiService? api) async {
     if (api is! BookOrbitApiService) return;
-    final (requests, releases) = await (api.bookRequestAccess(), api.stacksNewReleasesAvailable()).wait;
+    // Off by default in the menu, so mostly not worth a question.
+    final wantsAchievements = HomeMenuPrefs.instance.visible.contains(HomeMenuEntry.achievements);
+    final (requests, releases, awards) = await (
+      api.bookRequestAccess(),
+      api.stacksNewReleasesAvailable(),
+      wantsAchievements ? api.achievementsEnabled() : Future.value(null),
+    ).wait;
     if (!identical(api, _api)) return;
     canRequest = requests.canRequest;
     newReleases = releases;
+    achievements = awards != false;
     _changed();
   }
 
@@ -80,6 +89,7 @@ List<HomeMenuEntry> homeMenuEntries({
   required bool severalLibraries,
   required bool canRequest,
   required bool newReleases,
+  required bool achievements,
   required bool downloads,
 }) =>
     [
@@ -91,7 +101,8 @@ List<HomeMenuEntry> homeMenuEntries({
           HomeMenuEntry.pickForMe => website && !offline && !podcasts,
           HomeMenuEntry.downloads => downloads,
           HomeMenuEntry.bookmarks => true,
-          HomeMenuEntry.achievements || HomeMenuEntry.yearInReview => website && !offline,
+          HomeMenuEntry.achievements => achievements && website && !offline,
+          HomeMenuEntry.yearInReview => website && !offline,
           HomeMenuEntry.goOffline => downloads && !offline,
         })
           e,
@@ -241,6 +252,7 @@ class _HomeMenuCard extends StatelessWidget {
                       severalLibraries: several,
                       canRequest: status.canRequest,
                       newReleases: status.newReleases,
+                      achievements: status.achievements,
                       downloads: !AppPlatform.lacksDownloads,
                     );
                     return Column(mainAxisSize: MainAxisSize.min, children: [

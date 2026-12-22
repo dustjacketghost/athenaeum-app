@@ -5,6 +5,7 @@ import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
 import 'adaptive_modal.dart';
 import 'section_labels.dart';
+import '../stacks/home/dashboard_view.dart' show stacksHomeScope;
 import '../stacks/home/home_menu_customize.dart';
 import '../stacks/home/home_menu_prefs.dart';
 import '../stacks/home/widget_customize.dart';
@@ -61,6 +62,14 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
     'episodes-recently-added': Icons.podcasts_rounded,
     'downloaded-books': Icons.download_done_rounded,
   };
+
+  /// Reset and Done write the menu too, whichever tab is open.
+  @override
+  void initState() {
+    super.initState();
+    final scope = stacksHomeScope(context.read<AuthProvider>());
+    if (scope != null) _stacksMenu.prefs.load(scope);
+  }
 
   void _initSections(LibraryProvider lib) {
     if (_initialized) return;
