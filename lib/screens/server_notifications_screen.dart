@@ -226,6 +226,13 @@ class _ServerNotificationsScreenState extends State<ServerNotificationsScreen> {
     _failedToast();
   }
 
+  /// Counted here once everything is loaded, so it is right without the feed.
+  int get _unread {
+    final loaded = _items.where((n) => !n.read).length;
+    if (!_loading && _items.length >= _total) return loaded;
+    return BookOrbitNotificationSocket.instance.unreadFor(_api) ?? loaded;
+  }
+
   // Athenaeum: the page is drawn as an inbox with a filter pill.
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -234,7 +241,7 @@ class _ServerNotificationsScreenState extends State<ServerNotificationsScreen> {
           valueListenable: BookOrbitNotificationSocket.instance.unread,
           builder: (context, _, _) => NotificationInbox(
             items: _items,
-            unread: BookOrbitNotificationSocket.instance.unreadFor(_api) ?? _items.where((n) => !n.read).length,
+            unread: _unread,
             hasMore: _items.length < _total,
             loading: _loading,
             failed: _failed,

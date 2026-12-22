@@ -59,6 +59,9 @@ class _Api extends ApiService {
   }
 
   @override
+  Future<int?> unreadNotificationCount() async => all.where((n) => !n.read).length;
+
+  @override
   Future<bool> markNotificationRead(int id) async {
     calls.add('read $id');
     return true;
@@ -67,6 +70,7 @@ class _Api extends ApiService {
   @override
   Future<bool> markAllNotificationsRead() async {
     calls.add('read all');
+    all = [for (final n in all) n.copyWith(read: true)];
     return true;
   }
 
@@ -262,8 +266,16 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await _show(tester, _Api(_mixed), home: const Scaffold(body: Center(child: HeaderNotificationBell())));
+    expect(find.text('2'), findsOneWidget);
+
     await tester.tap(find.byType(NotificationBellIcon));
     await tester.pumpAndSettle();
     expect(find.byType(ServerNotificationsScreen), findsOneWidget);
+
+    await _pick(tester, 'Mark all read');
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationBellIcon), findsOneWidget);
+    expect(find.byType(Badge), findsNothing);
   });
 }

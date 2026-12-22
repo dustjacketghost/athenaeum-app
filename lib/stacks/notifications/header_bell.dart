@@ -5,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers/auth_provider.dart';
 import '../../screens/server_notifications_screen.dart';
 import '../../services/api_service.dart';
+import '../../services/bookorbit_notification_socket.dart';
 import 'notification_bell.dart';
 
 /// Athenaeum: the bell in Home's header, drawn like the other small buttons
@@ -34,6 +35,20 @@ class _HeaderNotificationBellState extends State<HeaderNotificationBell> {
   Future<void> _ask(ApiService api) async {
     final has = await api.hasServerNotifications();
     if (mounted && identical(api, _api) && has != _has) setState(() => _has = has);
+    if (has) await _count(api);
+  }
+
+  /// The live feed keeps the count, but it may be down or not up yet.
+  Future<void> _count(ApiService api) async {
+    final count = await api.unreadNotificationCount();
+    if (count == null || !mounted || !identical(api, _api)) return;
+    BookOrbitNotificationSocket.instance.unread.value = (api: api, count: count);
+  }
+
+  Future<void> _open() async {
+    final api = _api;
+    await ServerNotificationsScreen.open(context);
+    if (api != null) await _count(api);
   }
 
   @override
@@ -50,7 +65,7 @@ class _HeaderNotificationBellState extends State<HeaderNotificationBell> {
           shape: shape,
           child: InkWell(
             customBorder: shape,
-            onTap: () => ServerNotificationsScreen.open(context),
+            onTap: _open,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
               child: NotificationBellIcon(api: _api, size: 18),
