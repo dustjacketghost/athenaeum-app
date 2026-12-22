@@ -344,4 +344,28 @@ void main() {
     expect(again.onPosition(150, true), isNull);
     expect(again.onPosition(410, true), isNotNull);
   });
+
+  test('heard scenes are kept only for the same book and scan', () {
+    final scenes = [
+      const SkipScene(section: 1, start: 0, end: 10, endSection: 1, from: .1, to: .11),
+      const SkipScene(section: 2, start: 0, end: 10, endSection: 2, from: .2, to: .21),
+    ];
+    const placed = [SkipRange(100, 200), SkipRange(400, 450)];
+    final skipper = SceneSkipper(mergeSkipRanges(placed))..hear(1);
+    final now = SceneSkipPlayback('b1', SceneSkipPhase.skipping, placed, scenes);
+    expect(heardToKeep(null, skipper, 'b1'), isNull);
+    expect(heardToKeep(now, null, 'b1'), isNull);
+    expect(heardToKeep(now, skipper, 'b2'), isNull);
+    final kept = heardToKeep(now, skipper, 'b1');
+    expect(kept?.heard, {1});
+
+    const moved = [SkipRange(100, 200), SkipRange(800, 850)];
+    final other = SceneSkipper(mergeSkipRanges(moved))..hearKept(kept, 'b2', scenes, moved);
+    expect(other.onPosition(810, true), isNotNull);
+    final changed = SceneSkipper(mergeSkipRanges(moved))..hearKept(kept, 'b1', scenes.reversed.toList(), moved);
+    expect(changed.onPosition(810, true), isNotNull);
+    final again = SceneSkipper(mergeSkipRanges(moved))..hearKept(kept, 'b1', scenes, moved);
+    expect(again.onPosition(810, true), isNull);
+    expect(again.onPosition(150, true), isNotNull);
+  });
 }

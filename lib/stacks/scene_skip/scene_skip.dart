@@ -161,7 +161,7 @@ class SceneSkip {
   final SceneCountdowns _countdowns = SceneCountdowns();
 
   final Set<String> _downloading = {};
-  ({String itemId, List<SkipScene> scenes, Set<int> heard})? _keepHeard;
+  KeptHeard? _keepHeard;
   final Set<Future<int>> _placing = {};
 
   @visibleForTesting
@@ -325,10 +325,7 @@ class SceneSkip {
       if (ranges.isEmpty) return _report(itemId, generation, SceneSkipPhase.unplaced);
       debugPrint('[SceneSkip] $itemId: ${ranges.join(', ')}');
       _skipper = SceneSkipper(ranges);
-      final keep = _keepHeard;
-      if (keep != null && keep.itemId == itemId && sameScenes(keep.scenes, status.scenes)) {
-        _skipper!.hearScenes(keep.heard, placed);
-      }
+      _skipper!.hearKept(_keepHeard, itemId, status.scenes, placed);
       _keepHeard = null;
       _sub = AudioPlayerService().absolutePositionStream.listen(_onPosition);
       _report(itemId, generation, SceneSkipPhase.skipping, placed, status.scenes);
@@ -438,11 +435,7 @@ class SceneSkip {
   /// Places the playing book's scenes again, keeping the ones the listener
   /// chose to hear unskipped wherever they land.
   void _placeAgain(String itemId) {
-    final now = playback.value;
-    final skipper = _skipper;
-    _keepHeard = now == null || skipper == null || now.itemId != itemId
-        ? null
-        : (itemId: itemId, scenes: now.scenes, heard: heardScenes(now.placed, skipper.heardRanges));
+    _keepHeard = heardToKeep(playback.value, _skipper, itemId);
     _restart();
   }
 

@@ -368,6 +368,12 @@ class SceneSkipper {
           if (i < placed.length && placed[i] != null) placed[i]!,
       ]);
 
+  /// Leaves unskipped the scenes [kept] from [itemId]'s last placing, when
+  /// it was the same scan's [scenes], now placed at [placed].
+  void hearKept(KeptHeard? kept, String itemId, List<SkipScene> scenes, List<SkipRange?> placed) {
+    if (kept != null && kept.itemId == itemId && sameScenes(kept.scenes, scenes)) hearScenes(kept.heard, placed);
+  }
+
   /// The index of the range that holds [seconds], or null.
   int? rangeAt(double seconds) {
     final i = ranges.indexWhere((r) => seconds >= r.start && seconds < r.end);
@@ -506,6 +512,17 @@ Set<int> heardScenes(List<SkipRange?> placed, List<SkipRange> heard) => {
       for (var i = 0; i < placed.length; i++)
         if (placed[i] != null && heard.any((h) => h.start < placed[i]!.end && placed[i]!.start < h.end)) i,
     };
+
+/// The scenes of one scan the listener chose to hear, kept while they are
+/// placed again.
+typedef KeptHeard = ({String itemId, List<SkipScene> scenes, Set<int> heard});
+
+/// What to keep from [now] and its [skipper] before placing [itemId]'s
+/// scenes again; null when [now] is not that book.
+KeptHeard? heardToKeep(SceneSkipPlayback? now, SceneSkipper? skipper, String itemId) =>
+    now == null || skipper == null || now.itemId != itemId
+        ? null
+        : (itemId: itemId, scenes: now.scenes, heard: heardScenes(now.placed, skipper.heardRanges));
 
 /// Whether two scans' scenes are the same, in the same order.
 bool sameScenes(List<SkipScene> a, List<SkipScene> b) {
