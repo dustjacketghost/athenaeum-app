@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../l10n/app_localizations.dart';
 import '../../utils/read_status.dart';
 import '../../widgets/tints.dart';
+import '../rating/cover_rating_pill.dart' show RatingMemory;
 import '../taxonomy/age_groups.dart';
 import '../taxonomy/taxonomy_widgets.dart';
 import 'filter_data.dart';
@@ -538,7 +539,8 @@ class _FilterTextValueState extends State<FilterTextValue> {
 
 /// A number filter: quick picks where a field has them (page counts,
 /// metadata score), the rating site for community ratings, then the value,
-/// with a second box for "between". File sizes are typed in MB.
+/// with a second box for "between". File sizes are typed in MB, site ratings
+/// on the reader's rating scale.
 class FilterNumberValue extends StatefulWidget {
   const FilterNumberValue({super.key, required this.rule, required this.onChanged});
   final Map<String, dynamic> rule;
@@ -562,6 +564,7 @@ class _FilterNumberValueState extends State<FilterNumberValue> {
   String _shown(Object? v) {
     if (v is! num) return v is String ? v : '';
     if (_fileSize) return '${(v / bytesPerMib * 100).round() / 100}';
+    if (_field == 'communityRating') return siteRatingText(v);
     if (_field == 'cawpileScore') return v.toStringAsFixed(1);
     return '$v';
   }
@@ -570,6 +573,7 @@ class _FilterNumberValueState extends State<FilterNumberValue> {
     final n = num.tryParse(text.trim());
     if (n == null || !n.isFinite) return null;
     if (!cawpileValueOk(_field, n)) return null;
+    if (_field == 'communityRating') return siteRatingStars(n);
     return _fileSize ? (n * bytesPerMib).round() : n;
   }
 
@@ -589,7 +593,11 @@ class _FilterNumberValueState extends State<FilterNumberValue> {
     final cs = Theme.of(context).colorScheme;
     final presets = numberPresets[_field] ?? const [];
     final between = rule['operator'] == 'between';
-    final suffix = _fileSize ? 'MB' : null;
+    final suffix = _fileSize
+        ? 'MB'
+        : _field == 'communityRating'
+            ? '/${RatingMemory.scale.value.max}'
+            : null;
     return ListView(
       key: ValueKey('number-${rule['operator']}-$_picks'),
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),

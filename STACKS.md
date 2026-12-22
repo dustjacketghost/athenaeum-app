@@ -409,6 +409,12 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   Chapters and Details tabs. Settings > Appearance > Book page layout picks
   Poster, Tabs or Classic. Code in `lib/stacks/book_page/poster_book_page.dart`;
   the sheet's `actionItems` feed both Absorb's tile rows and the toolbar.
+- **Site ratings on your scale** (2026-12-22). Sites rate out of 5; with the
+  website's Rating scale on 10 points, the web average, each site's chip and
+  the Community Rating filter (Library filters and smart scopes) read out of
+  10, like your own rating. Saved ratings and filters stay out of 5
+  (`RatingScale.site` in `lib/stacks/rating/personal_rating.dart`,
+  `siteRatingStars` in `lib/stacks/filters/filter_fields.dart`).
 
 ## Installing on a phone
 

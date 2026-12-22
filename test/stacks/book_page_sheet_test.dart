@@ -8,6 +8,7 @@ import 'package:absorb/services/api_service.dart';
 import 'package:absorb/stacks/book_page/book_page_layout.dart';
 import 'package:absorb/stacks/book_page/poster_book_page.dart';
 import 'package:absorb/stacks/book_page/tabbed_book_page.dart';
+import 'package:absorb/stacks/rating/cover_rating_pill.dart' show RatingMemory;
 import 'package:absorb/widgets/action_pill.dart';
 import 'package:absorb/widgets/book_detail_sheet.dart';
 import 'package:flutter/material.dart';
@@ -109,7 +110,8 @@ final _answers = <String, Object>{
   },
 };
 
-Future<void> openBook(WidgetTester tester, {bool withItem = true, String? savedCover}) async {
+Future<void> openBook(WidgetTester tester,
+    {bool withItem = true, String? savedCover, List<Map<String, dynamic>>? siteRatings}) async {
   tester.view.physicalSize = const Size(412 * 3, 1400 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -144,7 +146,12 @@ Future<void> openBook(WidgetTester tester, {bool withItem = true, String? savedC
       })),
     ),
   ));
-  showBookDetailSheet(ctx, '42', item: withItem ? book() : null);
+  showBookDetailSheet(ctx, '42', item: withItem
+      ? {
+          ...book(),
+          if (siteRatings != null) 'bookOrbit': {'providerIds': const {}, 'communityRatings': siteRatings},
+        }
+      : null);
   for (var i = 0; i < 10; i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
     await tester.pump(const Duration(milliseconds: 200));
@@ -248,6 +255,26 @@ void main() {
     await settle(tester);
     await tester.ensureVisible(find.text('Lantern House', skipOffstage: false));
     expect(find.text('Lantern House'), findsOneWidget);
+
+    await close(tester);
+  });
+
+  testWidgets('site ratings read out of 10 beside a rating out of 10', (tester) async {
+    BookPageLayoutPrefs.reset();
+    addTearDown(RatingMemory.reset);
+    // Made-up sites, which have no logo to download.
+    await openBook(tester, siteRatings: [
+      {'provider': 'onesite', 'rating': 4.0, 'ratingCount': 120},
+      {'provider': 'twosite', 'rating': 4.2, 'ratingCount': null},
+    ]);
+
+    expect(find.text('8.2'), findsOneWidget);
+    expect(find.text('/10'), findsNWidgets(2));
+    await tester.tap(find.byKey(const ValueKey('book-ratings-web')));
+    await settle(tester);
+    expect(find.text('8'), findsOneWidget);
+    expect(find.text('8.4'), findsOneWidget);
+    expect(find.byTooltip('twosite 8.4/10'), findsOneWidget);
 
     await close(tester);
   });
