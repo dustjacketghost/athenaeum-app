@@ -31,7 +31,6 @@ import '../services/update_checker_service.dart';
 import '../services/window_backdrop.dart';
 import '../services/audiobookshelf_update_service.dart';
 import '../widgets/adaptive_modal.dart';
-import '../widgets/update_dialog.dart';
 import '../widgets/nav_hold_options.dart';
 import '../widgets/now_playing_text_sheet.dart';
 import '../screens/admin_screen.dart';
@@ -49,6 +48,8 @@ import '../stacks/notifications/notification_bell.dart';
 import '../stacks/releases/new_releases_screen.dart';
 import '../stacks/releases/new_releases_hold.dart';
 import '../stacks/status/cover_status_badge.dart';
+import '../stacks/updates/update_box.dart';
+import '../stacks/updates/update_notice.dart';
 import '../screens/downloads_screen.dart';
 import '../screens/bookmarks_screen.dart';
 import '../screens/backup_sync_screen.dart';
@@ -2349,18 +2350,20 @@ class SettingsScreenState extends State<SettingsScreen> {
                     child: Row(children: [
                       if (_boNotificationsOn)
                         Expanded(
-                          child: ValueListenableBuilder(
-                            valueListenable: BookOrbitNotificationSocket.instance.unread,
-                            builder: (context, _, _) {
-                              final unread =
+                          child: ListenableBuilder(
+                            listenable: Listenable.merge(
+                                [BookOrbitNotificationSocket.instance.unread, UpdateNotice.instance]),
+                            builder: (context, _) {
+                              final fromServer =
                                   BookOrbitNotificationSocket.instance.unreadFor(auth.apiService) ?? _boUnread;
+                              final unread = fromServer == null ? null : fromServer + UpdateNotice.instance.unread;
                               return _inboxTile(cs, tt,
                                   icon: Icons.notifications_rounded,
                                   title: l.notifications,
                                   subtitle: unread == null ? '' : l.boNotificationsUnread(unread),
                                   dot: (unread ?? 0) > 0,
                                   leading: NotificationBellIcon(
-                                      api: auth.apiService, fallbackCount: unread, showCount: false, size: 22),
+                                      api: auth.apiService, fallbackCount: fromServer, showCount: false, size: 22),
                                   onTap: () async {
                                     await ServerNotificationsScreen.open(context);
                                     if (mounted) _loadBookOrbitInbox();
@@ -2853,7 +2856,7 @@ class SettingsScreenState extends State<SettingsScreen> {
           icon: Icons.check_circle_outline_rounded);
       return;
     }
-    await UpdateDialog.show(context, info);
+    await showUpdateBox(context, info);
   }
 
   /// What the phone lists under its sections, for the foot of the desktop

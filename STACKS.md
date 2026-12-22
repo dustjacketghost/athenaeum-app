@@ -278,6 +278,15 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   `GET/POST /books/:id/scene-skip`).
 - **Updates come from this repo.** The in-app updater and the "what's new"
   link read this repo's GitHub releases.
+- **Update check on every open** (2026-12-22). Absorb looks for an update at
+  most every 12 hours and shows a pop-up. Here every open looks, unless GitHub
+  answered in the last 5 minutes, and a check without an answer doesn't count
+  (`update_checker_service.dart`). A new version wiggles Home's bell with an
+  "Update ready" bubble under it, once per version and only when the bell can be
+  seen; it counts on the bell and stays on top of the notification page until
+  installed or swiped away (`lib/stacks/updates/`). Settings > Check for update
+  and the download use a box drawn like Home's cards, so Absorb's
+  `update_dialog.dart` is no longer used.
 - **Build and release.** `.github/workflows/stacks.yml` builds every pull
   request and publishes a signed release for every push to `main`, keeping the
   newest 10 releases and deleting older ones (2026-12-11).

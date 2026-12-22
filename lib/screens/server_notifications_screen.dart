@@ -13,6 +13,7 @@ import '../services/bookorbit_notification_socket.dart';
 import '../services/server_notifications.dart';
 import '../stacks/notifications/achievement_notes.dart';
 import '../stacks/notifications/notification_inbox.dart';
+import '../stacks/updates/update_notice.dart';
 import '../widgets/book_detail_sheet.dart' show showBookDetailSheet;
 import '../widgets/overlay_toast.dart';
 import 'achievements_screen.dart';
@@ -184,6 +185,7 @@ class _ServerNotificationsScreenState extends State<ServerNotificationsScreen> {
   Future<void> _markAllRead() async {
     final api = _api;
     if (api == null) return;
+    unawaited(UpdateNotice.instance.markRead());
     final before = _items;
     setState(() => _items = [for (final i in _items) i.copyWith(read: true)]);
     if (await api.markAllNotificationsRead()) return;
@@ -212,6 +214,7 @@ class _ServerNotificationsScreenState extends State<ServerNotificationsScreen> {
       ),
     );
     if (ok != true || !mounted) return;
+    unawaited(UpdateNotice.instance.dismiss());
     final before = (_items, _total);
     setState(() {
       _items = [];
@@ -237,11 +240,11 @@ class _ServerNotificationsScreenState extends State<ServerNotificationsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        body: ValueListenableBuilder(
-          valueListenable: BookOrbitNotificationSocket.instance.unread,
-          builder: (context, _, _) => NotificationInbox(
+        body: ListenableBuilder(
+          listenable: Listenable.merge([BookOrbitNotificationSocket.instance.unread, UpdateNotice.instance]),
+          builder: (context, _) => NotificationInbox(
             items: _items,
-            unread: _unread,
+            unread: _unread + UpdateNotice.instance.unread,
             hasMore: _items.length < _total,
             loading: _loading,
             failed: _failed,
