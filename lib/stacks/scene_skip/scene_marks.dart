@@ -121,7 +121,7 @@ class SceneCountdownCover extends StatelessWidget {
                       icon: SiteIcons.headphones,
                       accent: accent,
                       onPressed: _undoSkip,
-                      drain: sceneUndoWindow,
+                      drain: SceneSkip.instance.undoLeft,
                     )
                   : const SizedBox.shrink(),
             ),
@@ -141,7 +141,8 @@ class SceneCountdownCover extends StatelessWidget {
 }
 
 /// A pill low on the cover: Skip scene while a heard scene plays, Undo skip
-/// just after a skip. [drain] runs a line down along its bottom for that long.
+/// just after a skip. [drain] runs a line down along its bottom for that long,
+/// starting from its share of [sceneUndoWindow].
 class _CoverPill extends StatelessWidget {
   const _CoverPill({
     super.key,
@@ -189,7 +190,7 @@ class _CoverPill extends StatelessWidget {
                 bottom: 3,
                 child: IgnorePointer(
                   child: TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 1, end: 0),
+                    tween: Tween(begin: (time.inMilliseconds / sceneUndoWindow.inMilliseconds).clamp(0.0, 1.0), end: 0),
                     duration: time,
                     builder: (context, left, _) => LinearProgressIndicator(
                       value: left,

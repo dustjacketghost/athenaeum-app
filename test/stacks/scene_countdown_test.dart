@@ -113,6 +113,7 @@ void main() {
       expect(c.skipHeard('b1', null), isNull);
       expect(c.skipHeard('b1', skipper)?.end, ranges[0].end);
       expect(c.hearing.value, isNull);
+      expect(c.skipped.value, (itemId: 'b1', index: 0));
       expect(c.skipHeard('b1', skipper), isNull);
       c.at(skipper, 'b1', 150, 1, true);
       c.clear();
@@ -138,8 +139,11 @@ void main() {
     testWidgets('a skip can be undone for a while, then not', (tester) async {
       final c = SceneCountdowns();
       final skipper = SceneSkipper(ranges);
+      expect(c.undoLeft, Duration.zero);
       c.justSkipped('b1', 1);
       expect(c.skipped.value, (itemId: 'b1', index: 1));
+      expect(c.undoLeft, greaterThan(sceneUndoWindow - const Duration(seconds: 2)));
+      expect(c.undoLeft, lessThanOrEqualTo(sceneUndoWindow));
       expect(c.undoSkip('b2', skipper), isNull);
       expect(c.undoSkip('b1', null), isNull);
       expect(c.undoSkip('b1', skipper)?.start, 400);
@@ -156,6 +160,7 @@ void main() {
       c.justSkipped('b1', 0);
       c.clear();
       expect(c.skipped.value, isNull);
+      expect(c.undoLeft, Duration.zero);
     });
 
     testWidgets('the cover shows Undo skip only for its book', (tester) async {
@@ -199,6 +204,9 @@ void main() {
       expect(c.skipNow('b1', null), isNull);
       expect(c.skipNow('b1', skipper)?.end, 450);
       expect(c.showing.value, isNull);
+      expect(c.skipped.value, (itemId: 'b1', index: 1));
+      expect(c.undoSkip('b1', skipper)?.start, 400);
+      expect(skipper.onPosition(420, true), isNull);
       expect(c.skipNow('b1', skipper), isNull);
     });
 

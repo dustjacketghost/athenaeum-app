@@ -162,6 +162,9 @@ class SceneSkip {
 
   /// The scene just skipped in the playing book, while it can be undone.
   ValueNotifier<HeardScene?> get skipped => _countdowns.skipped;
+
+  /// How long the skip in [skipped] can still be undone.
+  Duration get undoLeft => _countdowns.undoLeft;
   final SceneCountdowns _countdowns = SceneCountdowns();
 
   final Set<String> _downloading = {};

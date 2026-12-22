@@ -441,6 +441,15 @@ class SceneCountdowns {
   final ValueNotifier<HeardScene?> skipped = ValueNotifier(null);
   final Set<int> _warned = {};
   Timer? _undoTimer;
+  DateTime? _undoEnds;
+
+  /// How much of [sceneUndoWindow] is left to undo the skip, or zero.
+  Duration get undoLeft {
+    final ends = _undoEnds;
+    if (ends == null) return Duration.zero;
+    final left = ends.difference(DateTime.now());
+    return left.isNegative ? Duration.zero : left;
+  }
 
   void clear() {
     showing.value = null;
@@ -453,6 +462,7 @@ class SceneCountdowns {
   /// [sceneUndoWindow].
   void justSkipped(String itemId, int index) {
     _undoTimer?.cancel();
+    _undoEnds = DateTime.now().add(sceneUndoWindow);
     skipped.value = (itemId: itemId, index: index);
     _undoTimer = Timer(sceneUndoWindow, _forgetSkip);
   }
@@ -470,6 +480,7 @@ class SceneCountdowns {
   void _forgetSkip() {
     _undoTimer?.cancel();
     _undoTimer = null;
+    _undoEnds = null;
     skipped.value = null;
   }
 
@@ -485,20 +496,23 @@ class SceneCountdowns {
     return true;
   }
 
-  /// Skip now: the range to jump past for [itemId]'s countdown, or null.
+  /// Skip now: the range to jump past for [itemId]'s countdown, or null. The
+  /// skip can be undone like an automatic one.
   SkipRange? skipNow(String itemId, SceneSkipper? skipper) {
     final c = showing.value;
     if (c == null || c.itemId != itemId || skipper == null || c.index >= skipper.ranges.length) return null;
     showing.value = null;
+    justSkipped(itemId, c.index);
     return skipper.ranges[c.index];
   }
 
   /// Skip scene: the range of [itemId]'s heard scene playing now, to jump
-  /// past, or null.
+  /// past, or null. The skip can be undone like an automatic one.
   SkipRange? skipHeard(String itemId, SceneSkipper? skipper) {
     final h = hearing.value;
     if (h == null || h.itemId != itemId || skipper == null || h.index >= skipper.ranges.length) return null;
     hearing.value = null;
+    justSkipped(itemId, h.index);
     return skipper.ranges[h.index];
   }
 
