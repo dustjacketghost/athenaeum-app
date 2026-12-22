@@ -5,8 +5,11 @@ import 'package:intl/intl.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../services/server_notifications.dart';
+import '../../services/update_checker_service.dart' show UpdateInfo;
 import '../../widgets/absorb_page_header.dart';
 import '../../widgets/expressive.dart';
+import '../updates/update_box.dart';
+import '../updates/update_notice.dart';
 import 'notification_filters.dart';
 
 /// Athenaeum: the notification page as an inbox. Flat rows with one line of
@@ -133,6 +136,12 @@ class _NotificationInboxState extends State<NotificationInbox> {
         if (_shows(n)) n,
     ];
     final searching = widget.hasMore && !_stalled;
+    final update = switch (_filter) {
+      NotificationFilter.all => UpdateNotice.instance.info,
+      NotificationFilter.unread when !UpdateNotice.instance.read => UpdateNotice.instance.info,
+      _ => null,
+    };
+    final top = update == null ? 0 : 1;
 
     return SafeArea(
       child: Stack(children: [
@@ -146,16 +155,18 @@ class _NotificationInboxState extends State<NotificationInbox> {
                 _stalled = false;
                 return widget.onRefresh();
               },
-              child: shown.isEmpty && !widget.loading && !searching
+              child: shown.isEmpty && update == null && !widget.loading && !searching
                   ? _empty(cs, l)
                   : ListView.separated(
                       controller: _scroll,
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.only(bottom: 88),
-                      itemCount: shown.length + (searching && !widget.loading ? 1 : 0),
+                      itemCount: top + shown.length + (searching && !widget.loading ? 1 : 0),
                       separatorBuilder: (_, _) =>
                           Divider(height: 1, indent: 72, color: cs.outlineVariant.withValues(alpha: 0.35)),
-                      itemBuilder: (context, i) {
+                      itemBuilder: (context, index) {
+                        if (index < top) return _updateRow(cs, update!);
+                        final i = index - top;
                         if (i >= shown.length) {
                           return const Padding(
                             padding: EdgeInsets.all(16),
@@ -168,12 +179,7 @@ class _NotificationInboxState extends State<NotificationInbox> {
                           key: ValueKey('notification-${n.id}'),
                           direction: DismissDirection.endToStart,
                           onDismissed: (_) => widget.onDismiss(n),
-                          background: Container(
-                            alignment: AlignmentDirectional.centerEnd,
-                            padding: const EdgeInsetsDirectional.only(end: 20),
-                            color: cs.errorContainer,
-                            child: Icon(Icons.delete_outline_rounded, color: cs.onErrorContainer),
-                          ),
+                          background: _swipeBackground(cs),
                           child: _InboxRow(
                             notification: n,
                             expanded: _expanded.contains(n.id),
@@ -194,6 +200,7 @@ class _NotificationInboxState extends State<NotificationInbox> {
             child: NotificationFilterPill(
               selected: _filter,
               unread: {
+                if (UpdateNotice.instance.unread > 0) NotificationFilter.unread,
                 for (final f in NotificationFilter.values)
                   if (f != NotificationFilter.all && widget.items.any((n) => !n.read && f.matches(n))) f,
               },
@@ -204,6 +211,38 @@ class _NotificationInboxState extends State<NotificationInbox> {
       ]),
     );
   }
+
+  Widget _swipeBackground(ColorScheme cs) => Container(
+        alignment: AlignmentDirectional.centerEnd,
+        padding: const EdgeInsetsDirectional.only(end: 20),
+        color: cs.errorContainer,
+        child: Icon(Icons.delete_outline_rounded, color: cs.onErrorContainer),
+      );
+
+  /// A new version of the app, above what the server sent until it is
+  /// installed or swiped away.
+  Widget _updateRow(ColorScheme cs, UpdateInfo info) => Dismissible(
+        key: ValueKey('update-${info.latestVersion}'),
+        direction: DismissDirection.endToStart,
+        onDismissed: (_) => UpdateNotice.instance.dismiss(),
+        background: _swipeBackground(cs),
+        child: _InboxRow(
+          notification: ServerNotification(
+            id: -1,
+            type: 'app_update',
+            title: 'Update ready',
+            message: '${describeVersion(info.latestVersion)}. Tap to install.',
+            read: UpdateNotice.instance.read,
+            updatedAt: info.publishedAt,
+          ),
+          icon: Icons.system_update_rounded,
+          expanded: false,
+          onTap: () {
+            UpdateNotice.instance.markRead();
+            installUpdate(context, info);
+          },
+        ),
+      );
 
   Widget _header(ColorScheme cs, AppLocalizations l) {
     Widget button(IconData icon, String tooltip, VoidCallback? onPressed) => IconButton(
@@ -237,7 +276,7 @@ class _NotificationInboxState extends State<NotificationInbox> {
         ),
         button(Icons.done_all_rounded, l.boNotificationsMarkAllRead,
             widget.unread > 0 || widget.items.any((n) => !n.read) ? widget.onMarkAllRead : null),
-        button(Icons.delete_sweep_rounded, l.boNotificationsClearAll, widget.items.isEmpty ? null : widget.onClearAll),
+        button(Icons.delete_sweep_rounded, l.boNotificationsClearAll, widget.items.isEmpty && UpdateNotice.instance.info == null ? null : widget.onClearAll),
         button(Icons.tune_rounded, l.boNotificationsSettings, widget.onSettings),
         button(Icons.close_rounded, MaterialLocalizations.of(context).closeButtonTooltip,
             () => Navigator.maybePop(context)),
@@ -291,15 +330,17 @@ String notificationAge(AppLocalizations l, DateTime? when, String locale, {DateT
 
 class _InboxRow extends StatelessWidget {
   final ServerNotification notification;
+  final IconData? icon;
   final bool expanded;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
+  final VoidCallback? onLongPress;
 
   const _InboxRow({
     required this.notification,
+    this.icon,
     required this.expanded,
     required this.onTap,
-    required this.onLongPress,
+    this.onLongPress,
   });
 
   @override
@@ -330,7 +371,7 @@ class _InboxRow extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(color: color.withValues(alpha: 0.16), shape: BoxShape.circle),
-                child: Icon(notificationIcon(n), size: 20, color: color),
+                child: Icon(icon ?? notificationIcon(n), size: 20, color: color),
               ),
               const SizedBox(width: 16),
               Expanded(

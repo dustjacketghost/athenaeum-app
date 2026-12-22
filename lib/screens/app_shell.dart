@@ -70,6 +70,7 @@ import '../widgets/nav_hold_options.dart';
 import '../stacks/notifications/notification_bell.dart';
 import '../stacks/rating/cover_rating_pill.dart';
 import '../stacks/releases/new_releases_hold.dart';
+import '../stacks/updates/update_notice.dart';
 import '../widgets/side_tabs.dart';
 import '../widgets/sleep_timer_sheet.dart';
 import '../l10n/app_localizations.dart';
@@ -100,7 +101,6 @@ import '../services/review_service.dart';
 import '../services/settings_sync_service.dart';
 import '../services/update_checker_service.dart';
 import '../services/watch_update_service.dart';
-import '../widgets/update_dialog.dart';
 import '../widgets/overlay_toast.dart';
 import '../widgets/tints.dart';
 import '../utils/app_platform.dart';
@@ -1014,7 +1014,8 @@ class _AppShellState extends State<AppShell>
     );
     if (!mounted) return;
     if (info != null) {
-      await UpdateDialog.show(context, info);
+      // Athenaeum: the bell and its bubble tell of an update, not a pop-up.
+      await UpdateNotice.instance.found(info);
       return;
     }
     final mismatch = await watch;

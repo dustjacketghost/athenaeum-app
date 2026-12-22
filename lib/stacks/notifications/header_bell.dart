@@ -6,11 +6,15 @@ import '../../providers/auth_provider.dart';
 import '../../screens/server_notifications_screen.dart';
 import '../../services/api_service.dart';
 import '../../services/bookorbit_notification_socket.dart';
+import '../updates/update_box.dart';
+import '../updates/update_bubble.dart';
+import '../updates/update_notice.dart';
 import 'notification_bell.dart';
 
 /// Athenaeum: the bell in Home's header, drawn like the other small buttons
 /// there. Opens the notification page, so it isn't only in Settings.
-/// Takes no room for an account without server notifications.
+/// Takes no room for an account without server notifications, unless there is
+/// an app update to tell of.
 class HeaderNotificationBell extends StatefulWidget {
   const HeaderNotificationBell({super.key});
 
@@ -46,14 +50,25 @@ class _HeaderNotificationBellState extends State<HeaderNotificationBell> {
   }
 
   Future<void> _open() async {
+    final update = UpdateNotice.instance.info;
+    if (!_has) {
+      if (update != null) await showUpdateBox(context, update);
+      return;
+    }
     final api = _api;
     await ServerNotificationsScreen.open(context);
     if (api != null) await _count(api);
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (!_has) return const SizedBox.shrink();
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: UpdateNotice.instance,
+        builder: (context, _) => _has || UpdateNotice.instance.info != null
+            ? UpdateBubble(child: _bell(context))
+            : const SizedBox.shrink(),
+      );
+
+  Widget _bell(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final shape = StadiumBorder(side: BorderSide(color: cs.onSurface.withValues(alpha: 0.08)));
     return Tooltip(
