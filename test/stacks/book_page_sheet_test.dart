@@ -67,6 +67,16 @@ Map<String, dynamic> book() => {
     };
 
 final _answers = <String, Object>{
+  '/api/v1/books/42/how-it-ends': {
+    'state': 'none',
+    'hasEbook': true,
+    'canWrite': true,
+    'progress': 0.4,
+    'sections': [
+      {'section': 1, 'title': 'High Water'},
+    ],
+    'stoppedIn': 1,
+  },
   '/api/v1/auth/me': {
     'id': 1,
     'settings': {'ratingScale': 'ten', 'cawpileRatings': true},
@@ -111,7 +121,7 @@ final _answers = <String, Object>{
 };
 
 Future<void> openBook(WidgetTester tester,
-    {bool withItem = true, String? savedCover, List<Map<String, dynamic>>? siteRatings}) async {
+    {bool withItem = true, String? savedCover, String? status, List<Map<String, dynamic>>? siteRatings}) async {
   tester.view.physicalSize = const Size(412 * 3, 1400 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -149,7 +159,11 @@ Future<void> openBook(WidgetTester tester,
   showBookDetailSheet(ctx, '42', item: withItem
       ? {
           ...book(),
-          if (siteRatings != null) 'bookOrbit': {'providerIds': const {}, 'communityRatings': siteRatings},
+          if (status != null || siteRatings != null)
+            'bookOrbit': {
+              if (status != null) 'readStatus': {'status': status},
+              if (siteRatings != null) ...{'providerIds': const {}, 'communityRatings': siteRatings},
+            },
         }
       : null);
   for (var i = 0; i < 10; i++) {
@@ -296,6 +310,19 @@ void main() {
 
     await close(tester);
     BookPageLayoutPrefs.reset();
+  });
+
+  testWidgets('an Abandoned book can tell how it ends, in every layout', (tester) async {
+    for (final layout in BookPageLayout.values) {
+      BookPageLayoutPrefs.reset(layout);
+      await openBook(tester, status: 'abandoned');
+      expect(find.byKey(const ValueKey('how-it-ends-card'), skipOffstage: false), findsOneWidget, reason: '$layout');
+      await close(tester);
+    }
+    BookPageLayoutPrefs.reset();
+    await openBook(tester, status: 'reading');
+    expect(find.byKey(const ValueKey('how-it-ends-card'), skipOffstage: false), findsNothing);
+    await close(tester);
   });
 
   testWidgets('opens as a slide-up sheet, also with only the book id', (tester) async {

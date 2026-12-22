@@ -19,6 +19,7 @@ import '../../widgets/absorbing_card.dart';
 import '../../widgets/adaptive_modal.dart';
 import '../../widgets/overlay_toast.dart';
 import '../site_icons.dart';
+import '../story/how_it_ends.dart';
 
 /// Each status's own color, the website's (Tailwind's violet-500, blue-500,
 /// amber-500, fuchsia-500, emerald-500, cyan-500, rose-400, zinc-500), so a
@@ -241,8 +242,8 @@ String? statusBeforeAbandon(String current) => switch (current) {
 
 /// What abandoning a book on the phone does besides the status: the book
 /// stops if it is playing here or casting, leaves Now Playing, and its
-/// download is deleted, with a toast that says what was done and undoes it
-/// when tapped. Made before the status is saved, so it still runs if the
+/// download is deleted. Then it asks whether to find out how the book ends,
+/// and a toast says what was done and undoes it when tapped. Made before the status is saved, so it still runs if the
 /// screen it came from has closed.
 class AbandonCleanup {
   final LibraryProvider lib;
@@ -301,9 +302,35 @@ class AbandonCleanup {
     }
     if (hadDownload) await downloads.deleteDownload(itemId, byUser: true);
 
-    final message = abandonedToastText(removed: wasListed, deleted: hadDownload);
-    if (message == null) return;
+    unawaited(_askThenTell(itemId, picks, wasListed: wasListed, hadDownload: hadDownload, download: download));
+  }
+
+  /// The question comes first: the toast would sit out of reach behind it.
+  Future<void> _askThenTell(
+    String itemId,
+    int picks, {
+    required bool wasListed,
+    required bool hadDownload,
+    DownloadInfo? download,
+  }) async {
     final api = this.api;
+    final bookId = int.tryParse(itemId);
+    // A status picked since, or another account signed in, makes both stale.
+    bool stillAbandoned() =>
+        ReadStatusMemory.accountKey() == account && ReadStatusMemory.picks(itemId, account: account) == picks;
+    if (api is BookOrbitApiService && bookId != null) {
+      await offerHowItEnds(
+        navigator,
+        BookOrbitHowItEndsClient(api),
+        bookId,
+        stillAbandoned: stillAbandoned,
+        coverUrl: lib.getCoverUrl(itemId),
+        coverHeaders: lib.mediaHeaders,
+      );
+    }
+
+    final message = abandonedToastText(removed: wasListed, deleted: hadDownload);
+    if (message == null || !stillAbandoned()) return;
     final back = previous;
     if (api == null || back == null) {
       showNavigatorOverlayToast(navigator, message, icon: SiteIcons.bookX);

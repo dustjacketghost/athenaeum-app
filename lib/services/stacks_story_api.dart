@@ -61,6 +61,21 @@ extension StacksStoryApi on BookOrbitApiService {
   /// `GET /books/:id/story-guide/content`: the whole guide, from this book or a linked edition.
   Future<Map<String, dynamic>> stacksStoryGuideContent(int bookId) =>
       _stacks(() async => await _boGet('/books/$bookId/story-guide/content') as Map<String, dynamic>);
+
+  /// `GET /books/:id/how-it-ends`: the summary of the unread rest of a book, or how far it has got.
+  Future<Map<String, dynamic>> stacksHowItEnds(int bookId) =>
+      _stacks(() async => await _boGet('/books/$bookId/how-it-ends') as Map<String, dynamic>);
+
+  /// What writing it from chapter [from] would cost, as `cost` in dollars. The
+  /// server opens the ebook for it, which can take a moment.
+  Future<Map<String, dynamic>> stacksHowItEndsEstimate(int bookId, {int? from}) => _stacks(() async =>
+      await _boGet('/books/$bookId/how-it-ends/estimate', {if (from != null) 'from': '$from'}, const Duration(minutes: 1))
+          as Map<String, dynamic>);
+
+  /// Starts writing it from chapter [from], or from where the reader stopped. Answers with the status.
+  Future<Map<String, dynamic>> stacksWriteHowItEnds(int bookId, {int? from}) => _stacks(() async =>
+      await _boPost('/books/$bookId/how-it-ends', {if (from != null) 'from': from}, const Duration(minutes: 1))
+          as Map<String, dynamic>);
 }
 
 /// Dawson's Stacks: reading help, the fork's route without App Attest.

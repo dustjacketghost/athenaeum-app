@@ -56,6 +56,7 @@ import '../stacks/rating/cawpile.dart';
 import '../stacks/rating/cawpile_widgets.dart';
 import '../stacks/status/reading_status.dart';
 import '../stacks/story/constellations_screen.dart';
+import '../stacks/story/how_it_ends.dart';
 import '../stacks/story/series_recap_card.dart';
 import '../stacks/story/story_client.dart';
 import '../stacks/story/story_guide_card.dart';
@@ -1785,6 +1786,14 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     ];
     final storied = bookOrbitOnline && auth.apiService is BookOrbitApiService && int.tryParse(widget.itemId) != null;
     final recap = <Widget>[
+      if (storied && readStatus == 'abandoned') ...[
+        const SizedBox(height: 16),
+        HowItEndsCard(
+          key: ValueKey('how-it-ends-${widget.itemId}'),
+          client: BookOrbitHowItEndsClient(auth.apiService as BookOrbitApiService),
+          bookId: int.parse(widget.itemId),
+        ),
+      ],
       if (storied) ...[
         const SizedBox(height: 16),
         SeriesRecapCard(

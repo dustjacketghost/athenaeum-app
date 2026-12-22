@@ -34,6 +34,7 @@ class FakeServer {
   bool failWrites = false;
   String status = 'on_hold';
   void Function()? beforeStatusSave;
+  Map<String, dynamic> howItEnds = {};
 
   late final api = BookOrbitApiService(
     baseUrl: 'http://orbit.test',
@@ -49,7 +50,9 @@ class FakeServer {
       }
       final body = req.url.path.endsWith('/books/7')
           ? {'id': 7, 'readStatus': {'status': status}}
-          : <String, dynamic>{};
+          : req.url.path.endsWith('/how-it-ends')
+              ? howItEnds
+              : <String, dynamic>{};
       return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
     }),
   );
@@ -180,6 +183,27 @@ void main() {
     expect(lib.isOnAbsorbingList('7'), isTrue);
     expect(find.text('status:reading'), findsOneWidget);
     expect(find.text('Back on Now Playing'), findsOneWidget);
+    await settleToasts(tester);
+  });
+
+  testWidgets('abandoning a started book asks about the ending, then offers the undo', (tester) async {
+    server.howItEnds = {'state': 'none', 'hasEbook': true, 'canWrite': true, 'progress': 0.4};
+    ReadStatusMemory.remember('7', 'reading');
+    await lib.addToAbsorbing('7');
+    await tester.pumpWidget(app(FakeAuth(server.api), lib, button()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('status:reading'));
+    await tester.pumpAndSettle();
+    await pick(tester, 'Abandoned');
+    await tester.pump();
+    expect(find.text('Want to know what happens?'), findsOneWidget);
+    expect(find.textContaining('Tap to undo'), findsNothing);
+    await tester.tap(find.text('Not Now'));
+    await tester.pumpAndSettle();
+    expect(server.calls, isNot(contains('POST /api/v1/books/7/how-it-ends')));
+    await tester.tap(find.text('Abandoned: removed from Now Playing. Tap to undo'));
+    await tester.pumpAndSettle();
+    expect(server.status, 'reading');
     await settleToasts(tester);
   });
 
