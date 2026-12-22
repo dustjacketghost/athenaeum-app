@@ -89,13 +89,63 @@ void main() {
       expect(find.byKey(const ValueKey('scene-countdown')), findsNothing);
 
       SceneSkip.instance.countdown.value = const SceneCountdown('b1', 0, 8);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('8'), findsOneWidget);
       expect(find.text('Skipping a scene'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('scene-countdown-play')));
       await tester.tap(find.byKey(const ValueKey('scene-countdown-skip')));
       await tester.pump();
+    });
+  });
+
+  group('SceneCountdownRing', () {
+    late double? left;
+    Widget ring({int seconds = 8, bool still = false}) => MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(disableAnimations: still),
+            child: SceneCountdownRing(seconds: seconds, left: () => left, accent: Colors.purple),
+          ),
+        );
+    double share(WidgetTester tester) => tester.widget<CircularProgressIndicator>(find.byType(CircularProgressIndicator)).value!;
+
+    testWidgets('glides with the exact time left, not in whole seconds', (tester) async {
+      left = 8;
+      await tester.pumpWidget(ring());
+      expect(share(tester), closeTo(0.8, 1e-9));
+      for (final next in [7.9, 7.4, 7.1]) {
+        left = next;
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(share(tester), closeTo(next / 10, 1e-9));
+      }
+    });
+
+    testWidgets('ignores a hair back, follows a real jump, and keeps its place once skipped', (tester) async {
+      left = 5;
+      await tester.pumpWidget(ring());
+      left = 5.1;
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(share(tester), closeTo(0.5, 1e-9));
+      left = 9;
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(share(tester), closeTo(0.9, 1e-9));
+      left = null;
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(share(tester), closeTo(0.9, 1e-9));
+    });
+
+    testWidgets('steps by whole seconds with animations off', (tester) async {
+      left = 7.4;
+      await tester.pumpWidget(ring(still: true));
+      expect(share(tester), closeTo(0.8, 1e-9));
+      await tester.pumpWidget(ring(seconds: 7, still: true));
+      expect(share(tester), closeTo(0.7, 1e-9));
+      expect(tester.binding.transientCallbackCount, 0);
+      await tester.pumpWidget(ring(seconds: 7));
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pumpWidget(ring(seconds: 7, still: true));
+      expect(share(tester), closeTo(0.7, 1e-9));
     });
   });
 
@@ -194,6 +244,19 @@ void main() {
       expect(c.at(skipper, 'b1', 95, 1, true), isTrue);
       expect(c.at(skipper, 'b1', 395, 1, true), isTrue);
       expect(c.at(skipper, 'b1', 92, 1, true), isFalse);
+    });
+
+    test('the exact time left follows the listening speed', () {
+      final c = SceneCountdowns();
+      final skipper = SceneSkipper(ranges);
+      expect(c.left('b1', skipper, 395, 1), isNull);
+      c.at(skipper, 'b1', 394, 1.5, true);
+      expect(c.left('b2', skipper, 394, 1.5), isNull);
+      expect(c.left('b1', null, 394, 1.5), isNull);
+      expect(c.left('b1', skipper, 394, 1.5), closeTo(4, 1e-9));
+      expect(c.left('b1', skipper, 396.25, 1.5), closeTo(2.5, 1e-9));
+      expect(c.left('b1', skipper, 396, 0), closeTo(4, 1e-9));
+      expect(c.left('b1', skipper, 401, 1.5), 0);
     });
 
     test('Skip now hands back the scene to jump past', () {

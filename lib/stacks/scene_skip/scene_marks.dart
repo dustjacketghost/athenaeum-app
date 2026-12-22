@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
+import '../../services/player_settings.dart';
 import '../site_icons.dart';
 import 'scene_skip.dart';
 
@@ -208,6 +210,78 @@ class _CoverPill extends StatelessWidget {
   }
 }
 
+/// The countdown's ring. It follows [left], the exact seconds left, on every
+/// frame, so it glides at any speed and holds still while paused. With
+/// animations off or in e-ink mode it steps with the whole [seconds] instead.
+class SceneCountdownRing extends StatefulWidget {
+  const SceneCountdownRing({super.key, required this.seconds, required this.left, required this.accent});
+
+  final int seconds;
+  final double? Function() left;
+  final Color accent;
+
+  @override
+  State<SceneCountdownRing> createState() => _SceneCountdownRingState();
+}
+
+class _SceneCountdownRingState extends State<SceneCountdownRing> with SingleTickerProviderStateMixin {
+  late final Ticker _ticker = createTicker(_follow);
+  late final ValueNotifier<double> _share = ValueNotifier(_shareOf(widget.left() ?? widget.seconds.toDouble()));
+
+  static double _shareOf(double seconds) => (seconds / sceneWarningLead).clamp(0.0, 1.0);
+
+  // Null once the scene is skipped: the ring keeps its place while it fades.
+  void _follow(Duration _) {
+    final left = widget.left();
+    if (left == null) return;
+    final share = _shareOf(left);
+    final back = share - _share.value;
+    // The player corrects its position by a hair now and then; only a real
+    // jump back refills the ring.
+    if (back <= 0 || back > 0.05) _share.value = share;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still = PlayerSettings.einkMode || MediaQuery.disableAnimationsOf(context);
+    if (still) {
+      _ticker.stop();
+      _share.value = _shareOf(widget.seconds.toDouble());
+    } else if (!_ticker.isActive) {
+      _ticker.start();
+    }
+  }
+
+  @override
+  void didUpdateWidget(SceneCountdownRing old) {
+    super.didUpdateWidget(old);
+    if (!_ticker.isActive) _share.value = _shareOf(widget.seconds.toDouble());
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _share.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: RepaintBoundary(
+          child: ValueListenableBuilder<double>(
+            valueListenable: _share,
+            builder: (context, share, _) => CircularProgressIndicator(
+              value: share,
+              strokeWidth: 7,
+              color: widget.accent,
+              backgroundColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.18),
+            ),
+          ),
+        ),
+      );
+}
+
 class _CountdownFace extends StatelessWidget {
   const _CountdownFace({super.key, required this.itemId, required this.seconds, required this.accent});
 
@@ -217,6 +291,7 @@ class _CountdownFace extends StatelessWidget {
 
   void _skipNow() => SceneSkip.instance.skipNow(itemId);
   void _letItPlay() => SceneSkip.instance.letItPlay(itemId);
+  double? _left() => SceneSkip.instance.countdownLeft(itemId);
 
   @override
   Widget build(BuildContext context) {
@@ -239,16 +314,7 @@ class _CountdownFace extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(end: seconds / sceneWarningLead),
-                    duration: const Duration(milliseconds: 400),
-                    builder: (context, value, _) => CircularProgressIndicator(
-                      value: value,
-                      strokeWidth: 7,
-                      color: accent,
-                      backgroundColor: cs.onSurface.withValues(alpha: 0.18),
-                    ),
-                  ),
+                  SceneCountdownRing(seconds: seconds, left: _left, accent: accent),
                   Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
