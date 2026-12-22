@@ -47,14 +47,18 @@ Future<void> rateEitherWay(
   String? heading,
   Color? accent,
 }) async {
-  var scoring = cawpileFirst;
-  while (context.mounted) {
-    final swap = scoring && cawpile != null
-        ? await showCawpileSheet(context, cawpile, color: accent, heading: heading, offerNumber: true)
-        : await askNumber();
-    if (!swap) return;
-    scoring = !scoring;
-  }
+  final swap = cawpileFirst && cawpile != null
+      ? await showCawpileSheet(context, cawpile, color: accent, heading: heading, offerNumber: true)
+      : await askNumber();
+  if (!swap || !context.mounted) return;
+  await rateEitherWay(
+    context,
+    cawpile: cawpile,
+    cawpileFirst: !cawpileFirst,
+    askNumber: askNumber,
+    heading: heading,
+    accent: accent,
+  );
 }
 
 /// The plain rating, with the way into CAWPILE under it while the book has
