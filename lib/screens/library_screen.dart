@@ -60,6 +60,8 @@ import '../widgets/new_list_flow.dart';
 import '../widgets/cover_glow.dart';
 import '../widgets/adaptive_modal.dart';
 import '../stacks/home/pick_for_me_button.dart';
+import '../stacks/filters/filter_rules.dart';
+import '../stacks/filters/filter_sheet_tab.dart';
 
 /// Responsive grid column count based on available width and the cover size
 /// setting; scales up on tablets/iPads.
@@ -242,6 +244,9 @@ enum LibraryFilter {
   // BookOrbit only: books with or without your personal rating.
   rated,
   notRated,
+  // Athenaeum, BookOrbit only: the filter panel's stacked rules, carried as
+  // the JSON of a rule group in the filter value.
+  rules,
 }
 
 extension LibraryFilterProgressValue on LibraryFilter {
@@ -359,6 +364,7 @@ String? buildLibraryFilterQuery(
     LibraryFilter.notRated => _encodedLibraryFilter('myRating', 'unrated'),
     LibraryFilter.missingMetadata when missingMetadata != null =>
       _encodedLibraryFilter('missing', missingMetadata.filterValue),
+    LibraryFilter.rules => rulesFilterQuery(filterValue),
     _ => null,
   };
 }
@@ -402,7 +408,8 @@ bool libraryFilterSupportedOnServer(LibraryFilter filter) {
   if (!ServerBackend.active.isBookOrbit) {
     return filter != LibraryFilter.readStatus &&
         filter != LibraryFilter.rated &&
-        filter != LibraryFilter.notRated;
+        filter != LibraryFilter.notRated &&
+        filter != LibraryFilter.rules;
   }
   return switch (filter) {
     LibraryFilter.hasSupplementaryEbook ||
@@ -434,7 +441,8 @@ bool libraryFilterRequiresValue(LibraryFilter filter) => switch (filter) {
   LibraryFilter.language ||
   LibraryFilter.publisher ||
   LibraryFilter.publishedDecade ||
-  LibraryFilter.readStatus => true,
+  LibraryFilter.readStatus ||
+  LibraryFilter.rules => true,
   _ => false,
 };
 
@@ -1536,7 +1544,14 @@ class LibraryScreenState extends State<LibraryScreen>
     );
     // Downloaded filter is client-side — handled after loading
 
-    final filterDownloaded = _filter == LibraryFilter.downloaded;
+    // Athenaeum: the filter panel's Downloaded rule is checked here too,
+    // either way round.
+    final downloadedPick = _filter == LibraryFilter.rules
+        ? downloadedRule(decodeFilterGroup(_filterValue))
+        : null;
+    final filterDownloaded =
+        _filter == LibraryFilter.downloaded || downloadedPick != null;
+    final wantDownloaded = downloadedPick ?? true;
     final filterSubscribed = _filter == LibraryFilter.subscribed;
     final useClientFilter = filterDownloaded || filterSubscribed;
     final fetchAll = _sort == LibrarySort.random || useClientFilter;
@@ -1579,7 +1594,8 @@ class LibraryScreenState extends State<LibraryScreen>
                 coverPath != null && coverPath.isNotEmpty,
               );
             }
-            if (filterDownloaded && !DownloadService().isDownloaded(id ?? ''))
+            if (filterDownloaded &&
+                DownloadService().isDownloaded(id ?? '') != wantDownloaded)
               continue;
             if (filterSubscribed && !lib.isPodcastSubscribed(id ?? ''))
               continue;
@@ -2419,6 +2435,17 @@ class LibraryScreenState extends State<LibraryScreen>
     _loadPage();
   }
 
+  /// Athenaeum: the filter panel's rules, applied while the sheet stays
+  /// open. Null clears the filter.
+  void _changeRules(String? json) {
+    if (json == null) {
+      if (_filter != LibraryFilter.none) _changeFilter(LibraryFilter.none);
+      return;
+    }
+    if (_filter == LibraryFilter.rules && json == _filterValue) return;
+    _changeFilter(LibraryFilter.rules, filterValue: json);
+  }
+
   void _applyTagFilter(String tag) {
     clearSearch();
     _tabController?.animateTo(0);
@@ -2793,6 +2820,7 @@ class LibraryScreenState extends State<LibraryScreen>
     LibraryFilter.readStatus => _filterValueLabel ?? l.readStatusTitle,
     LibraryFilter.rated => 'Rated',
     LibraryFilter.notRated => 'Not rated',
+    LibraryFilter.rules => filterGroupSummary(l, _filterValue),
     LibraryFilter.none => '',
   };
 
@@ -2994,6 +3022,39 @@ class LibraryScreenState extends State<LibraryScreen>
                 Navigator.pop(ctx);
                 SmartScopeEditorScreen.open(context);
               }
+            : null,
+        stacksFilter: tab == LibraryTab.library &&
+                ServerBackend.active.isBookOrbit &&
+                !context.read<LibraryProvider>().isPodcastLibrary
+            ? StacksFilterTabArgs(
+                libraryId: context.read<LibraryProvider>().selectedLibraryId,
+                currentFilter: _filter.name,
+                genre: _genreFilter,
+                tag: _tagFilter,
+                filterValue: _filterValue,
+                filterValueLabel: _filterValueLabel,
+                missingMetadata: _missingMetadataFilter?.name,
+                onRulesChanged: _changeRules,
+                onDone: () => Navigator.pop(ctx),
+                onAdvanced: (group) =>
+                    SmartScopeEditorScreen.editFilter(context, group),
+                showExplicit:
+                    context.read<AuthProvider>().canAccessExplicitContent,
+                showDownloaded: !AppPlatform.lacksDownloads,
+                suggestions: {
+                  'genre': _availableGenres,
+                  'tag': _availableTags,
+                  'narrator': _availableNarrators,
+                  'language': _availableLanguages,
+                  'publisher': _availablePublishers,
+                  'author': [
+                    for (final a in _availableAuthorFilters) a['name'] ?? '',
+                  ],
+                  'series': [
+                    for (final a in _availableSeriesFilters) a['name'] ?? '',
+                  ],
+                },
+              )
             : null,
         currentSeriesFilter: _seriesFilter,
         onSeriesFilterChanged: tab == LibraryTab.series

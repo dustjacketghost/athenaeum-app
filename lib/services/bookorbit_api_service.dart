@@ -1713,6 +1713,16 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
           case 'not-finished':
             rules.add(_rule('readStatus', 'excludesAll', ['read', 'skimmed']));
         }
+      // Athenaeum: the filter panel's stacked rules, a whole rule group.
+      case 'rules':
+        final group = decodeFilterGroup(value);
+        if (group == null) return (rules: rules, q: null, unsupported: true, seriesId: null);
+        final nodes = [for (final n in group['rules'] as List) n as Map<String, dynamic>];
+        if (group['join'] == 'OR') {
+          rules.add(group);
+        } else {
+          rules.addAll(nodes);
+        }
       case 'readStatus':
         rules.add(_rule('readStatus', 'includesAny', [value]));
       case 'myRating':

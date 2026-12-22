@@ -155,6 +155,21 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   list has Rated and Not rated, which ask the server for books with or
   without your personal rating (the server's `rating` rule, `isNotEmpty` /
   `isEmpty`). BookOrbit only.
+- **Website-style library filter** (2026-12-22). On a BookOrbit library's
+  Books tab the Filter tab is the website's filter panel
+  (`lib/stacks/filters/`): active filters on top, stacked (all must match),
+  then every website field to add one, grouped Book, Reading, CAWPILE (when
+  the account uses it), Library and files, Metadata and Custom fields, with
+  the website's names and icons. A field opens its own screen (checklist
+  with search, quick picks, stars, dates, numbers) and every change applies
+  at once, with a live "N books match" count. The filter is kept as the JSON
+  of a rule group in the library's filter value (`LibraryFilter.rules`) and
+  sent as `rules.<base64>`, which `_translateFilter` turns back into rules.
+  Downloaded is the phone's own rule (`app:downloaded`), checked on the
+  phone and never sent. A filter picked elsewhere (a genre chip) shows as
+  its rules. Advanced builder opens the Smart Scope editor in a filter mode
+  (`SmartScopeEditorScreen.editFilter`) for groups and any-of. Podcasts,
+  the Series tab and Audiobookshelf keep the old list.
 - **Linked editions as one book** (2026-12-10). Library, search, series,
   author and Home lists send the server's `collapseLinked`, so editions
   linked on the website (an ebook and its audiobook, or two narrators) show

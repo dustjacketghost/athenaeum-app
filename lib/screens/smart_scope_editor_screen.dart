@@ -132,7 +132,20 @@ class SmartScopeEditorScreen extends StatefulWidget {
   /// The scope's BookOrbit id; null makes a new one.
   final String? scopeId;
 
-  const SmartScopeEditorScreen({super.key, this.scopeId});
+  /// Athenaeum: edits the library's filter instead of a scope. The screen
+  /// shows only the rules and pops the group it ends with.
+  final bool filterMode;
+  final Map<String, dynamic>? filter;
+
+  const SmartScopeEditorScreen({super.key, this.scopeId, this.filterMode = false, this.filter});
+
+  /// Athenaeum: the rule builder on the library's [filter]. Answers the group
+  /// it was left with (no rules when cleared), or null when backed out of.
+  static Future<Map<String, dynamic>?> editFilter(BuildContext context, Map<String, dynamic>? filter) {
+    return Navigator.of(context, rootNavigator: true).push<Map<String, dynamic>>(
+      MaterialPageRoute(builder: (_) => SmartScopeEditorScreen(filterMode: true, filter: filter)),
+    );
+  }
 
   /// What happened: [SmartScopeEdit.saved], [SmartScopeEdit.deleted], or
   /// null when the editor was closed without either.
@@ -173,7 +186,7 @@ class _SmartScopeEditorScreenState extends State<SmartScopeEditorScreen> {
   Timer? _countTimer;
   int _countGen = 0;
 
-  bool get _isNew => widget.scopeId == null;
+  bool get _isNew => widget.scopeId == null && !widget.filterMode;
 
   @override
   void initState() {
@@ -201,14 +214,17 @@ class _SmartScopeEditorScreenState extends State<SmartScopeEditorScreen> {
       final results = await Future.wait([
         api.customMetadataFields(),
         api.libraryNames(),
-        if (!_isNew) api.smartScope(widget.scopeId!),
+        if (!_isNew && !widget.filterMode) api.smartScope(widget.scopeId!),
       ]);
       for (final f in results[0] as List<Map<String, String>>) {
         _customTypes[f['key']!] = f['type']!;
         _customLabels[f['key']!] = f['label']!;
       }
       _libraryNames = results[1] as List<String>;
-      if (!_isNew) {
+      if (widget.filterMode) {
+        final filter = widget.filter;
+        _root = filter == null ? null : ScopeGroup.fromJson(filter, _customTypes);
+      } else if (!_isNew) {
         final s = results[2] as Map<String, dynamic>;
         _name.text = '${s['name'] ?? ''}';
         _icon = '${s['icon'] ?? 'Funnel'}';
@@ -242,6 +258,8 @@ class _SmartScopeEditorScreenState extends State<SmartScopeEditorScreen> {
 
   void _scheduleCount() {
     _countTimer?.cancel();
+    // A library filter counts only its library, which the panel shows.
+    if (widget.filterMode) return;
     _countTimer = Timer(const Duration(milliseconds: 450), () async {
       final api = _api;
       if (api == null || !mounted) return;
@@ -319,10 +337,15 @@ class _SmartScopeEditorScreenState extends State<SmartScopeEditorScreen> {
     }
   }
 
+  void _applyFilter() => Navigator.of(context).pop(
+        _root?.toJson(_customTypes) ?? <String, dynamic>{'type': 'group', 'join': 'AND', 'rules': <Object>[]},
+      );
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
+    if (widget.filterMode) return _filterScaffold(l, cs);
     final canSave = !_loading && _loadError == null && _name.text.trim().isNotEmpty && !_saving;
     return Scaffold(
       appBar: AppBar(
@@ -383,6 +406,23 @@ class _SmartScopeEditorScreenState extends State<SmartScopeEditorScreen> {
                 ),
     );
   }
+
+  Widget _filterScaffold(AppLocalizations l, ColorScheme cs) => Scaffold(
+        appBar: AppBar(
+          title: const Text('Advanced filter'),
+          actions: [
+            TextButton(onPressed: _loading || _loadError != null ? null : _applyFilter, child: const Text('Apply')),
+          ],
+        ),
+        body: _loading
+            ? const Center(child: AdaptiveSpinner(strokeWidth: 2))
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 48),
+                children: [
+                  if (_root == null) _templates(l) else _group(_root!, 0, l, cs),
+                ],
+              ),
+      );
 
   Widget _section(String title) => Padding(
         padding: const EdgeInsets.only(bottom: 6),

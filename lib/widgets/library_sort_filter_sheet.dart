@@ -5,6 +5,7 @@ import '../screens/library_screen.dart';
 import '../utils/app_platform.dart';
 import '../utils/read_status.dart';
 import '../services/server_backend.dart';
+import '../stacks/filters/filter_sheet_tab.dart';
 import 'tints.dart';
 import 'adaptive_modal.dart';
 
@@ -141,6 +142,10 @@ class SortFilterSheet extends StatefulWidget {
   /// sorts, 1 only the filters, null both with tabs.
   final int? only;
 
+  /// Athenaeum: the website-style filter panel for a BookOrbit library's
+  /// books, in place of the list below. Null keeps the list.
+  final StacksFilterTabArgs? stacksFilter;
+
   const SortFilterSheet({
     super.key,
     this.only,
@@ -170,6 +175,7 @@ class SortFilterSheet extends StatefulWidget {
     this.onNewSmartScope,
     this.currentSeriesFilter = SeriesFilter.none,
     this.onSeriesFilterChanged,
+    this.stacksFilter,
   });
 
   @override
@@ -288,6 +294,8 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
           // As tall as its rows want, less when the screen or window is short.
           Flexible(child: SizedBox(height: _calcHeight(l), child: views)),
           SizedBox(height: (menu ? 0 : MediaQuery.of(context).viewPadding.bottom) + 8),
+          // Athenaeum: the panel's search boxes stay above the keyboard.
+          if (widget.stacksFilter != null) SizedBox(height: MediaQuery.viewInsetsOf(context).bottom),
         ],
       ),
     );
@@ -320,6 +328,8 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
     if (widget.libraryTab == LibraryTab.library && _shown == 0) {
       return widget.isPodcastLibrary ? rows : rows + 56;
     }
+    // Athenaeum: the filter panel lists every field, so it takes most of the screen.
+    if (widget.stacksFilter != null) return MediaQuery.sizeOf(context).height * 0.72;
     if (widget.libraryTab == LibraryTab.authors) {
       return widget.onMatchAllAuthors != null ? 330 : 230;
     }
@@ -535,6 +545,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
     if (widget.isPodcastLibrary) {
       return _buildPodcastFilterTab(cs, l);
     }
+    if (widget.stacksFilter != null) return buildStacksFilterTab(context, widget.stacksFilter!);
     final filters = <(LibraryFilter, String, IconData)>[
       (LibraryFilter.notFinished, l.notFinished, Icons.pending_outlined),
       (LibraryFilter.inProgress, l.inProgress, Icons.play_circle_outline_rounded),
