@@ -57,6 +57,7 @@ import 'smart_scope_editor_screen.dart';
 import '../stacks/rating/cover_rating_pill.dart';
 import '../stacks/book_dock/book_dock_search.dart';
 import '../stacks/layout/measured_height.dart';
+import '../stacks/notifications/header_bell.dart';
 import '../widgets/new_list_flow.dart';
 import '../widgets/cover_glow.dart';
 import '../widgets/adaptive_modal.dart';
@@ -3494,9 +3495,12 @@ class LibraryScreenState extends State<LibraryScreen>
         if (dlKey == null || !dl.isDownloaded(dlKey)) player.stop();
       },
     );
+    final bell = desktop ? null : const HeaderNotificationBell();
     final actions = <Widget>[
       if (hasMultipleLibraries)
-        GestureDetector(
+        Tooltip(
+          message: libraryName,
+          child: GestureDetector(
           onTap: () => showLibraryPickerSheet(context, lib),
           child: Container(
             padding: const EdgeInsets.symmetric(
@@ -3522,26 +3526,22 @@ class LibraryScreenState extends State<LibraryScreen>
                     size: 18,
                     color: cs.onSurfaceVariant,
                   ),
-                  const SizedBox(width: 6),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: !sideways
-                        ? 140
-                        : MediaQuery.sizeOf(context).width < 740
-                        ? 0
-                        : 90,
-                    ),
-                    child: Text(
-                      libraryName,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: cs.onSurfaceVariant,
+                  if (desktop) ...[
+                    const SizedBox(width: 6),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 140),
+                      child: Text(
+                        libraryName,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 1,
                     ),
-                  ),
+                  ],
                   const SizedBox(width: 4),
                   Icon(
                     Icons.unfold_more_rounded,
@@ -3552,6 +3552,7 @@ class LibraryScreenState extends State<LibraryScreen>
               ),
             ),
           ),
+          ),
         ),
       if (!lib.isPodcastLibrary) const StacksPickForMeButton(),
       // Holds the row at the select button's height on
@@ -3559,6 +3560,7 @@ class LibraryScreenState extends State<LibraryScreen>
       if (!canSelectItems)
         SizedBox(
           height: 48 + Theme.of(context).visualDensity.baseSizeAdjustment.dy,
+          child: bell == null ? null : Center(widthFactor: 1, child: bell),
         ),
       if (canSelectItems)
         Tooltip(
@@ -3578,6 +3580,7 @@ class LibraryScreenState extends State<LibraryScreen>
             ),
           ),
         ),
+      if (canSelectItems) ?bell,
     ];
     return SliverAppBar(
       floating: !desktop,

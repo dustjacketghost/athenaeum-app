@@ -33,7 +33,9 @@ import '../widgets/episode_list_sheet.dart';
 import '../main.dart' show flatNotifier;
 import '../widgets/home_customize_sheet.dart';
 import '../stacks/home/dashboard_view.dart';
+import '../stacks/home/home_menu.dart';
 import '../stacks/home/shelf_panel.dart';
+import '../stacks/layout/header_pill.dart';
 import '../stacks/notifications/header_bell.dart';
 import '../widgets/playlist_detail_sheet.dart';
 import '../widgets/collection_detail_sheet.dart';
@@ -375,6 +377,16 @@ class HomeScreenState extends State<HomeScreen>
     }
   }
 
+  void _goOffline(LibraryProvider lib) {
+    lib.setManualOffline(true);
+    final dl = DownloadService();
+    final player = AudioPlayerService();
+    final itemId = player.currentItemId;
+    final epId = player.currentEpisodeId;
+    final dlKey = epId != null && itemId != null ? '$itemId-$epId' : itemId;
+    if (dlKey == null || !dl.isDownloaded(dlKey)) player.stop();
+  }
+
   /// A heading that opens the whole shelf, over a row of big cover cards.
   /// Reading cards open the reader instead of playing.
   /// On a phone on its side the rows run on under the camera and the tabs,
@@ -587,23 +599,22 @@ class HomeScreenState extends State<HomeScreen>
                       title: l.homeTitle,
                       titleWidget: desktop ? null : StacksHomeGreeting(fallbackTitle: l.homeTitle),
                       padding: EdgeInsets.fromLTRB(20 + _clear(context).left, 12, 20 + _clear(context).right, 0),
-                      trailing: OfflineStatusIcon(
-                        onTapWhenOnline: () {
-                          lib.setManualOffline(true);
-                          final dl = DownloadService();
-                          final player = AudioPlayerService();
-                          final itemId = player.currentItemId;
-                          final epId = player.currentEpisodeId;
-                          final dlKey = epId != null && itemId != null
-                              ? '$itemId-$epId'
-                              : itemId;
-                          if (dlKey == null || !dl.isDownloaded(dlKey)) {
-                            player.stop();
-                          }
-                        },
-                      ),
+                      // On a phone it shows only when something is off: the
+                      // menu has Go Offline.
+                      trailing: desktop || lib.isOffline || auth.isSignedOut
+                          ? OfflineStatusIcon(onTapWhenOnline: () => _goOffline(lib))
+                          : null,
                       actions: [
-                        if (allLibraries.length > 1)
+                        if (!desktop) ...[
+                          HeaderPill(
+                            key: const Key('home-search'),
+                            tooltip: l.search,
+                            onTap: AppShell.openSearchGlobal,
+                            child: const Icon(Icons.search_rounded),
+                          ),
+                          HomeMenuButton(onGoOffline: () => _goOffline(lib)),
+                        ],
+                        if (desktop && allLibraries.length > 1)
                           Material(
                             color: cs.onSurface.withValues(alpha: 0.06),
                             borderRadius: BorderRadius.circular(20),
@@ -709,7 +720,7 @@ class HomeScreenState extends State<HomeScreen>
                               ),
                             ),
                           ),
-                        if (!lib.isOffline)
+                        if (desktop && !lib.isOffline)
                           GestureDetector(
                             onTap: () => HomeCustomizeSheet.show(context),
                             child: Container(

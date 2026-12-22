@@ -1,5 +1,4 @@
 import 'package:absorb/l10n/app_localizations.dart';
-import 'package:absorb/stacks/brand/brand_line.dart';
 import 'package:absorb/widgets/absorb_page_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,31 +21,29 @@ void main() {
     view.resetDevicePixelRatio();
   });
 
-  testWidgets('on a phone the app name sits over the page title', (tester) async {
+  testWidgets('the title starts at the top of the header, with no app name over it', (tester) async {
     await tester.pumpWidget(_app(AbsorbPageHeader(
       title: 'Library',
       actions: [IconButton(onPressed: () {}, icon: const Icon(Icons.search))],
     )));
-    expect(find.byType(StacksBrandLine), findsOneWidget);
-    final brand = tester.getRect(find.byType(StacksBrandLine));
-    final title = tester.getRect(find.text('Library'));
-    expect(brand.bottom, lessThanOrEqualTo(title.top));
-    expect(brand.left, title.left);
+    expect(find.descendant(of: find.byType(AbsorbPageHeader), matching: find.byType(Text)), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Library')).dy, lessThan(24));
   });
 
-  testWidgets('with a greeting the app name sits beside the actions', (tester) async {
+  testWidgets('a greeting takes the place of the title, beside the actions', (tester) async {
     await tester.pumpWidget(_app(AbsorbPageHeader(
       title: 'Home',
       titleWidget: const Text('Good morning, Hads'),
+      trailing: const Icon(Icons.cloud_off),
       actions: [IconButton(onPressed: () {}, icon: const Icon(Icons.search))],
     )));
-    expect(find.byType(StacksBrandLine), findsOneWidget);
     expect(find.text('Home'), findsNothing);
-    final brand = tester.getRect(find.byType(StacksBrandLine));
     final greeting = tester.getRect(find.text('Good morning, Hads'));
+    final status = tester.getRect(find.byIcon(Icons.cloud_off));
     final action = tester.getRect(find.byIcon(Icons.search));
-    expect(brand.bottom, lessThanOrEqualTo(greeting.top));
-    expect(brand.right, lessThan(action.left));
+    expect(greeting.center.dy, closeTo(action.center.dy, 1));
+    expect(greeting.right, lessThanOrEqualTo(status.left));
+    expect(status.right, lessThanOrEqualTo(action.left));
     expect(tester.takeException(), isNull);
   });
 }

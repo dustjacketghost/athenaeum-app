@@ -37,6 +37,7 @@ import 'app_shell.dart';
 import 'year_review_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart' show BookOrbitApiService;
+import '../stacks/notifications/header_bell.dart';
 import '../stacks/year_review/year_review_screen.dart' show YearReviewEntry;
 
 typedef _Split = ({double listening, double reading});
@@ -849,6 +850,7 @@ class _StatsScreenState extends State<StatsScreen>
                           onPressed: () => contentNavigator(context).push(
                               MaterialPageRoute<void>(builder: (_) => const YearReviewScreen())),
                         ),
+                        if (!widget.pushed && !isDesktopWorkspace(context)) const HeaderNotificationBell(),
                       ],
                     ),
                     SizedBox(height: isWide ? 24 : 16),

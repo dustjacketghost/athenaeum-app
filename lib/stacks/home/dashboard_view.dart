@@ -6,7 +6,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
@@ -129,41 +128,26 @@ class _StacksGreetingState extends State<StacksGreeting> {
       DashboardGreeting.afternoon => 'Good afternoon,',
       DashboardGreeting.evening => 'Good evening,',
     };
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: cs.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: cs.primary.withValues(alpha: 0.4)),
-            ),
-            child: Icon(LucideIcons.sparkles, size: 18, color: cs.primary),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('DASHBOARD',
+            style: TextStyle(fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
+        // Beside three buttons, a small phone has less room than the longest greeting.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text.rich(
+            TextSpan(text: '$greeting ', children: [
+              TextSpan(text: _name ?? 'there', style: TextStyle(color: cs.primary)),
+            ]),
+            key: const Key('dashboard-greeting'),
+            maxLines: 1,
+            style: TextStyle(fontSize: 20, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: cs.onSurface),
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('DASHBOARD',
-                    style: TextStyle(fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
-                Text.rich(
-                  TextSpan(text: '$greeting ', children: [
-                    TextSpan(text: _name ?? 'there', style: TextStyle(color: cs.primary)),
-                  ]),
-                  key: const Key('dashboard-greeting'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 20, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: cs.onSurface),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

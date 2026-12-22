@@ -20,19 +20,22 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
 
 2026-12-21: now includes Absorb 1.15.1 Beta 11 (pre-release `v1.15.1-319`, `55d6a181`). Absorb's own fix for Stats on newer BookOrbit servers came in beside the app's; Hads chose to combine them: Stats keeps the app's website-matching numbers, and "where the time went" now covers every year with Absorb's device groups (Absorb's `_myReadingStats` stays in the file, unused, to keep later merges simple).
 
-- **App name over page titles.** Absorb 1.15.1 Beta 7 dropped the small app
-  name line from the top of each page; on phones the Athenaeum keeps a small
-  "ATHENAEUM" line over each page's title (`lib/stacks/brand/brand_line.dart`,
-  used by `lib/widgets/absorb_page_header.dart`). On Home it sits beside the
-  top buttons, over the greeting.
+- **Top bar.** The tabs' title rows end in the notification bell on every tab
+  but the player's (Library, Stats and Settings as well as Home, 2026-12-22;
+  phones only outside Home). The library button on Library is an icon without the
+  library's name to make room. The small "ATHENAEUM" line that sat over page
+  titles until then is gone.
+  On phones, Home's row is the greeting, search (opens Library with its search
+  box ready), a menu and the bell. The menu (`lib/stacks/home/home_menu.dart`)
+  drops down with Library (with more than one), Book Requests (with a + to
+  start one), Book Dock (with the number waiting), New Releases, Pick for Me and Downloads, and can also hold
+  Bookmarks, Achievements, Year in Review and Go Offline. Customize Home's Menu
+  tab orders and hides them (`home_menu_prefs.dart`, kept per account). The
+  offline icon shows on Home only while something is off. The hooks are in
+  `home_screen.dart`, `home_customize_sheet.dart` and `absorb_page_header.dart`.
   The Library header measures its own height
   (`lib/stacks/layout/measured_height.dart`, 2026-12-16) instead of Absorb's
-  fixed heights, which left no room for this line and cut the search bar in
-  half.
-  With a phone on its side (Absorb's landscape layout, 2026-12-17) Absorb
-  folds the title, search and buttons into one short line with no page
-  title, so the ATHENAEUM line is not shown there and Absorb's own heights
-  are used.
+  fixed heights, which had cut the search bar in half.
 - **Own app identity.** A `stacks` Android build flavor with the app id
   `com.hadsdawson.stacks` (kept after the GitHub account rename so installed copies keep updating), the name "Athenaeum", and its own launcher and
   splash icons (`android/app/src/stacks/res`, made by
@@ -289,7 +292,7 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
 - **Update check on every open** (2026-12-22). Absorb looks for an update at
   most every 12 hours and shows a pop-up. Here every open looks, unless GitHub
   answered in the last 5 minutes, and a check without an answer doesn't count
-  (`update_checker_service.dart`). A new version wiggles Home's bell with an
+  (`update_checker_service.dart`). A new version wiggles the bell with an
   "Update ready" bubble under it, once per version and only when the bell can be
   seen; it counts on the bell and stays on top of the notification page until
   installed or swiped away (`lib/stacks/updates/`). Settings > Check for update

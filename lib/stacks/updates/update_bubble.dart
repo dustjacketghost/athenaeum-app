@@ -7,7 +7,7 @@ import '../notifications/notification_bell.dart';
 import 'update_box.dart';
 import 'update_notice.dart';
 
-/// Athenaeum: a small "Update ready" bubble under Home's bell, with a wiggle
+/// Athenaeum: a small "Update ready" bubble under the bell, with a wiggle
 /// of the bell. It shows once for each new version, as soon as the bell can be
 /// seen, and leaves by itself.
 class UpdateBubble extends StatefulWidget {
@@ -37,7 +37,7 @@ class _UpdateBubbleState extends State<UpdateBubble> with SingleTickerProviderSt
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Another tab, or a page or box over Home, hides the bell.
+    // Another tab, or a page or box over this one, hides the bell.
     _onScreen = Visibility.of(context) && (ModalRoute.isCurrentOf(context) ?? true);
     final scroll = Scrollable.maybeOf(context)?.position;
     if (!identical(scroll, _scroll)) {
@@ -68,7 +68,7 @@ class _UpdateBubbleState extends State<UpdateBubble> with SingleTickerProviderSt
 
   void _showIfDue() {
     if (!mounted || !_onScreen || _portal.isShowing || !UpdateNotice.instance.bubbleDue) return;
-    // Scrolled away with Home's header: it waits for the way back up.
+    // Scrolled away with the page's header: it waits for the way back up.
     if (_scroll != null && _scroll!.hasPixels && _scroll!.pixels > 8) return;
     _portal.show();
     _still ? _pop.value = 1 : _pop.forward(from: 0);

@@ -14,6 +14,23 @@ extension StacksRequestsApi on BookOrbitApiService {
     }
   }
 
+  /// How many of the account's own requests are still waiting or on their way.
+  /// Null when the server could not say.
+  Future<int?> stacksOpenRequestCount() async {
+    Future<int> total(String view) async {
+      final res = await _boGet('/book-requests', {'view': view, 'page': '1', 'limit': '1'});
+      return ((res as Map)['total'] as num).toInt();
+    }
+
+    try {
+      final (waiting, moving) = await (total('needs_action'), total('in_progress')).wait;
+      return waiting + moving;
+    } catch (e) {
+      debugPrint('[Stacks] open request count: $e');
+      return null;
+    }
+  }
+
   /// Sets a request's tracking status: one of the statuses, null to clear it,
   /// or `auto` to follow the release date. Answers the request as it stands.
   Future<BookRequest?> stacksSetTrackingStatus(int id, String? choice) async {

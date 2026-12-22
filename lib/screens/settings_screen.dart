@@ -46,6 +46,7 @@ import '../services/achievements.dart';
 import '../services/bookorbit_notification_socket.dart';
 import '../services/api_service.dart';
 import '../stacks/player/button_shape_setting.dart';
+import '../stacks/notifications/header_bell.dart';
 import '../stacks/notifications/notification_bell.dart';
 import '../stacks/releases/new_releases_screen.dart';
 import '../stacks/releases/new_releases_hold.dart';
@@ -2199,6 +2200,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                   ? _sectionPage(_desktopSection)?.$1 ?? l.settingsTitle
                   : l.settingsTitle,
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+              actions: [if (!isDesktopWorkspace(context)) const HeaderNotificationBell()],
             ),
           ),
           SliverToBoxAdapter(
