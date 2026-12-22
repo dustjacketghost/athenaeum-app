@@ -86,17 +86,126 @@ class SceneCountdownCover extends StatelessWidget {
   final String itemId;
   final Color accent;
 
+  void _skipHeard() => SceneSkip.instance.skipHeard(itemId);
+  void _undoSkip() => SceneSkip.instance.undoSkip(itemId);
+
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<SceneCountdown?>(
-        valueListenable: SceneSkip.instance.countdown,
-        builder: (context, countdown, _) {
-          final showing = countdown != null && countdown.itemId == itemId;
-          return AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            child: showing ? _CountdownFace(key: const ValueKey('scene-countdown'), itemId: itemId, seconds: countdown.seconds, accent: accent) : const SizedBox.shrink(),
-          );
-        },
+  Widget build(BuildContext context) => Stack(
+        fit: StackFit.expand,
+        children: [
+          ValueListenableBuilder<HeardScene?>(
+            valueListenable: SceneSkip.instance.hearing,
+            builder: (context, heard, _) => AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: heard != null && heard.itemId == itemId
+                  ? _CoverPill(
+                      key: const ValueKey('scene-skip-heard'),
+                      buttonKey: const ValueKey('scene-skip-heard-button'),
+                      label: 'Skip scene',
+                      icon: SiteIcons.fastForward,
+                      accent: accent,
+                      onPressed: _skipHeard,
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+          ValueListenableBuilder<HeardScene?>(
+            valueListenable: SceneSkip.instance.skipped,
+            builder: (context, skipped, _) => AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: skipped != null && skipped.itemId == itemId
+                  ? _CoverPill(
+                      key: ValueKey('scene-undo-${skipped.index}'),
+                      buttonKey: const ValueKey('scene-undo-button'),
+                      label: 'Undo skip',
+                      icon: SiteIcons.headphones,
+                      accent: accent,
+                      onPressed: _undoSkip,
+                      drain: SceneSkip.instance.undoLeft,
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+          ValueListenableBuilder<SceneCountdown?>(
+            valueListenable: SceneSkip.instance.countdown,
+            builder: (context, countdown, _) {
+              final showing = countdown != null && countdown.itemId == itemId;
+              return AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: showing ? _CountdownFace(key: const ValueKey('scene-countdown'), itemId: itemId, seconds: countdown.seconds, accent: accent) : const SizedBox.shrink(),
+              );
+            },
+          ),
+        ],
       );
+}
+
+/// A pill low on the cover: Skip scene while a heard scene plays, Undo skip
+/// just after a skip. [drain] runs a line down along its bottom for that long,
+/// starting from its share of [sceneUndoWindow].
+class _CoverPill extends StatelessWidget {
+  const _CoverPill({
+    super.key,
+    required this.buttonKey,
+    required this.label,
+    required this.icon,
+    required this.accent,
+    required this.onPressed,
+    this.drain,
+  });
+
+  final Key buttonKey;
+  final String label;
+  final IconData icon;
+  final Color accent;
+  final VoidCallback onPressed;
+  final Duration? drain;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final time = drain;
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: Stack(
+          alignment: Alignment.bottomCenter,
+          children: [
+            FilledButton.icon(
+              key: buttonKey,
+              onPressed: onPressed,
+              style: FilledButton.styleFrom(
+                backgroundColor: cs.surface.withValues(alpha: 0.84),
+                foregroundColor: cs.onSurface,
+                shape: const StadiumBorder(),
+              ),
+              icon: Icon(icon, size: 18, color: accent),
+              label: Text(label),
+            ),
+            if (time != null)
+              Positioned(
+                left: 18,
+                right: 18,
+                bottom: 3,
+                child: IgnorePointer(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: (time.inMilliseconds / sceneUndoWindow.inMilliseconds).clamp(0.0, 1.0), end: 0),
+                    duration: time,
+                    builder: (context, left, _) => LinearProgressIndicator(
+                      value: left,
+                      minHeight: 2,
+                      color: accent,
+                      backgroundColor: cs.onSurface.withValues(alpha: 0.18),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _CountdownFace extends StatelessWidget {

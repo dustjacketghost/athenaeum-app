@@ -2,6 +2,8 @@
 /// the book's EPUB; this file places them in the audio and decides when to skip.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 /// One scene, as a range of the server's copy of the EPUB text.
@@ -350,6 +352,13 @@ class SceneSkipper {
   /// The listener wants to hear range [i] after all.
   void hear(int i) => _heard.add(i);
 
+  /// The index of the range the listener chose to hear that holds
+  /// [position], or null.
+  int? heardAt(double position) {
+    final i = rangeAt(position);
+    return i != null && _heard.contains(i) ? i : null;
+  }
+
   /// The ranges the listener chose to hear.
   List<SkipRange> get heardRanges => [for (final i in _heard) ranges[i]];
 
@@ -413,20 +422,73 @@ class SceneCountdown {
   int get hashCode => Object.hash(itemId, index, seconds);
 }
 
+/// A scene the listener chose to hear: the book and its range's index.
+typedef HeardScene = ({String itemId, int index});
+
+/// How long a skip can be undone from the cover or the lock screen.
+const Duration sceneUndoWindow = Duration(seconds: 10);
+
 /// The countdown for the playing book: what to show, which scenes were
 /// buzzed for, and the listener's two answers to it.
 class SceneCountdowns {
   final ValueNotifier<SceneCountdown?> showing = ValueNotifier(null);
+
+  /// The scene the listener chose to hear while it plays, so it can still be
+  /// skipped; null otherwise.
+  final ValueNotifier<HeardScene?> hearing = ValueNotifier(null);
+
+  /// The scene just skipped, while it can still be undone; null otherwise.
+  final ValueNotifier<HeardScene?> skipped = ValueNotifier(null);
   final Set<int> _warned = {};
+  Timer? _undoTimer;
+  DateTime? _undoEnds;
+
+  /// How much of [sceneUndoWindow] is left to undo the skip, or zero.
+  Duration get undoLeft {
+    final ends = _undoEnds;
+    if (ends == null) return Duration.zero;
+    final left = ends.difference(DateTime.now());
+    return left.isNegative ? Duration.zero : left;
+  }
 
   void clear() {
     showing.value = null;
+    hearing.value = null;
+    _forgetSkip();
     _warned.clear();
+  }
+
+  /// [itemId]'s range [index] was just skipped: it can be undone for
+  /// [sceneUndoWindow].
+  void justSkipped(String itemId, int index) {
+    _undoTimer?.cancel();
+    _undoEnds = DateTime.now().add(sceneUndoWindow);
+    skipped.value = (itemId: itemId, index: index);
+    _undoTimer = Timer(sceneUndoWindow, _forgetSkip);
+  }
+
+  /// Undo skip: leaves [itemId]'s just-skipped scene unskipped and hands back
+  /// its range to play from the start, or null.
+  SkipRange? undoSkip(String itemId, SceneSkipper? skipper) {
+    final s = skipped.value;
+    if (s == null || s.itemId != itemId || skipper == null || s.index >= skipper.ranges.length) return null;
+    _forgetSkip();
+    skipper.hear(s.index);
+    return skipper.ranges[s.index];
+  }
+
+  void _forgetSkip() {
+    _undoTimer?.cancel();
+    _undoTimer = null;
+    _undoEnds = null;
+    skipped.value = null;
   }
 
   /// Updates the countdown at [position]; true when the phone should buzz now,
   /// once per scene and only while [playing].
   bool at(SceneSkipper skipper, String itemId, double position, double speed, bool playing) {
+    final heard = skipper.heardAt(position);
+    hearing.value = heard == null ? null : (itemId: itemId, index: heard);
     final next = sceneCountdownAt(skipper, itemId, position, speed, _warned);
     showing.value = next.countdown;
     if (!next.buzz || !playing) return false;
@@ -434,12 +496,24 @@ class SceneCountdowns {
     return true;
   }
 
-  /// Skip now: the range to jump past for [itemId]'s countdown, or null.
+  /// Skip now: the range to jump past for [itemId]'s countdown, or null. The
+  /// skip can be undone like an automatic one.
   SkipRange? skipNow(String itemId, SceneSkipper? skipper) {
     final c = showing.value;
     if (c == null || c.itemId != itemId || skipper == null || c.index >= skipper.ranges.length) return null;
     showing.value = null;
+    justSkipped(itemId, c.index);
     return skipper.ranges[c.index];
+  }
+
+  /// Skip scene: the range of [itemId]'s heard scene playing now, to jump
+  /// past, or null. The skip can be undone like an automatic one.
+  SkipRange? skipHeard(String itemId, SceneSkipper? skipper) {
+    final h = hearing.value;
+    if (h == null || h.itemId != itemId || skipper == null || h.index >= skipper.ranges.length) return null;
+    hearing.value = null;
+    justSkipped(itemId, h.index);
+    return skipper.ranges[h.index];
   }
 
   /// Let it play: leaves [itemId]'s counted-down scene unskipped.
