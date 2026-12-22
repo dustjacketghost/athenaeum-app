@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../site_icons.dart';
 import 'cawpile.dart';
-import 'personal_rating_card.dart';
 
 const _handDot = Color(0xFFF59E0B);
 
@@ -379,25 +378,37 @@ class _BarRow extends StatelessWidget {
 }
 
 /// Opens the scoring sheet: all seven categories at once, like the website's
-/// phone layout.
-Future<void> showCawpileSheet(BuildContext context, CawpileController controller, {Color? color}) {
-  return showModalBottomSheet<void>(
+/// phone layout. With [offerNumber] a small button leads to a plain rating
+/// instead; the answer is true when it was tapped.
+Future<bool> showCawpileSheet(
+  BuildContext context,
+  CawpileController controller, {
+  Color? color,
+  String? heading,
+  bool offerNumber = false,
+}) async {
+  final wantsNumber = await showModalBottomSheet<bool>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (context) => SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.88),
-        child: CawpileEditor(controller: controller, color: color),
+        child: CawpileEditor(controller: controller, color: color, heading: heading, offerNumber: offerNumber),
       ),
     ),
   );
+  return wantsNumber ?? false;
 }
 
 class CawpileEditor extends StatefulWidget {
   final CawpileController controller;
   final Color? color;
-  const CawpileEditor({super.key, required this.controller, this.color});
+
+  /// Shown over the title, like "Finished! How was Piranesi?".
+  final String? heading;
+  final bool offerNumber;
+  const CawpileEditor({super.key, required this.controller, this.color, this.heading, this.offerNumber = false});
 
   @override
   State<CawpileEditor> createState() => _CawpileEditorState();
@@ -433,6 +444,7 @@ class _CawpileEditorState extends State<CawpileEditor> {
   }
 
   void _remove() => _run(_c.remove, close: true, failed: 'The CAWPILE rating could not be removed.');
+  void _useNumber() => Navigator.of(context).pop(true);
   void _match() => _run(_c.match, close: false, failed: 'The CAWPILE rating could not be saved.');
 
   @override
@@ -444,7 +456,6 @@ class _CawpileEditorState extends State<CawpileEditor> {
       builder: (context, _) {
         final complete = _complete;
         final score = complete == null ? null : cawpileScore(complete);
-        final stars = score == null ? null : cawpileStars(score);
         final busy = _c.busy;
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -452,12 +463,20 @@ class _CawpileEditorState extends State<CawpileEditor> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (widget.heading case final heading?) ...[
+                Text(heading, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+              ],
               Row(
                 children: [
                   const Expanded(
                     child: Text('Rate with CAWPILE', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                   ),
                   _VariantSwitch(variant: _variant, color: color, onChanged: _setVariant),
+                  if (widget.offerNumber) ...[
+                    const SizedBox(width: 8),
+                    _NumberButton(max: _c.rating.scale.max, onTap: busy == null ? _useNumber : null),
+                  ],
                 ],
               ),
               const SizedBox(height: 6),
@@ -513,29 +532,13 @@ class _CawpileEditorState extends State<CawpileEditor> {
                           ],
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (var i = 1; i <= 5; i++)
-                                Icon(
-                                  stars != null && i <= stars ? Icons.star_rounded : Icons.star_outline_rounded,
-                                  size: 14,
-                                  color: stars != null && i <= stars ? ratingGold : cs.outlineVariant,
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            stars == null ? 'Score all seven to save' : _starsCaption(stars),
-                            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-                          ),
-                        ],
-                      ),
+                      if (score == null) ...[
+                        const SizedBox(width: 10),
+                        Text(
+                          'Score all seven to save',
+                          style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                        ),
+                      ],
                     ],
                   ),
                   Row(
@@ -565,12 +568,6 @@ class _CawpileEditorState extends State<CawpileEditor> {
       },
     );
   }
-
-  String _starsCaption(int stars) {
-    final count = stars == 1 ? '1 star' : '$stars stars';
-    final scale = _c.rating.scale;
-    return scale.ten ? '$count, saves as ${scale.label(stars.toDouble())}' : count;
-  }
 }
 
 class _Spinner extends StatelessWidget {
@@ -580,6 +577,43 @@ class _Spinner extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: color));
+}
+
+/// "/10" or "/5" beside the title: rate with a plain number instead.
+class _NumberButton extends StatelessWidget {
+  final int max;
+  final VoidCallback? onTap;
+  const _NumberButton({required this.max, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: 'Rate out of $max instead',
+      child: Semantics(
+        button: true,
+        label: 'Rate out of $max instead',
+        excludeSemantics: true,
+        onTap: onTap,
+        child: InkWell(
+          key: const ValueKey('cawpile-number'),
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(9),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+            decoration: BoxDecoration(
+              border: Border.all(color: cs.outlineVariant),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Text(
+              '/$max',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cs.onSurface),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _VariantSwitch extends StatelessWidget {

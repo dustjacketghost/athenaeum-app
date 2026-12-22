@@ -1295,7 +1295,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           onOpen: (id) => showBookDetailSheet(context, '$id'),
         ),
       if (myRating != null) ...[
-        MyRatingLine(controller: myRating),
+        MyRatingLine(controller: myRating, cawpile: _cawpileFor(myRating), accent: accent),
         if (_cawpileFor(myRating) case final cawpile?) CawpileLine(controller: cawpile, color: accent),
         const SizedBox(height: 4),
       ],
@@ -2168,7 +2168,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           if (myRating != null) ...[
             const SizedBox(height: 6),
             if (_cawpileFor(myRating) case final cawpile?)
-              CawpileLine(controller: cawpile, color: accent, leading: MyRatingPill(controller: myRating))
+              CawpileLine(controller: cawpile, color: accent, leading: MyRatingPill(controller: myRating, cawpile: cawpile, accent: accent))
             else
               Align(alignment: AlignmentDirectional.centerStart, child: MyRatingPill(controller: myRating)),
           ],

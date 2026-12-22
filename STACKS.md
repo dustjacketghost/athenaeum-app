@@ -150,7 +150,15 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   prompt offers Rate with CAWPILE too (`lib/stacks/rating/cawpile*.dart`).
   Each category shows the website's icon instead of its letter (2026-12-14):
   the seven are `SiteIcons` glyphs (Lucide stand-ins, redrawn as Hads' picks
-  by `swap_icons.py`, the same picks as the website's chip).
+  by `swap_icons.py`, the same picks as the website's chip). The sheet leaves
+  out the website's star row and "saves as" line (2026-12-22, Hads' choice).
+- **Default rating** (2026-12-22). Settings > Website settings > Default rating
+  is 5 stars, 10 points or CAWPILE. The first two are the account's rating
+  scale; CAWPILE is kept on the phone (`lib/stacks/rating/rating_default.dart`)
+  and turns the account's CAWPILE switch on. With it, Rate and the finished
+  prompt open the CAWPILE sheet for an unrated book, and a small "/10" (or
+  "/5") button swaps to a plain number (`lib/stacks/rating/rate_sheet.dart`).
+  A book that already has a plain number still opens on that number.
 - **Rated / Not rated library filter** (2026-12-10). The library's filter
   list has Rated and Not rated, which ask the server for books with or
   without your personal rating (the server's `rating` rule, `isNotEmpty` /
