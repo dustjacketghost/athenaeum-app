@@ -1387,6 +1387,7 @@ class LibraryScreenState extends State<LibraryScreen>
     final rated = switch (_filter) {
       LibraryFilter.rated => true,
       LibraryFilter.notRated => false,
+      LibraryFilter.rules => ratedRule(decodeFilterGroup(_filterValue)),
       _ => null,
     };
     if (rated == null) return;
@@ -1561,6 +1562,7 @@ class LibraryScreenState extends State<LibraryScreen>
       const fetchLimit = 500;
       int fetchPage = 0;
       int total = 0;
+      var failed = false;
       while (mounted && gen == _loadGeneration) {
         final result = await api.getLibraryItems(
           lib.selectedLibraryId!,
@@ -1574,8 +1576,9 @@ class LibraryScreenState extends State<LibraryScreen>
           keepEditions: filterDownloaded,
         );
         if (result == null) {
-          debugPrint('[LibPage] fetch-all page=$fetchPage failed, showing '
-              'what loaded so far');
+          debugPrint('[LibPage] fetch-all page=$fetchPage failed, waiting '
+              'for retry');
+          failed = true;
         }
         if (result == null || !mounted || gen != _loadGeneration) break;
         final results = (result['results'] as List<dynamic>?) ?? [];
@@ -1606,7 +1609,17 @@ class LibraryScreenState extends State<LibraryScreen>
         fetchPage++;
         if (fetchPage * fetchLimit >= total) break;
       }
-      if (mounted && gen == _loadGeneration) {
+      if (failed && mounted && gen == _loadGeneration) {
+        // A part-filled grid would pass for the whole answer, so start over:
+        // Retry loads every page again.
+        setState(() {
+          _items.clear();
+          _totalItems = 0;
+          _hasMore = true;
+          _isLoadingPage = false;
+          _loadFailed = true;
+        });
+      } else if (mounted && gen == _loadGeneration) {
         setState(() {
           _totalItems = useClientFilter ? _items.length : total;
           if (_sort == LibrarySort.random) _items.shuffle(Random(_randomSeed));

@@ -213,8 +213,9 @@ class StacksFilterPanelState extends State<StacksFilterPanel> {
     if (open == null) return;
     final result = await open(group);
     if (!mounted || result == null) return;
-    final rules = [for (final n in (result['rules'] as List? ?? const [])) n as Map<String, dynamic>];
-    setState(() => _group = {...result, 'rules': rules});
+    final lifted = liftDownloaded(result);
+    final rules = [for (final n in (lifted['rules'] as List? ?? const [])) n as Map<String, dynamic>];
+    setState(() => _group = {...lifted, 'rules': rules});
     widget.onChanged(group);
     _scheduleCount();
   }

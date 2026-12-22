@@ -47,6 +47,42 @@ bool? downloadedRule(Map<String, dynamic>? group) {
   return null;
 }
 
+/// Downloaded is checked on the phone after the server answers, so it can
+/// only narrow the books down. An any-of group with Downloaded at its top
+/// (made in the Advanced builder) keeps Downloaded beside the group instead
+/// of inside it, which the panel then shows as two filters.
+Map<String, dynamic> liftDownloaded(Map<String, dynamic> group) {
+  if (group['join'] != 'OR') return group;
+  bool isDownloaded(Map<String, dynamic> n) => n['type'] == 'rule' && n['field'] == downloadedField;
+  final nodes = _nodes(group);
+  final downloaded = nodes.where(isDownloaded).toList();
+  if (downloaded.isEmpty) return group;
+  final rest = nodes.where((n) => !isDownloaded(n)).toList();
+  return {
+    'type': 'group',
+    'join': 'AND',
+    'rules': [
+      downloaded.first,
+      if (rest.length == 1) rest.first,
+      if (rest.length > 1) {...group, 'rules': rest},
+    ],
+  };
+}
+
+/// Whether every book must be rated (true) or unrated (false) under this
+/// group, from a top-level "Rating is not empty / is empty" rule. Null when
+/// the group doesn't say, or only as one choice of an any-of group.
+bool? ratedRule(Map<String, dynamic>? group) {
+  final nodes = _nodes(group);
+  if (group?['join'] == 'OR' && nodes.length > 1) return null;
+  for (final n in nodes) {
+    if (n['type'] != 'rule' || n['field'] != 'rating') continue;
+    if (n['operator'] == 'isNotEmpty') return true;
+    if (n['operator'] == 'isEmpty') return false;
+  }
+  return null;
+}
+
 /// What the server gets: the group without the app-only rules, or null when
 /// nothing is left of it.
 Map<String, dynamic>? serverGroup(Map<String, dynamic>? group) {
@@ -64,7 +100,7 @@ Map<String, dynamic>? serverGroup(Map<String, dynamic>? group) {
 String? rulesFilterQuery(String? json) {
   final group = serverGroup(decodeFilterGroup(json));
   if (group == null) return null;
-  return 'rules.${base64Encode(utf8.encode(jsonEncode(group)))}';
+  return 'rules.${base64Url.encode(utf8.encode(jsonEncode(group)))}';
 }
 
 /// Short text for the library header's filter chip.

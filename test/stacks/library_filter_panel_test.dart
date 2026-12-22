@@ -175,6 +175,27 @@ void main() {
       expect(jsonDecode(utf8.decode(base64Decode(query.substring(6))))['rules'], hasLength(1));
     });
 
+    test('Downloaded in an any-of group moves beside it', () {
+      final d = rule(downloadedField, 'isPresent');
+      final a = rule('genre', 'includesAny', ['Fantasy']);
+      final b = rule('cover', 'isMissing');
+      expect(liftDownloaded(groupOf([d, a], join: 'OR')), groupOf([d, a]));
+      expect(liftDownloaded(groupOf([d, a, b], join: 'OR')), groupOf([d, groupOf([a, b], join: 'OR')]));
+      expect(liftDownloaded(groupOf([d], join: 'OR')), groupOf([d]));
+      final plain = groupOf([a, b], join: 'OR');
+      expect(liftDownloaded(plain), same(plain));
+      final all = groupOf([d, a]);
+      expect(liftDownloaded(all), same(all));
+    });
+
+    test('rated or not rated, from the group', () {
+      expect(ratedRule(groupOf([rule('rating', 'isNotEmpty'), rule('genre', 'includesAny', ['x'])])), isTrue);
+      expect(ratedRule(groupOf([rule('rating', 'isEmpty')], join: 'OR')), isFalse);
+      expect(ratedRule(groupOf([rule('rating', 'isEmpty'), rule('cover', 'isMissing')], join: 'OR')), isNull);
+      expect(ratedRule(groupOf([rule('rating', 'gte', 4)])), isNull);
+      expect(ratedRule(null), isNull);
+    });
+
     test('summary for the header chip', () {
       expect(filterGroupSummary(l, null), '');
       expect(filterGroupSummary(l, jsonEncode(groupOf([rule('ageGroup', 'includesAny', ['2'])]))), 'Age group is Young Adult');
@@ -290,6 +311,19 @@ void main() {
       final g = groupOf([rule('cover', 'isMissing'), rule('description', 'isEmpty')], join: 'OR');
       await a.getLibraryItems('1', filter: rulesFilterQuery(jsonEncode(g)));
       expect(sentRules(), [g]);
+    });
+
+    test('a filter whose base64 has + or / arrives whole', () async {
+      final a = api();
+      var name = 'a';
+      for (var i = 0; base64Encode(utf8.encode(jsonEncode(groupOf([rule('genre', 'includesAny', [name])])))).contains(RegExp('[+/]')) == false; i++) {
+        name = '?>~$i';
+      }
+      final g = groupOf([rule('genre', 'includesAny', [name])]);
+      final query = rulesFilterQuery(jsonEncode(g))!;
+      expect(query.contains(RegExp('[+/]')), isFalse);
+      await a.getLibraryItems('1', filter: query);
+      expect(sentRules(), g['rules']);
     });
 
     test('a broken filter asks for nothing', () async {
@@ -436,6 +470,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(last, isNull);
       expect(find.text('ACTIVE'), findsNothing);
+    });
+
+    testWidgets('a checklist stops at the server limit', (tester) async {
+      final many = [for (var i = 0; i < maxRuleValues; i++) 'g$i'];
+      await pump(tester, initial: groupOf([rule('genre', 'includesAny', many)]));
+      await tester.tap(find.textContaining('Genre', findRichText: true).first);
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
+      expect(find.text('Up to $maxRuleValues at once'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Fantasy'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('Fantasy'));
+      await tester.pumpAndSettle();
+      expect(changes, 0);
+      await tester.scrollUntilVisible(find.text('g0'), -200, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('g0'));
+      await tester.pumpAndSettle();
+      expect((last!['rules'] as List).single['value'], hasLength(maxRuleValues - 1));
+      expect(find.text('Up to $maxRuleValues at once'), findsNothing);
     });
 
     testWidgets('a list field searches the server as you type', (tester) async {
@@ -639,6 +690,19 @@ void main() {
       expect((last!['rules'] as List).last['provider'], 'goodreads');
     });
 
+    testWidgets('typing a number that matches a quick pick keeps the box focused', (tester) async {
+      await pump(tester);
+      await open(tester, 'Metadata Score');
+      await tester.enterText(find.byType(TextField).first, '70');
+      await tester.pumpAndSettle();
+      expect((last!['rules'] as List).single['value'], 70);
+      expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Good')).selected, isTrue);
+      expect(tester.widget<EditableText>(find.byType(EditableText).first).focusNode.hasFocus, isTrue);
+      await tester.tap(find.text('Fair'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, '50'), findsOneWidget);
+    });
+
     testWidgets('CAWPILE: score limits and kind', (tester) async {
       await pump(tester, data: FakeData(cawpile: true));
       await open(tester, 'Score');
@@ -705,6 +769,16 @@ void main() {
       await tester.tap(find.text('Advanced builder'));
       await tester.pumpAndSettle();
       expect(handed, orGroup);
+    });
+
+    testWidgets('Downloaded comes out of an any-of group from the builder', (tester) async {
+      final d = rule(downloadedField, 'isPresent');
+      final a = rule('cover', 'isMissing');
+      final b = rule('description', 'isEmpty');
+      await pump(tester, advanced: (g) async => groupOf([d, a, b], join: 'OR'));
+      await tester.tap(find.text('Advanced builder'));
+      await tester.pumpAndSettle();
+      expect(last, groupOf([d, groupOf([a, b], join: 'OR')]));
     });
 
     testWidgets('backing out of the builder changes nothing', (tester) async {

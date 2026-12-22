@@ -31,6 +31,9 @@ String filterGroupLabel(FilterGroup group) => switch (group) {
 /// screen keeps only the books saved on this device.
 const downloadedField = 'app:downloaded';
 
+/// The server takes at most this many values in one rule.
+const maxRuleValues = 20;
+
 class FilterFieldDef {
   final String key;
   final String label;

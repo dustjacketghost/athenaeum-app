@@ -267,14 +267,16 @@ class CheckRow extends StatelessWidget {
   final String? sub;
   final Widget? icon;
   final bool checked;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
-      child: Material(
+      child: Opacity(
+        opacity: onTap == null ? 0.4 : 1,
+        child: Material(
         color: checked ? cs.primary.withValues(alpha: Tints.soft) : Colors.transparent,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
@@ -299,6 +301,7 @@ class CheckRow extends StatelessWidget {
               ),
             ]),
           ),
+        ),
         ),
       ),
     );
@@ -416,6 +419,7 @@ class _FilterListValuesState extends State<FilterListValues> {
     if (next.contains(value)) {
       next.remove(value);
     } else {
+      if (next.length >= maxRuleValues) return;
       next.add(value);
       if (!_pinned.contains(value)) _pinned.add(value);
     }
@@ -444,6 +448,7 @@ class _FilterListValuesState extends State<FilterListValues> {
     final shown = options.take(_cap).toList();
     final searchable = widget.field.searchSource != null || (fixed?.length ?? 0) > 8;
     final chosen = widget.value.toSet();
+    final full = chosen.length >= maxRuleValues;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
       children: [
@@ -451,13 +456,18 @@ class _FilterListValuesState extends State<FilterListValues> {
           FilterSearchBox(controller: _search, hint: 'Search ${widget.field.label.toLowerCase()}', onChanged: _onQuery),
           const SizedBox(height: 10),
         ],
+        if (full)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: Text('Up to $maxRuleValues at once', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+          ),
         for (final o in shown)
           CheckRow(
             label: o.label,
             sub: o.sub,
             icon: o.icon,
             checked: chosen.contains(o.value),
-            onTap: () => _toggle(o.value),
+            onTap: full && !chosen.contains(o.value) ? null : () => _toggle(o.value),
           ),
         if (options.length > shown.length)
           Padding(
@@ -529,10 +539,22 @@ class _FilterTextValueState extends State<FilterTextValue> {
 /// A number filter: quick picks where a field has them (page counts,
 /// metadata score), the rating site for community ratings, then the value,
 /// with a second box for "between". File sizes are typed in MB.
-class FilterNumberValue extends StatelessWidget {
+class FilterNumberValue extends StatefulWidget {
   const FilterNumberValue({super.key, required this.rule, required this.onChanged});
   final Map<String, dynamic> rule;
   final ValueChanged<Map<String, dynamic>> onChanged;
+
+  @override
+  State<FilterNumberValue> createState() => _FilterNumberValueState();
+}
+
+class _FilterNumberValueState extends State<FilterNumberValue> {
+  // Bumped by a quick pick so the boxes show its numbers; typing leaves it
+  // alone so the box being typed in keeps focus.
+  int _picks = 0;
+
+  Map<String, dynamic> get rule => widget.rule;
+  ValueChanged<Map<String, dynamic>> get onChanged => widget.onChanged;
 
   String get _field => '${rule['field']}';
   bool get _fileSize => _field == 'fileSize';
@@ -569,7 +591,7 @@ class FilterNumberValue extends StatelessWidget {
     final between = rule['operator'] == 'between';
     final suffix = _fileSize ? 'MB' : null;
     return ListView(
-      key: ValueKey('number-${rule['operator']}-${presets.where((p) => matchesNumberPreset(rule, p)).firstOrNull?.label}'),
+      key: ValueKey('number-${rule['operator']}-$_picks'),
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
       children: [
         if (presets.isNotEmpty) ...[
@@ -586,6 +608,7 @@ class FilterNumberValue extends StatelessWidget {
                   } else {
                     next['valueTo'] = p.valueTo;
                   }
+                  setState(() => _picks++);
                   onChanged(next);
                 },
               ),

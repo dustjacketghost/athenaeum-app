@@ -9,6 +9,7 @@ import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
 import '../services/api_service.dart';
 import '../services/smart_scope_rules.dart';
+import '../stacks/filters/filter_fields.dart' show filterFormats, formatName;
 import '../utils/read_status.dart';
 import '../widgets/overlay_toast.dart';
 
@@ -830,13 +831,14 @@ class _SmartScopeEditorScreenState extends State<SmartScopeEditorScreen> {
         );
       case ScopeInput.options:
         final selected = (r.value is List ? (r.value as List).map((e) => '$e').toSet() : <String>{});
-        final options = switch (r.field) {
-          'format' => scopeBookFormats,
+        final known = switch (r.field) {
+          'format' => widget.filterMode ? filterFormats : scopeBookFormats,
           'readStatus' => pickableReadStatuses(keep: selected),
           _ => _libraryNames,
         };
+        final options = [...known, ...selected.where((s) => !known.contains(s))];
         String label(String o) => switch (r.field) {
-              'format' => o.toUpperCase(),
+              'format' => widget.filterMode ? formatName(o) : o.toUpperCase(),
               'readStatus' => readStatusLabel(l, o),
               _ => o,
             };
