@@ -198,10 +198,8 @@ Future<List<SkipRange?>> placeEachScene({
 }) async {
   if (duration <= 0) return [for (final _ in scenes) null];
   Future<double?> at(int si, int offset, double pct) async {
-    final server = serverChars[si] ?? 0;
-    final phone = phoneChars(si);
-    if (server <= 0 || phone <= 0) return null;
-    return estimate(si, offset / server * phone, phone.toDouble(), pct);
+    final spot = phoneSpot(si, offset, serverChars, phoneChars);
+    return spot == null ? null : estimate(si, spot.offset, spot.total, pct);
   }
 
   final placed = <SkipRange?>[];
@@ -221,6 +219,85 @@ Future<List<SkipRange?>> placeEachScene({
     placed.add(to > from ? SkipRange(from, to, rough: rough) : null);
   }
   return placed;
+}
+
+/// Server offset [offset] into section [si], scaled to the phone's copy: the
+/// spot and the section's length there. Null when either copy lacks it.
+({double offset, double total})? phoneSpot(
+  int si,
+  int offset,
+  Map<int, int> serverChars,
+  int Function(int si) phoneChars,
+) {
+  final server = serverChars[si] ?? 0;
+  final phone = phoneChars(si);
+  if (server <= 0 || phone <= 0) return null;
+  return (offset: offset / server * phone, total: phone.toDouble());
+}
+
+/// One end of a scene in the phone's copy of the book, for the listening check.
+typedef SceneEnd = ({int si, double offset, double total, double pct});
+
+/// The key a scene end is remembered by once the listening check has tried it.
+String sceneEndKey(SceneEnd end) => '${end.si}:${end.offset.round()}';
+
+/// Both ends of every scene, the ones at or past [after] (a share of the
+/// story) first so the scenes still ahead are pinned before the ones behind.
+List<SceneEnd> sceneEnds(
+  List<SkipScene> scenes,
+  Map<int, int> serverChars,
+  int Function(int si) phoneChars, {
+  double after = 0,
+}) {
+  final ends = <SceneEnd>[];
+  final seen = <String>{};
+  void add(int si, int offset, double pct) {
+    final spot = phoneSpot(si, offset, serverChars, phoneChars);
+    if (spot == null) return;
+    final end = (si: si, offset: spot.offset, total: spot.total, pct: pct);
+    if (seen.add(sceneEndKey(end))) ends.add(end);
+  }
+
+  for (final scene in scenes) {
+    add(scene.section, scene.start, scene.from);
+    add(scene.endSection, scene.end, scene.to);
+  }
+  final ahead = ends.where((e) => e.pct >= after);
+  final behind = ends.where((e) => e.pct < after);
+  return [...ahead, ...behind];
+}
+
+/// Thrown by a listening check's pin when it can't listen right now
+/// (transcription off, no speech model, or already in use): the check stops
+/// and the unheard ends are tried another time.
+class ListenLater implements Exception {
+  const ListenLater();
+}
+
+/// Listens to the audio at each of [ends] that [settled] doesn't already
+/// cover, through [pin] (which remembers what it finds), one at a time.
+/// Returns how many it pinned, the keys of the ends it heard but couldn't
+/// match, and whether it stopped early.
+Future<({int pinned, List<String> missed, bool stopped})> listenForSceneEnds({
+  required List<SceneEnd> ends,
+  required bool Function(SceneEnd end) settled,
+  required Future<double?> Function(SceneEnd end) pin,
+}) async {
+  var pinned = 0;
+  final missed = <String>[];
+  for (final end in ends) {
+    if (settled(end)) continue;
+    try {
+      if (await pin(end) != null) {
+        pinned++;
+      } else {
+        missed.add(sceneEndKey(end));
+      }
+    } on ListenLater {
+      return (pinned: pinned, missed: missed, stopped: true);
+    }
+  }
+  return (pinned: pinned, missed: missed, stopped: false);
 }
 
 /// [placed] in time order, with overlapping ranges merged into one.
