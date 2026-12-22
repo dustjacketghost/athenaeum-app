@@ -156,7 +156,8 @@ class LibraryBooksTab extends StatelessWidget {
               LibraryFilter.explicit ||
               LibraryFilter.readStatus ||
               LibraryFilter.rated ||
-              LibraryFilter.notRated => l.libraryNoItemsMatchingFilter,
+              LibraryFilter.notRated ||
+              LibraryFilter.rules => l.libraryNoItemsMatchingFilter,
               LibraryFilter.missingMetadata => l.libraryNoBooksMissingMetadata,
               LibraryFilter.genre => l.libraryNoBooksInGenre(
                 genreFilter ?? l.genre.toLowerCase(),
