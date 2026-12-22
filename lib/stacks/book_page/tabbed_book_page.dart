@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 
 import '../../utils/duration_format.dart';
 import '../../utils/local_path.dart';
+import '../rating/cover_rating_pill.dart' show RatingMemory;
+import '../rating/personal_rating.dart' show RatingScale;
 import '../rating/personal_rating_card.dart' show ratingGold;
 import '../site_icons.dart';
 import '../taxonomy/age_groups.dart';
@@ -278,11 +280,12 @@ class _BookFactsLineState extends State<BookFactsLine> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final style = TextStyle(fontSize: 13, color: cs.onSurfaceVariant);
-    return ValueListenableBuilder<List<AgeGroup>>(
-      valueListenable: AgeGroupMemory.groups,
-      builder: (context, _, __) => ValueListenableBuilder<TaxonomyMode>(
+    return ListenableBuilder(
+      listenable: Listenable.merge([AgeGroupMemory.groups, RatingMemory.scale]),
+      builder: (context, _) => ValueListenableBuilder<TaxonomyMode>(
         valueListenable: TaxonomyDisplay.ageBadge,
         builder: (context, mode, _) {
+          final RatingScale scale = RatingMemory.scale.value;
           final group = widget.ageGroupId == null ? null : AgeGroupMemory.byId(widget.ageGroupId);
           final webRating = widget.webRating;
           final ageColor = group == null
@@ -318,7 +321,7 @@ class _BookFactsLineState extends State<BookFactsLine> {
                     child: Icon(SiteIcons.star, size: 13, color: ratingGold),
                   ),
                 ),
-                TextSpan(text: webRating.toStringAsFixed(1)),
+                TextSpan(text: '${scale.site(webRating)}/${scale.max}'),
               ],
           ];
           if (parts.isEmpty) return const SizedBox.shrink();
@@ -329,7 +332,7 @@ class _BookFactsLineState extends State<BookFactsLine> {
                 if (group != null) 'Age group: ${group.name}',
                 if (widget.year.isNotEmpty) widget.year,
                 if (widget.duration > 0) formatHm(widget.duration),
-                if (webRating != null) 'Rated ${webRating.toStringAsFixed(1)} around the web',
+                if (webRating != null) 'Rated ${scale.site(webRating)} out of ${scale.max} around the web',
               ].join(', '),
               excludeSemantics: true,
               child: Text.rich(
@@ -398,7 +401,7 @@ class SeriesLinks extends StatelessWidget {
   }
 }
 
-/// The average of the ratings the book has around the web, on a 5 scale.
+/// The average of the ratings the book has around the web, in stars out of 5.
 double? averageWebRating(Iterable<Map<String, dynamic>> badges, {num? fallback}) {
   final scores = [
     for (final b in badges)

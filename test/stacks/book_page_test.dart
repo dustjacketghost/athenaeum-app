@@ -2,7 +2,9 @@ import 'package:absorb/stacks/book_page/book_page_layout.dart';
 import 'package:absorb/stacks/book_page/tabbed_book_page.dart';
 import 'package:absorb/stacks/rating/cawpile.dart';
 import 'package:absorb/stacks/rating/cawpile_widgets.dart';
+import 'package:absorb/stacks/rating/cover_rating_pill.dart' show RatingMemory;
 import 'package:absorb/stacks/rating/my_rating_display.dart';
+import 'package:absorb/stacks/rating/personal_rating.dart' show RatingScale;
 import 'package:absorb/stacks/rating/personal_rating_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -149,7 +151,13 @@ void main() {
         home: Scaffold(body: BookFactsLine(accent: Colors.purple, year: '2023', duration: 36540, webRating: 4.26)),
       ));
       final line = tester.widget<Text>(find.byKey(const ValueKey('book-facts-line'))).textSpan!.toPlainText();
-      expect(line, '2023\u00a0\u00a0\u00b7  10h\u00a09m\u00a0\u00a0\u00b7  \uFFFC4.3');
+      expect(line, '2023\u00a0\u00a0\u00b7  10h\u00a09m\u00a0\u00a0\u00b7  \uFFFC4.3/5');
+
+      addTearDown(RatingMemory.reset);
+      RatingMemory.rememberScale(RatingScale.tenPoint);
+      await tester.pump();
+      final ten = tester.widget<Text>(find.byKey(const ValueKey('book-facts-line'))).textSpan!.toPlainText();
+      expect(ten, endsWith('8.5/10'));
     });
 
     testWidgets('shows nothing when there is nothing to say', (tester) async {

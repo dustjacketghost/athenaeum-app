@@ -243,7 +243,11 @@ void main() {
       expect(tester.widget<FilledButton>(find.byKey(const ValueKey('cawpile-save'))).onPressed, isNull);
 
       await scoreAll(tester, {'p': 6, 'i': 5, 'l': 7, 'e': 7});
-      expect(find.text('3 stars, saves as 6/10'), findsOneWidget);
+      expect(find.text('Score all seven to save'), findsNothing);
+      final sheet = find.byType(CawpileEditor);
+      expect(find.descendant(of: sheet, matching: find.textContaining('saves as')), findsNothing);
+      expect(find.descendant(of: sheet, matching: find.byIcon(Icons.star_rounded)), findsNothing);
+      expect(find.byKey(const ValueKey('cawpile-number')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('cawpile-save')));
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
@@ -389,7 +393,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('cawpile-chip')));
       await tester.pumpAndSettle();
-      expect(find.text('Finished! How was Piranesi?'), findsNothing);
+      expect(find.text('Finished! How was Piranesi?'), findsOneWidget, reason: 'the question stays over the scores');
       expect(find.byKey(const ValueKey('cawpile-save')), findsOneWidget);
     });
 

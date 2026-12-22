@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:absorb/stacks/account/website_settings_screen.dart';
+import 'package:absorb/stacks/rating/rating_default.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class FakeSettings implements AccountSettingsClient {
   Map<String, dynamic> stored;
@@ -76,6 +78,48 @@ bool cawpileOn(WidgetTester tester) =>
     tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Rate with CAWPILE')).value;
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    RatingDefaultPrefs.reset();
+  });
+  tearDown(RatingDefaultPrefs.reset);
+
+  testWidgets('CAWPILE as the default turns its switch on and keeps the scale', (tester) async {
+    final fake = FakeSettings({'ratingScale': 'ten'});
+    await pump(tester, fake);
+    await tester.tap(find.text('CAWPILE'));
+    await tester.pumpAndSettle();
+    expect(fake.saves, [
+      {'cawpileRatings': true},
+    ]);
+    expect(selectedScale(tester), {'cawpile'});
+    expect(RatingDefaultPrefs.cawpile.value, isTrue);
+    expect(find.textContaining('stay out of 10'), findsOneWidget);
+
+    await tester.tap(find.text('10 points'));
+    await tester.pumpAndSettle();
+    expect(fake.saves, hasLength(1), reason: 'the scale was already 10 points');
+    expect(selectedScale(tester), {'ten'});
+    expect(RatingDefaultPrefs.cawpile.value, isFalse);
+  });
+
+  testWidgets('CAWPILE turned off shows the scale as the default', (tester) async {
+    RatingDefaultPrefs.reset(true);
+    await pump(tester, FakeSettings({'ratingScale': 'ten', 'cawpileRatings': true}));
+    expect(selectedScale(tester), {'cawpile'});
+    await tester.tap(find.text('Rate with CAWPILE'));
+    await tester.pumpAndSettle();
+    expect(selectedScale(tester), {'ten'});
+  });
+
+  testWidgets('a refused CAWPILE default falls back to the scale', (tester) async {
+    await pump(tester, FakeSettings({})..failSave = true);
+    await tester.tap(find.text('CAWPILE'));
+    await tester.pumpAndSettle();
+    expect(selectedScale(tester), {'five'});
+    expect(find.text('Could not update the CAWPILE setting'), findsOneWidget);
+  });
+
   testWidgets('shows the account settings as saved on the website', (tester) async {
     await pump(tester, FakeSettings({'ratingScale': 'ten', 'cawpileRatings': true}));
     expect(selectedScale(tester), {'ten'});
