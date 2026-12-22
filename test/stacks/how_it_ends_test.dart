@@ -36,6 +36,9 @@ class FakeClient implements HowItEndsClient {
   Object? statusError;
   Object? writeError;
   double? Function(int? from) cost;
+
+  /// Holds the next answer back until it completes.
+  Completer<void>? hold;
   final calls = <String>[];
   FakeClient(this.answers, {this.onWrite = going, this.statusError, this.writeError, this.cost = _twoCents});
 
@@ -51,6 +54,7 @@ class FakeClient implements HowItEndsClient {
   Future<HowItEnds> status(int bookId) async {
     calls.add('status $bookId');
     if (statusError != null) throw statusError!;
+    await hold?.future;
     return answers.length > 1 ? answers.removeAt(0) : answers.first;
   }
 
@@ -58,6 +62,7 @@ class FakeClient implements HowItEndsClient {
   Future<HowItEnds> write(int bookId, {int? from}) async {
     calls.add('write $bookId from=$from');
     if (writeError != null) throw writeError!;
+    await hold?.future;
     return onWrite;
   }
 }
@@ -228,6 +233,25 @@ void main() {
       HowItEndsNews.instance.tell(7, written);
       await tester.pump();
       expect(find.text('Ready to read or listen to'), findsOneWidget);
+    });
+
+    testWidgets('keeps newer news over an answer that comes late', (tester) async {
+      final client = FakeClient([fresh])..hold = Completer();
+      await tester.pumpWidget(host(HowItEndsCard(client: client, bookId: 7)));
+      HowItEndsNews.instance.tell(7, going);
+      client.hold!.complete();
+      await pass(tester);
+      expect(find.text('Reading the rest · 1 of 4'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('hears of a summary whose sheet closed as it started', (tester) async {
+      final client = FakeClient([fresh])..hold = Completer();
+      await tester.pumpWidget(host(HowItEndsView(client: client, bookId: 7, status: fresh, start: true)));
+      await tester.pumpWidget(const SizedBox());
+      client.hold!.complete();
+      await tester.pump();
+      expect(HowItEndsNews.instance.latest, going);
     });
 
     testWidgets('checks on a running summary until it is ready', (tester) async {

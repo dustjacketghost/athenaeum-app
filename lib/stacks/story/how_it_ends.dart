@@ -400,6 +400,9 @@ class _HowItEndsCardState extends State<HowItEndsCard> {
   HowItEnds? _status;
   Timer? _timer;
 
+  /// Counts what was shown, so an answer that was overtaken is dropped.
+  int _shown = 0;
+
   @override
   void initState() {
     super.initState();
@@ -420,9 +423,10 @@ class _HowItEndsCardState extends State<HowItEndsCard> {
   }
 
   Future<void> _load() async {
+    final asked = _shown;
     try {
       final status = await widget.client.status(widget.bookId);
-      if (mounted) _show(status);
+      if (mounted && asked == _shown) _show(status);
     } catch (e) {
       debugPrint('[HowItEnds] ${widget.bookId}: $e');
       if (mounted && (_status?.running ?? false)) _checkAgain();
@@ -431,6 +435,7 @@ class _HowItEndsCardState extends State<HowItEndsCard> {
 
   void _show(HowItEnds status) {
     if (!mounted) return;
+    _shown++;
     setState(() => _status = status);
     _timer?.cancel();
     if (status.running) _checkAgain();
@@ -591,7 +596,11 @@ class _HowItEndsViewState extends State<HowItEndsView> {
     });
     try {
       final status = await widget.client.write(widget.bookId, from: _from);
-      if (!mounted) return;
+      if (!mounted) {
+        // Closed while it was starting: the book's page still has to follow it.
+        HowItEndsNews.instance.tell(widget.bookId, status);
+        return;
+      }
       _starting = false;
       _again = false;
       _show(status);
