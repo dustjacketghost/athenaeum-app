@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
@@ -323,8 +324,8 @@ class _BookDockScreenState extends State<BookDockScreen> {
             _view == BookDockView.all ? 'Nothing in Book Dock matches' : 'Nothing under ${_view.label} matches',
           )
         : _view != BookDockView.all
-        ? (Icons.move_to_inbox_rounded, 'Nothing here')
-        : (Icons.move_to_inbox_rounded, 'Nothing waiting in Book Dock');
+        ? (LucideIcons.packageOpen, 'Nothing here')
+        : (LucideIcons.packageOpen, 'Nothing waiting in Book Dock');
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: [

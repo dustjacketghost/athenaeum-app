@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'overlay_toast.dart';
 import 'narration_download_dialog.dart';
@@ -3113,7 +3114,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
             errorWidget: (_, __, ___) => Container(
               width: 140,
               color: cs.surfaceContainerHigh,
-              child: Icon(Icons.move_to_inbox_rounded, size: 40, color: cs.onSurfaceVariant),
+              child: Icon(LucideIcons.packageOpen, size: 40, color: cs.onSurfaceVariant),
             ),
           ),
         )),
@@ -3251,7 +3252,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         if ((dock.format ?? '').isNotEmpty) _chip(Icons.description_outlined, dock.format!.toUpperCase()),
         if ((size ?? 0) > 0) _chip(Icons.storage_rounded, _fmtSize(size!)),
         if (duration > 0) _chip(Icons.schedule_rounded, formatHm(duration)),
-        if (dock.addedAt != null) _chip(Icons.move_to_inbox_rounded, l.bookDockAdded(_fmtDate(dock.addedAt!))),
+        if (dock.addedAt != null) _chip(LucideIcons.packageOpen, l.bookDockAdded(_fmtDate(dock.addedAt!))),
         if (year.isNotEmpty) _chip(Icons.calendar_today_rounded, year),
         if (publisher.isNotEmpty) _chip(Icons.business_rounded, publisher),
         for (final g in genres) _chip(Icons.tag_rounded, g),

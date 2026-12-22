@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../screens/server_notifications_screen.dart' show notificationCategoryIcon;
 import '../../services/server_notifications.dart';
@@ -26,8 +27,8 @@ enum NotificationFilter {
   unread('Unread', Icons.notifications_active_rounded),
   needsYou('Needs you', Icons.error_outline_rounded),
   library('Library', Icons.library_books_rounded),
-  bookDock('Book Dock', Icons.move_to_inbox_rounded),
-  requests('Requests', Icons.library_add_rounded),
+  bookDock('Book Dock', LucideIcons.packageOpen),
+  requests('Requests', SiteIcons.bookPlus),
   guides('Guides', Icons.auto_stories_rounded),
   awards('Awards', Icons.emoji_events_rounded);
 

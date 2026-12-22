@@ -2,6 +2,7 @@ import 'dart:async';
 import '../widgets/expressive.dart';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -14,6 +15,7 @@ import '../services/server_notifications.dart';
 import '../stacks/book_dock/book_dock_screen.dart';
 import '../stacks/notifications/achievement_notes.dart';
 import '../stacks/notifications/notification_inbox.dart';
+import '../stacks/site_icons.dart';
 import '../stacks/updates/update_notice.dart';
 import '../widgets/book_detail_sheet.dart' show showBookDetailSheet;
 import '../widgets/overlay_toast.dart';
@@ -270,8 +272,8 @@ IconData notificationCategoryIcon(String? category) => switch (category) {
       'fileWriteBack' => Icons.save_alt_rounded,
       'fileRename' || 'bulkRename' => Icons.drive_file_rename_outline_rounded,
       'migration' => Icons.sync_alt_rounded,
-      'bookDock' => Icons.move_to_inbox_rounded,
-      'bookRequests' => Icons.library_add_rounded,
+      'bookDock' => LucideIcons.packageOpen,
+      'bookRequests' => SiteIcons.bookPlus,
       'email' => Icons.mail_outline_rounded,
       'achievements' => Icons.emoji_events_rounded,
       'podcasts' => Icons.podcasts_rounded,

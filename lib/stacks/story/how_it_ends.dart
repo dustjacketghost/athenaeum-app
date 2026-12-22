@@ -8,6 +8,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../services/api_service.dart';
 import '../../widgets/absorbing_shared.dart' show CoverPlaceholder;
@@ -474,7 +475,7 @@ class _HowItEndsCardState extends State<HowItEndsCard> {
             if (status.running)
               const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
             else
-              Icon(SiteIcons.scrollText, size: 18, color: opens ? cs.primary : cs.onSurfaceVariant),
+              Icon(LucideIcons.bookSearch, size: 18, color: opens ? cs.primary : cs.onSurfaceVariant),
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

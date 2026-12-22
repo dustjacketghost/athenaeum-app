@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'stats_screen.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import '../services/web_address.dart';
@@ -2399,7 +2400,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                     builder: (context, count) => Padding(
                       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                       child: _inboxTile(cs, tt,
-                          icon: Icons.move_to_inbox_rounded,
+                          icon: LucideIcons.packageOpen,
                           title: 'Book Dock',
                           subtitle: bookDockWaitingText(count),
                           onTap: () => BookDockScreen.open(context)),
@@ -5697,7 +5698,7 @@ class SettingsScreenState extends State<SettingsScreen> {
         children: [
           if (_bookRequestsOn) ...[
             SettingsTile(
-              icon: Icons.playlist_add_rounded,
+              icon: SiteIcons.bookPlus,
               title: l.breqTitle,
               subtitle: l.breqSettingsSubtitle,
               trailing: Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant.withValues(alpha: 0.5)),

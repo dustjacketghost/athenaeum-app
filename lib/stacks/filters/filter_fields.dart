@@ -5,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 import '../../utils/read_status.dart';
 import '../rating/cover_rating_pill.dart' show RatingMemory;
 import '../rating/personal_rating.dart' show formatPoints;
+import '../site_icons.dart';
 import '../taxonomy/age_groups.dart';
 
 /// The website's library filter catalog
@@ -95,13 +96,13 @@ const List<FilterFieldDef> filterFields = [
       ['isUpNext', 'hasGaps']),
   FilterFieldDef('cawpileScore', 'Score', FilterKind.number, FilterGroup.cawpile, LucideIcons.gauge, _number),
   FilterFieldDef('cawpileKind', 'Kind', FilterKind.option, FilterGroup.cawpile, LucideIcons.bookOpenText, ['eq', 'notEq']),
-  FilterFieldDef('cawpileC', 'Characters / Credibility', FilterKind.number, FilterGroup.cawpile, LucideIcons.userRound, _number),
-  FilterFieldDef('cawpileA', 'Atmosphere / Authenticity', FilterKind.number, FilterGroup.cawpile, LucideIcons.cloudSun, _number),
-  FilterFieldDef('cawpileW', 'Writing', FilterKind.number, FilterGroup.cawpile, LucideIcons.penLine, _number),
-  FilterFieldDef('cawpileP', 'Plot / Personal impact', FilterKind.number, FilterGroup.cawpile, LucideIcons.route, _number),
-  FilterFieldDef('cawpileI', 'Intrigue', FilterKind.number, FilterGroup.cawpile, LucideIcons.eye, _number),
-  FilterFieldDef('cawpileL', 'Logic', FilterKind.number, FilterGroup.cawpile, LucideIcons.puzzle, _number),
-  FilterFieldDef('cawpileE', 'Enjoyment', FilterKind.number, FilterGroup.cawpile, LucideIcons.smile, _number),
+  FilterFieldDef('cawpileC', 'Characters / Credibility', FilterKind.number, FilterGroup.cawpile, SiteIcons.drama, _number),
+  FilterFieldDef('cawpileA', 'Atmosphere / Authenticity', FilterKind.number, FilterGroup.cawpile, SiteIcons.cloudSun, _number),
+  FilterFieldDef('cawpileW', 'Writing', FilterKind.number, FilterGroup.cawpile, SiteIcons.penLine, _number),
+  FilterFieldDef('cawpileP', 'Plot / Personal impact', FilterKind.number, FilterGroup.cawpile, SiteIcons.signpost, _number),
+  FilterFieldDef('cawpileI', 'Intrigue', FilterKind.number, FilterGroup.cawpile, SiteIcons.hatGlasses, _number),
+  FilterFieldDef('cawpileL', 'Logic', FilterKind.number, FilterGroup.cawpile, SiteIcons.puzzle, _number),
+  FilterFieldDef('cawpileE', 'Enjoyment', FilterKind.number, FilterGroup.cawpile, SiteIcons.smile, _number),
   FilterFieldDef('library', 'Library', FilterKind.list, FilterGroup.library, LucideIcons.libraryBig, ['includesAny', 'excludesAll']),
   FilterFieldDef('collection', 'Collection', FilterKind.list, FilterGroup.library, LucideIcons.layers,
       ['includesAny', 'excludesAll', 'isEmpty', 'isNotEmpty'],
@@ -123,7 +124,7 @@ const List<FilterFieldDef> filterFields = [
   FilterFieldDef('publishedYear', 'Published Year', FilterKind.number, FilterGroup.metadata, LucideIcons.calendarDays, _number),
   FilterFieldDef('originalPublishedYear', 'First published', FilterKind.number, FilterGroup.metadata, LucideIcons.history,
       _number),
-  FilterFieldDef('communityRating', 'Community Rating', FilterKind.number, FilterGroup.metadata, LucideIcons.users, _number),
+  FilterFieldDef('communityRating', 'Community Rating', FilterKind.number, FilterGroup.metadata, Icons.people_rounded, _number),
   FilterFieldDef('communityRatingCount', 'Community Review Count', FilterKind.number, FilterGroup.metadata,
       LucideIcons.messageSquareText, _number),
   FilterFieldDef('metadataScore', 'Metadata Score', FilterKind.number, FilterGroup.metadata, LucideIcons.sparkles,

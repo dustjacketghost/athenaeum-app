@@ -58,6 +58,7 @@ import '../stacks/rating/cover_rating_pill.dart';
 import '../stacks/book_dock/book_dock_search.dart';
 import '../stacks/layout/measured_height.dart';
 import '../stacks/notifications/header_bell.dart';
+import '../stacks/site_icons.dart';
 import '../widgets/new_list_flow.dart';
 import '../widgets/cover_glow.dart';
 import '../widgets/adaptive_modal.dart';
@@ -4892,7 +4893,7 @@ class LibraryScreenState extends State<LibraryScreen>
                   ] else if (showBookRequestCta) ...[
                     const SizedBox(height: 20),
                     OutlinedButton.icon(
-                      icon: const Icon(Icons.playlist_add_rounded, size: 18),
+                      icon: const Icon(SiteIcons.bookPlus, size: 18),
                       label: Text(l.breqLibraryCta),
                       onPressed: _openBookRequests,
                     ),
@@ -5159,7 +5160,7 @@ class LibraryScreenState extends State<LibraryScreen>
                     showPodcastLookup
                         ? Icons.podcasts_rounded
                         : _bookRequestsOn
-                        ? Icons.playlist_add_rounded
+                        ? SiteIcons.bookPlus
                         : Icons.menu_book_rounded,
                     size: 20,
                     color: cs.primary,
