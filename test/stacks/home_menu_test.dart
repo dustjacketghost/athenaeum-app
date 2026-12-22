@@ -6,6 +6,7 @@ import 'package:absorb/providers/library_provider.dart';
 import 'package:absorb/screens/book_requests_screen.dart';
 import 'package:absorb/screens/bookmarks_screen.dart';
 import 'package:absorb/services/api_service.dart';
+import 'package:absorb/stacks/book_dock/book_dock_screen.dart';
 import 'package:absorb/stacks/home/home_menu.dart';
 import 'package:absorb/stacks/home/home_menu_customize.dart';
 import 'package:absorb/stacks/home/home_menu_prefs.dart';
@@ -31,10 +32,9 @@ class _Auth extends AuthProvider {
 }
 
 class _Library extends LibraryProvider {
-  _Library(this.names, {this.offline = false, this.dock = false});
+  _Library(this.names, {this.offline = false});
   final List<String> names;
   final bool offline;
-  final bool dock;
   @override
   bool get isOffline => offline;
   @override
@@ -44,12 +44,11 @@ class _Library extends LibraryProvider {
   @override
   List<dynamic> get libraries => [
         for (final (i, name) in names.indexed) <String, dynamic>{'id': '$i', 'name': name},
-        if (dock) <String, dynamic>{'id': 'dock', 'name': 'Book Dock', 'bookDock': true},
       ];
 }
 
 class _Server {
-  _Server({this.permissions = const ['book_request_access', 'new_releases_access'], this.waiting = 1, this.moving = 1});
+  _Server({this.permissions = const ['book_request_access', 'new_releases_access', 'book_dock_access'], this.waiting = 1, this.moving = 1});
   final List<String> permissions;
   final int waiting;
   final int moving;
@@ -66,6 +65,7 @@ class _Server {
         if (view != null) views.add(view);
         answer = {'items': const [], 'total': view == 'needs_action' ? waiting : moving};
       }
+      if (req.url.path.endsWith('/book-dock/summary')) answer = {'total': 3};
       return answer == null ? http.Response('{}', 404) : http.Response(jsonEncode(answer), 200);
     }),
   );
@@ -106,6 +106,8 @@ void main() {
 
     expect(find.text('The NeverEnding Shelf'), findsOneWidget);
     expect(find.text('3 open'), findsOneWidget);
+    expect(find.text('3 waiting'), findsOneWidget);
+    expect(tester.getTopLeft(_entry(HomeMenuEntry.bookDock)).dy, greaterThan(tester.getTopLeft(_entry(HomeMenuEntry.bookRequests)).dy));
     expect(server.views, unorderedEquals(['needs_action', 'in_progress']));
     expect(_entry(HomeMenuEntry.newReleases), findsOneWidget);
     expect(_entry(HomeMenuEntry.pickForMe), findsOneWidget);
@@ -115,9 +117,10 @@ void main() {
   });
 
   testWidgets('leaves out Library with one library, and what the account may not do', (tester) async {
-    await _openMenu(tester, _Server(permissions: const []), _Library(['Shelf'], dock: true));
+    await _openMenu(tester, _Server(permissions: const []), _Library(['Shelf']));
     expect(_entry(HomeMenuEntry.library), findsNothing);
     expect(_entry(HomeMenuEntry.bookRequests), findsNothing);
+    expect(_entry(HomeMenuEntry.bookDock), findsNothing);
     expect(_entry(HomeMenuEntry.newReleases), findsNothing);
     expect(_entry(HomeMenuEntry.pickForMe), findsOneWidget);
   });
@@ -130,6 +133,7 @@ void main() {
           podcasts: false,
           severalLibraries: true,
           canRequest: true,
+          bookDock: true,
           newReleases: true,
           achievements: achievements,
           downloads: downloads,
@@ -167,6 +171,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(tester.widget<BookRequestsScreen>(find.byType(BookRequestsScreen)).openList, isFalse);
+  });
+
+  testWidgets('Book Dock opens its page', (tester) async {
+    await _openMenu(tester, _Server(), _Library(['Shelf']));
+    await tester.tap(_entry(HomeMenuEntry.bookDock));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(BookDockScreen), findsOneWidget);
   });
 
   testWidgets('follows the chosen order, and closes on the way to an entry', (tester) async {

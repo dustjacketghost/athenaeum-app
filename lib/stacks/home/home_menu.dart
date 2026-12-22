@@ -16,6 +16,9 @@ import '../../services/api_service.dart';
 import '../../utils/app_platform.dart';
 import '../../widgets/home_customize_sheet.dart';
 import '../../widgets/library_picker_sheet.dart';
+import '../book_dock/book_dock_screen.dart';
+import '../book_dock/book_dock_waiting.dart';
+import '../book_dock/book_dock_waiting_builder.dart' show bookDockWaitingText;
 import '../layout/header_pill.dart';
 import '../releases/new_releases_hold.dart';
 import '../year_review/year_review_screen.dart' show YearReviewScreen;
@@ -66,6 +69,7 @@ class HomeMenuStatus extends ChangeNotifier {
     newReleases = releases;
     achievements = awards != false;
     _changed();
+    unawaited(BookDockWaiting.refresh(api));
   }
 
   bool _gone = false;
@@ -88,6 +92,7 @@ List<HomeMenuEntry> homeMenuEntries({
   required bool podcasts,
   required bool severalLibraries,
   required bool canRequest,
+  required bool bookDock,
   required bool newReleases,
   required bool achievements,
   required bool downloads,
@@ -97,6 +102,7 @@ List<HomeMenuEntry> homeMenuEntries({
         if (switch (e) {
           HomeMenuEntry.library => severalLibraries,
           HomeMenuEntry.bookRequests => canRequest && !offline,
+          HomeMenuEntry.bookDock => bookDock && !offline,
           HomeMenuEntry.newReleases => newReleases && !offline,
           HomeMenuEntry.pickForMe => website && !offline && !podcasts,
           HomeMenuEntry.downloads => downloads,
@@ -159,6 +165,8 @@ class _HomeMenuButtonState extends State<HomeMenuButton> {
             unawaited(showLibraryPickerSheet(context, context.read<LibraryProvider>()));
           case HomeMenuEntry.bookRequests:
             unawaited(BookRequestsScreen.open(context, openList: true));
+          case HomeMenuEntry.bookDock:
+            unawaited(BookDockScreen.open(context));
           case HomeMenuEntry.newReleases:
             StacksNewReleasesHold.open(context, api);
           case HomeMenuEntry.pickForMe:
@@ -213,7 +221,6 @@ class _HomeMenuCard extends StatelessWidget {
 
     final libraries = lib.libraries.whereType<Map>();
     final selected = libraries.where((l) => l['id'] == lib.selectedLibraryId).firstOrNull;
-    final several = libraries.where((l) => l['bookDock'] != true).length > 1 || selected?['bookDock'] == true;
 
     return Padding(
       padding: EdgeInsetsDirectional.only(
@@ -242,15 +249,16 @@ class _HomeMenuCard extends StatelessWidget {
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: ListenableBuilder(
-                  listenable: Listenable.merge([status, HomeMenuPrefs.instance]),
+                  listenable: Listenable.merge([status, HomeMenuPrefs.instance, BookDockWaiting.state]),
                   builder: (context, _) {
                     final entries = homeMenuEntries(
                       chosen: HomeMenuPrefs.instance.visible,
                       website: website,
                       offline: lib.isOffline,
                       podcasts: lib.isPodcastLibrary,
-                      severalLibraries: several,
+                      severalLibraries: libraries.length > 1,
                       canRequest: status.canRequest,
+                      bookDock: BookDockWaiting.state.value.available,
                       newReleases: status.newReleases,
                       achievements: status.achievements,
                       downloads: !AppPlatform.lacksDownloads,
@@ -283,13 +291,18 @@ class _HomeMenuCard extends StatelessWidget {
   Widget _row(BuildContext context, HomeMenuEntry entry, {required String libraryName, required bool podcasts}) {
     final cs = Theme.of(context).colorScheme;
     final isLibrary = entry == HomeMenuEntry.library;
-    final open = status.openRequests;
+    final note = switch (entry) {
+      HomeMenuEntry.bookRequests when (status.openRequests ?? 0) > 0 => '${status.openRequests} open',
+      HomeMenuEntry.bookDock when (BookDockWaiting.state.value.count ?? 0) > 0 =>
+        bookDockWaitingText(BookDockWaiting.state.value.count),
+      _ => null,
+    };
     return _MenuRow(
       key: Key('home-menu-${entry.id}'),
       icon: isLibrary && podcasts ? Icons.podcasts_rounded : entry.icon,
       caption: isLibrary && libraryName.isNotEmpty ? entry.label : null,
       label: isLibrary && libraryName.isNotEmpty ? libraryName : entry.label,
-      note: entry == HomeMenuEntry.bookRequests && open != null && open > 0 ? '$open open' : null,
+      note: note,
       end: switch (entry) {
         HomeMenuEntry.library => Padding(
             padding: const EdgeInsetsDirectional.only(end: 14),

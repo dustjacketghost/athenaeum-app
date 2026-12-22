@@ -12,6 +12,7 @@ import '../site_icons.dart';
 enum HomeMenuEntry {
   library('library', 'Library', Icons.auto_stories_rounded),
   bookRequests('book-requests', 'Book Requests', Icons.playlist_add_rounded),
+  bookDock('book-dock', 'Book Dock', Icons.move_to_inbox_rounded),
   newReleases('new-releases', 'New Releases', SiteIcons.calendarClock),
   pickForMe('pick-for-me', 'Pick for Me', LucideIcons.dices),
   downloads('downloads', 'Downloads', Icons.download_rounded),

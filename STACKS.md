@@ -28,7 +28,7 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   On phones, Home's row is the greeting, search (opens Library with its search
   box ready), a menu and the bell. The menu (`lib/stacks/home/home_menu.dart`)
   drops down with Library (with more than one), Book Requests (with a + to
-  start one), New Releases, Pick for Me and Downloads, and can also hold
+  start one), Book Dock (with the number waiting), New Releases, Pick for Me and Downloads, and can also hold
   Bookmarks, Achievements, Year in Review and Go Offline. Customize Home's Menu
   tab orders and hides them (`home_menu_prefs.dart`, kept per account). The
   offline icon shows on Home only while something is off. The hooks are in
