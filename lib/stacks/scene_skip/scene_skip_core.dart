@@ -157,8 +157,9 @@ class SkipRange {
 }
 
 /// Where a spot in the EPUB is in the audio: [si] is the section, [offset]
-/// and [total] the spot and the section's length in the phone's own copy.
-typedef AudioEstimate = Future<double?> Function(int si, double offset, double total);
+/// and [total] the spot and the section's length in the phone's own copy,
+/// [pct] how far through the book's story it is.
+typedef AudioEstimate = Future<double?> Function(int si, double offset, double total, double pct);
 
 /// Seconds added before and after each scene, since its place in the audio is
 /// an estimate.
@@ -196,17 +197,17 @@ Future<List<SkipRange?>> placeEachScene({
   required AudioEstimate estimate,
 }) async {
   if (duration <= 0) return [for (final _ in scenes) null];
-  Future<double?> at(int si, int offset) async {
+  Future<double?> at(int si, int offset, double pct) async {
     final server = serverChars[si] ?? 0;
     final phone = phoneChars(si);
     if (server <= 0 || phone <= 0) return null;
-    return estimate(si, offset / server * phone, phone.toDouble());
+    return estimate(si, offset / server * phone, phone.toDouble(), pct);
   }
 
   final placed = <SkipRange?>[];
   for (final scene in scenes) {
-    final start = await at(scene.section, scene.start);
-    final end = await at(scene.endSection, scene.end);
+    final start = await at(scene.section, scene.start, scene.from);
+    final end = await at(scene.endSection, scene.end, scene.to);
     // Both ends from the same basis: an anchored start with a share-of-book end could be minutes apart.
     final rough = start == null || end == null;
     var from = rough ? scene.from * duration : start;

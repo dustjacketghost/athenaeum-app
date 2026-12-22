@@ -65,18 +65,17 @@ class AudioLocator {
         fallbackRate: _fallbackSecPerChar,
         top: audio.duration);
     if (sync != null) return (est: sync.est, lo: sync.lo, hi: sync.hi);
-    // A title that several audio chapters share can't place the page.
-    final tocTitle = text.chapterForHref(info['href'] as String? ?? '');
-    final named = [
-      for (final ch in audio.chapters)
-        if (ch is Map<String, dynamic> &&
-            chapterTitlesAgree(ch['title'] as String?, tocTitle))
-          ch,
-    ];
-    if (named.length != 1) return null;
-    final a =
-        _chapterAnchorEstimate(named.first, offset, total, audio.duration);
-    return (est: a.est, lo: a.lo, hi: a.hi);
+    return chapterAnchoredEstimate(
+      text,
+      chapters: audio.chapters,
+      duration: audio.duration,
+      spine: spine,
+      si: si,
+      offset: offset,
+      total: total,
+      href: info['href'] as String? ?? '',
+      pct: (info['pct'] as num?)?.toDouble(),
+    );
   }
 
   /// The time in the audiobook for the spot in [info] (si, offset, total,
@@ -481,6 +480,10 @@ class AudioLocator {
   /// Initial search window and seconds-per-character pacing from an audio
   /// chapter anchor.
   ({double lo, double hi, double rate, double est}) _chapterAnchorEstimate(
+          Map<String, dynamic> ch, double offset, double total, double bookEnd) =>
+      _anchorIn(ch, offset, total, bookEnd);
+
+  static ({double lo, double hi, double rate, double est}) _anchorIn(
       Map<String, dynamic> ch, double offset, double total, double bookEnd) {
     final chStart = (ch['start'] as num?)?.toDouble() ?? 0;
     final chEnd = (ch['end'] as num?)?.toDouble() ?? bookEnd;
@@ -618,3 +621,60 @@ class AudioLocator {
     return null;
   }
 }
+
+/// The audio chapter that [tocTitle] names. When several agree with it (titles
+/// that repeat, or share a number such as an age), the one at the spot [pct]
+/// of the way through a book [duration] seconds long, or nearest it; without
+/// [pct], none.
+Map<String, dynamic>? pickAudioChapter(List<dynamic> chapters, String? tocTitle, {double? pct, double duration = 0}) {
+  final agreeing = [
+    for (final ch in chapters)
+      if (ch is Map<String, dynamic> && chapterTitlesAgree(ch['title'] as String?, tocTitle)) ch,
+  ];
+  if (agreeing.length == 1) return agreeing.first;
+  if (agreeing.isEmpty || pct == null || duration <= 0) return null;
+  final at = pct * duration;
+  double distance(Map<String, dynamic> ch) {
+    final start = (ch['start'] as num?)?.toDouble() ?? 0;
+    final end = (ch['end'] as num?)?.toDouble() ?? start;
+    if (at < start) return start - at;
+    if (at > end) return at - end;
+    return 0;
+  }
+
+  return agreeing.reduce((a, b) => distance(b) < distance(a) ? b : a);
+}
+
+/// Where the spot [offset] of [total] characters into section [si] is in the
+/// audio, from the audio chapter its TOC entry names (see [pickAudioChapter]),
+/// or else paced on from the nearest earlier section that has one. Null when
+/// neither places it.
+Future<({double est, double lo, double hi})?> chapterAnchoredEstimate(
+  BookTextSource text, {
+  required List<dynamic> chapters,
+  required double duration,
+  required List<String> spine,
+  required int si,
+  required double offset,
+  required double total,
+  required String href,
+  double? pct,
+}) async {
+  final own = pickAudioChapter(chapters, text.chapterForHref(href), pct: pct, duration: duration);
+  if (own != null) {
+    final a = AudioLocator._anchorIn(own, offset, total, duration);
+    return (est: a.est, lo: a.lo, hi: a.hi);
+  }
+  for (var a = si - 1; a >= 0 && a >= si - 8 && a < spine.length; a--) {
+    final ch = pickAudioChapter(chapters, text.chapterForHref(spine[a]), pct: pct, duration: duration);
+    if (ch == null) continue;
+    final counts = await text.sectionCharCounts(a, si - 1);
+    if (counts.length != si - a) return null;
+    final start = (ch['start'] as num?)?.toDouble() ?? 0;
+    final between = counts.fold<double>(0, (x, y) => x + y);
+    final est = (start + (between + offset) * AudioLocator._fallbackSecPerChar).clamp(start, duration).toDouble();
+    return (est: est, lo: start, hi: duration);
+  }
+  return null;
+}
+

@@ -58,11 +58,11 @@ void main() {
         serverChars: {1: 1000},
         phoneChars: (_) => 1000,
         duration: 1000,
-        estimate: (si, offset, total) async => offset == 0 || offset == 10 ? null : offset,
+        estimate: (si, offset, total, _) async => offset == 0 || offset == 10 ? null : offset,
       );
       expect(placed[0]!.start, 500 - sceneSkipPadding);
       expect(placed[1]!.rough, isTrue);
-      expect((await placeEachScene(scenes: [scene(1, 0, 10)], serverChars: {}, phoneChars: (_) => 0, duration: 0, estimate: (_, _, _) async => 0)),
+      expect((await placeEachScene(scenes: [scene(1, 0, 10)], serverChars: {}, phoneChars: (_) => 0, duration: 0, estimate: (_, _, _, _) async => 0)),
           [null]);
     });
 
@@ -90,7 +90,7 @@ void main() {
         serverChars: {1: 1000},
         phoneChars: (_) => 2000,
         duration: 3600,
-        estimate: (si, offset, total) async {
+        estimate: (si, offset, total, _) async {
           asked.add([si.toDouble(), offset, total]);
           return 100 + offset / 10;
         },
@@ -110,7 +110,7 @@ void main() {
         serverChars: {1: 1000},
         phoneChars: (_) => 1000,
         duration: 1000,
-        estimate: (_, __, ___) async => null,
+        estimate: (_, _, _, _) async => null,
       );
       expect(ranges.single.rough, isTrue);
       expect(ranges.single.start, 500 - sceneSkipPadding);
@@ -124,7 +124,7 @@ void main() {
         serverChars: {1: 1000, 2: 1000},
         phoneChars: (_) => 1000,
         duration: 36000,
-        estimate: (_, __, ___) async => call++ == 0 ? 17000 : null,
+        estimate: (_, _, _, _) async => call++ == 0 ? 17000 : null,
       );
       expect(ranges.single.rough, isTrue);
       expect(ranges.single.start, 18000 - sceneSkipPadding);
@@ -138,7 +138,7 @@ void main() {
         serverChars: {1: 1000},
         phoneChars: (_) => 1000,
         duration: 1000,
-        estimate: (_, __, ___) async => call++ == 0 ? 300 : 290,
+        estimate: (_, _, _, _) async => call++ == 0 ? 300 : 290,
       );
       expect(ranges.single.end, closeTo(300 + 400 * 0.075 + sceneSkipPadding, 0.001));
     });
@@ -149,7 +149,7 @@ void main() {
         serverChars: {1: 1000, 2: 1000},
         phoneChars: (_) => 1000,
         duration: 5000,
-        estimate: (si, offset, _) async => si * 1000 + offset,
+        estimate: (si, offset, _, _) async => si * 1000 + offset,
       );
       expect(ranges.map((r) => [r.start, r.end]).toList(), [
         [1000 - sceneSkipPadding, 1200 + sceneSkipPadding],
@@ -307,5 +307,19 @@ void main() {
     SceneSkip.instance.scanReady('1', const []);
     await SceneSkip.instance.listenTo('1', 0);
     expect(SceneSkip.instance.playback.value, isNull);
+  });
+  test('asks for each end with how far through the story it is', () async {
+    final pcts = <double>[];
+    await placeScenes(
+      scenes: [scene(1, 0, 10, from: 0.25, to: 0.26)],
+      serverChars: {1: 1000},
+      phoneChars: (_) => 1000,
+      duration: 1000,
+      estimate: (si, offset, total, pct) async {
+        pcts.add(pct);
+        return 100 + offset;
+      },
+    );
+    expect(pcts, [0.25, 0.26]);
   });
 }

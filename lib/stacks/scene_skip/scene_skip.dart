@@ -245,8 +245,8 @@ class SceneSkip {
         serverChars: status.sectionChars,
         phoneChars: (si) => si < book.spine.length ? book.sectionLength(si) : 0,
         duration: audio.duration,
-        estimate: (si, offset, total) async => (await locator.estimate(
-          {'si': si, 'offset': offset, 'total': total, 'href': book.spine[si]},
+        estimate: (si, offset, total, pct) async => (await locator.estimate(
+          {'si': si, 'offset': offset, 'total': total, 'href': book.spine[si], 'pct': pct},
           api,
         ))
             ?.est,
