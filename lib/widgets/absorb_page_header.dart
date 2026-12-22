@@ -3,14 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
-import '../l10n/app_localizations.dart';
-import '../stacks/brand/brand_line.dart';
-import '../utils/desktop_workspace.dart';
-
 /// Consistent page header used across all screens.
-///
-/// Athenaeum: on phones the app's name sits in a small line over the title,
-/// as it did before Absorb 1.15.1 Beta 7.
 ///
 /// Shows the page title, left-aligned, with optional actions at the far end
 /// of the same line. Designed to be placed inside scrollable content
@@ -27,9 +20,8 @@ class AbsorbPageHeader extends StatelessWidget {
   /// so the page below stays put when its text comes and goes.
   final Widget? actionsCaption;
 
-  /// Athenaeum: shown on its own line under the actions, in place of the
-  /// title (Home's greeting on phones). The app's name then sits beside the
-  /// actions instead.
+  /// Athenaeum: shown in place of the title, beside the actions (Home's
+  /// greeting on phones). It takes all the width the actions leave.
   final Widget? titleWidget;
 
   const AbsorbPageHeader({
@@ -53,13 +45,26 @@ class AbsorbPageHeader extends StatelessWidget {
     final hasActions = headerActions != null && headerActions.isNotEmpty;
     final caption = actionsCaption;
     final hasEnd = hasActions || caption != null;
-    final branded = !isDesktopWorkspace(context);
-    final brandStyle = StacksBrandLine.styleOf(context);
     final titleStyle = tt.headlineMedium?.copyWith(
       fontWeight: FontWeight.w700,
       color: titleColor ?? cs.onSurface,
       letterSpacing: -0.5,
     );
+
+    final besideActions = titleWidget;
+    if (besideActions != null) {
+      return Padding(
+        padding: padding,
+        child: Row(children: [
+          Expanded(child: besideActions),
+          if (trailing != null) ...[const SizedBox(width: _gap - 8), trailing!],
+          if (hasActions) ...[
+            SizedBox(width: trailing != null ? _gap - 8 : _gap),
+            Row(mainAxisSize: MainAxisSize.min, spacing: _gap, children: headerActions),
+          ],
+        ]),
+      );
+    }
 
     return Padding(
       padding: padding,
@@ -73,19 +78,7 @@ class AbsorbPageHeader extends StatelessWidget {
             textDirection: Directionality.of(context),
             textScaler: MediaQuery.textScalerOf(context),
           )..layout();
-          var titleWidth = painter.width;
-          if (titleWidget != null) {
-            final brand = TextPainter(
-              text: TextSpan(
-                  text: branded ? AppLocalizations.of(context)!.appTitle : '',
-                  style: brandStyle),
-              maxLines: 1,
-              textDirection: Directionality.of(context),
-              textScaler: MediaQuery.textScalerOf(context),
-            )..layout();
-            titleWidth = brand.width;
-            brand.dispose();
-          }
+          final titleWidth = painter.width;
           final titleLine = math.max(painter.height, 32.0);
           // The letters sit below the middle of their line, by an amount
           // that depends on the font, so what is beside the title centers
@@ -113,25 +106,17 @@ class AbsorbPageHeader extends StatelessWidget {
           // The title's line sits at the top of the header on every page.
           // Whatever is beside it centers on that line, and anything taller
           // spills above and below it without moving the title.
-          final row = Row(
+          return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ConstrainedBox(
                 constraints: BoxConstraints.tightFor(height: titleLine)
                     .copyWith(maxWidth: titleRoom),
-                child: titleWidget != null
-                    ? (branded
-                        ? const Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            widthFactor: 1,
-                            child: StacksBrandLine(),
-                          )
-                        : const SizedBox.shrink())
-                    : FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text(title, maxLines: 1, style: titleStyle),
-                      ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(title, maxLines: 1, style: titleStyle),
+                ),
               ),
               if (trailing != null) ...[
                 const SizedBox(width: _gap - 8),
@@ -166,20 +151,6 @@ class AbsorbPageHeader extends StatelessWidget {
                   ),
                 ),
             ],
-          );
-          final below = titleWidget;
-          if (below != null) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [row, const SizedBox(height: 4), below],
-            );
-          }
-          if (!branded) return row;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [const StacksBrandLine(), const SizedBox(height: 4), row],
           );
         },
       ),

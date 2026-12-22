@@ -6,13 +6,14 @@ import '../../providers/auth_provider.dart';
 import '../../screens/server_notifications_screen.dart';
 import '../../services/api_service.dart';
 import '../../services/bookorbit_notification_socket.dart';
+import '../layout/header_pill.dart';
 import '../updates/update_box.dart';
 import '../updates/update_bubble.dart';
 import '../updates/update_notice.dart';
 import 'notification_bell.dart';
 
-/// Athenaeum: the bell in Home's header, drawn like the other small buttons
-/// there. Opens the notification page, so it isn't only in Settings.
+/// Athenaeum: the bell at the end of the title row on every tab but the
+/// player's. Opens the notification page, so it isn't only in Settings.
 /// Takes no room for an account without server notifications, unless there is
 /// an app update to tell of.
 class HeaderNotificationBell extends StatefulWidget {
@@ -39,7 +40,8 @@ class _HeaderNotificationBellState extends State<HeaderNotificationBell> {
   Future<void> _ask(ApiService api) async {
     final has = await api.hasServerNotifications();
     if (mounted && identical(api, _api) && has != _has) setState(() => _has = has);
-    if (has) await _count(api);
+    // Another tab's bell may have asked already.
+    if (has && BookOrbitNotificationSocket.instance.unreadFor(api) == null) await _count(api);
   }
 
   /// The live feed keeps the count, but it may be down or not up yet.
@@ -68,26 +70,9 @@ class _HeaderNotificationBellState extends State<HeaderNotificationBell> {
             : const SizedBox.shrink(),
       );
 
-  Widget _bell(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final shape = StadiumBorder(side: BorderSide(color: cs.onSurface.withValues(alpha: 0.08)));
-    return Tooltip(
-      message: AppLocalizations.of(context)!.notifications,
-      child: Semantics(
-        button: true,
-        child: Material(
-          color: cs.onSurface.withValues(alpha: 0.06),
-          shape: shape,
-          child: InkWell(
-            customBorder: shape,
-            onTap: _open,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-              child: NotificationBellIcon(api: _api, size: 18),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _bell(BuildContext context) => HeaderPill(
+        tooltip: AppLocalizations.of(context)!.notifications,
+        onTap: _open,
+        child: NotificationBellIcon(api: _api, size: 18),
+      );
 }

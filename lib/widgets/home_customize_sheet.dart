@@ -5,6 +5,8 @@ import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
 import 'adaptive_modal.dart';
 import 'section_labels.dart';
+import '../stacks/home/home_menu_customize.dart';
+import '../stacks/home/home_menu_prefs.dart';
 import '../stacks/home/widget_customize.dart';
 import '../utils/haptics.dart';
 
@@ -48,6 +50,7 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
   bool _initialized = false;
   int _stacksTab = 0;
   final _stacksWidgets = StacksWidgetDraft();
+  final _stacksMenu = HomeMenuDraft();
 
   static const _sectionIcons = {
     'continue-listening': Icons.play_circle_outline_rounded,
@@ -87,6 +90,7 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
       _sections = lib.getAllSectionMeta();
       _hiddenIds = {};
       _stacksWidgets.reset();
+      _stacksMenu.reset();
     });
   }
 
@@ -179,6 +183,7 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
 
   Future<void> _save(LibraryProvider lib) async {
     await _stacksWidgets.save();
+    await _stacksMenu.save();
     await lib.saveSectionOrder(_sections.map((s) => s['id']!).toList());
     // Sync hidden state: apply our local set to the provider
     final currentHidden = lib.hiddenSectionIds;
@@ -267,6 +272,8 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
       Expanded(
         child: _stacksTab == 0
             ? StacksWidgetCustomizeList(draft: _stacksWidgets, scrollController: widget.scrollController)
+            : _stacksTab == 2
+            ? HomeMenuCustomizeList(draft: _stacksMenu, scrollController: widget.scrollController)
             : ReorderableListView.builder(
           scrollController: widget.scrollController,
           padding: EdgeInsets.only(top: 8, bottom: MediaQuery.of(context).padding.bottom + 8),

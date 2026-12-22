@@ -64,7 +64,7 @@ class StacksWidgetDraft {
 }
 
 class StacksCustomizeTabs extends StatelessWidget {
-  /// 0 is Widgets, 1 is Shelves.
+  /// 0 is Widgets, 1 is Shelves, 2 is Menu.
   final int tab;
   final ValueChanged<int> onChanged;
   const StacksCustomizeTabs({super.key, required this.tab, required this.onChanged});
@@ -89,7 +89,7 @@ class StacksCustomizeTabs extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(20, 0, 20, 10),
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(10)),
-      child: Row(children: [button(0, 'Widgets'), button(1, 'Shelves')]),
+      child: Row(children: [button(0, 'Widgets'), button(1, 'Shelves'), button(2, 'Menu')]),
     );
   }
 }
@@ -127,7 +127,6 @@ class _StacksWidgetCustomizeListState extends State<StacksWidgetCustomizeList> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final draft = widget.draft;
     return ReorderableListView.builder(
       scrollController: widget.scrollController,
@@ -143,47 +142,83 @@ class _StacksWidgetCustomizeListState extends State<StacksWidgetCustomizeList> {
         final type = draft.order[index];
         final meta = dashboardWidgetMeta(type);
         final isHidden = draft.hidden.contains(type);
-        final faded = cs.onSurfaceVariant.withValues(alpha: 0.3);
-        return Container(
+        return StacksCustomizeRow(
           key: ValueKey(type.id),
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
-          decoration: BoxDecoration(
-            color: cs.onSurface.withValues(alpha: isHidden ? 0.02 : 0.05),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: cs.onSurface.withValues(alpha: 0.08)),
-          ),
-          child: ListTile(
-            dense: true,
-            leading: Icon(meta.icon, size: 18, color: isHidden ? faded : cs.onSurfaceVariant),
-            title: Text(meta.name,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: isHidden ? cs.onSurface.withValues(alpha: 0.35) : cs.onSurface)),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (dashboardWidgetResizable(type))
-                _SizeButton(
+          index: index,
+          icon: meta.icon,
+          label: meta.name,
+          hidden: isHidden,
+          eyeKey: Key('customize-widget-eye-${type.id}'),
+          onToggle: () => setState(() => draft.toggle(type)),
+          extra: dashboardWidgetResizable(type)
+              ? _SizeButton(
                   key: Key('customize-widget-size-${type.id}'),
                   size: draft.sizeOf(type),
                   faded: isHidden,
                   onChanged: (size) => setState(() => draft.resize(type, size)),
-                ),
-              GestureDetector(
-                key: Key('customize-widget-eye-${type.id}'),
-                onTap: () => setState(() => draft.toggle(type)),
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Icon(isHidden ? LucideIcons.eyeOff : LucideIcons.eye, size: 18, color: isHidden ? faded : cs.onSurfaceVariant),
-                ),
-              ),
-              ReorderableDragStartListener(
-                index: index,
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Icon(LucideIcons.gripVertical, size: 18, color: cs.onSurfaceVariant.withValues(alpha: 0.5)),
-                ),
-              ),
-            ]),
-          ),
+                )
+              : null,
         );
       },
+    );
+  }
+}
+
+/// One entry of a Customize Home list: an eye to hide it, a handle to drag it.
+class StacksCustomizeRow extends StatelessWidget {
+  final int index;
+  final IconData icon;
+  final String label;
+  final bool hidden;
+  final Key eyeKey;
+  final VoidCallback onToggle;
+  final Widget? extra;
+  const StacksCustomizeRow({
+    super.key,
+    required this.index,
+    required this.icon,
+    required this.label,
+    required this.hidden,
+    required this.eyeKey,
+    required this.onToggle,
+    this.extra,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final iconColor = hidden ? cs.onSurfaceVariant.withValues(alpha: 0.3) : cs.onSurfaceVariant;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+      decoration: BoxDecoration(
+        color: cs.onSurface.withValues(alpha: hidden ? 0.02 : 0.05),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: cs.onSurface.withValues(alpha: 0.08)),
+      ),
+      child: ListTile(
+        dense: true,
+        leading: Icon(icon, size: 18, color: iconColor),
+        title: Text(label,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: hidden ? cs.onSurface.withValues(alpha: 0.35) : cs.onSurface)),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          ?extra,
+          GestureDetector(
+            key: eyeKey,
+            onTap: onToggle,
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Icon(hidden ? LucideIcons.eyeOff : LucideIcons.eye, size: 18, color: iconColor),
+            ),
+          ),
+          ReorderableDragStartListener(
+            index: index,
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Icon(LucideIcons.gripVertical, size: 18, color: cs.onSurfaceVariant.withValues(alpha: 0.5)),
+            ),
+          ),
+        ]),
+      ),
     );
   }
 }
