@@ -467,7 +467,9 @@ class SceneSkip {
 
   static Future<void> _buzz() async {
     if (!await SceneSkipSettings.buzz()) return;
-    if (await Vibration.hasVibrator()) await Vibration.vibrate(pattern: [0, 120, 80, 120]);
+    if (await Vibration.hasVibrator() && AudioPlayerService().isPlaying) {
+      await Vibration.vibrate(pattern: [0, 120, 80, 120]);
+    }
   }
 
   void _onPosition(Duration position) {

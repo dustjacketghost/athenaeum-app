@@ -460,7 +460,7 @@ class _CardDualProgressBarState extends State<CardDualProgressBar> with WidgetsB
               Row(children: [
                 Text(_fmt(_bookDragValue != null ? _bookDragValue! * totalDur / speedDiv : bookElapsed), style: tt.labelSmall?.copyWith(color: _bookDragValue != null ? cs.onSurface.withValues(alpha: 0.6) : cs.onSurface.withValues(alpha: 0.5), fontSize: 11 * _progressTextScale, fontWeight: FontWeight.w500, shadows: [Shadow(color: Theme.of(context).brightness == Brightness.dark ? Colors.black.withValues(alpha: 0.5) : Colors.white.withValues(alpha: 0.5), blurRadius: 3)])),
                 const SizedBox(width: 8),
-                Expanded(child: RepaintBoundary(child: PlayingWave(
+                Expanded(child: Stack(children: [RepaintBoundary(child: PlayingWave(
                   enabled: wave,
                   playing: isPlaying,
                   builder: (_, strength, phase) => CustomPaint(
@@ -474,7 +474,9 @@ class _CardDualProgressBarState extends State<CardDualProgressBar> with WidgetsB
                       marks: marks,
                     ),
                   ),
-                ))),
+                )),
+                if (active) Positioned.fill(child: SceneStretches(itemId: widget.itemId, from: 0, span: totalDur, color: widget.accent.withValues(alpha: 0.7), band: 3)),
+                ])),
                 if (widget.showBookPercentage) ...[
                   const SizedBox(width: 8),
                   Text(

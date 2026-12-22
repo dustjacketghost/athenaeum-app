@@ -407,15 +407,15 @@ class SceneCountdown {
   int get hashCode => Object.hash(itemId, index, seconds);
 }
 
-/// The countdown for the playing book: what to show, which scene was last
+/// The countdown for the playing book: what to show, which scenes were
 /// buzzed for, and the listener's two answers to it.
 class SceneCountdowns {
   final ValueNotifier<SceneCountdown?> showing = ValueNotifier(null);
-  int? _warned;
+  final Set<int> _warned = {};
 
   void clear() {
     showing.value = null;
-    _warned = null;
+    _warned.clear();
   }
 
   /// Updates the countdown at [position]; true when the phone should buzz now,
@@ -424,7 +424,7 @@ class SceneCountdowns {
     final next = sceneCountdownAt(skipper, itemId, position, speed, _warned);
     showing.value = next.countdown;
     if (!next.buzz || !playing) return false;
-    _warned = next.countdown?.index;
+    if (next.countdown != null) _warned.add(next.countdown!.index);
     return true;
   }
 
@@ -446,18 +446,18 @@ class SceneCountdowns {
 }
 
 /// The countdown to show at [position], and whether it is a new scene to buzz
-/// for given the one last warned about, [warned].
+/// for given the ones already warned about, [warned].
 ({SceneCountdown? countdown, bool buzz}) sceneCountdownAt(
   SceneSkipper skipper,
   String itemId,
   double position,
   double speed,
-  int? warned,
+  Set<int> warned,
 ) {
   final next = skipper.ahead(position, speed);
   if (next == null) return (countdown: null, buzz: false);
   final seconds = next.seconds.ceil().clamp(1, sceneWarningLead.ceil());
-  return (countdown: SceneCountdown(itemId, next.index, seconds), buzz: next.index != warned);
+  return (countdown: SceneCountdown(itemId, next.index, seconds), buzz: !warned.contains(next.index));
 }
 
 /// Where scene skipping stands for the book playing now.

@@ -27,12 +27,12 @@ void main() {
   group('sceneCountdownAt', () {
     test('rounds up and buzzes once per scene', () {
       final skipper = SceneSkipper(ranges);
-      final first = sceneCountdownAt(skipper, 'b1', 91.5, 1, null);
+      final first = sceneCountdownAt(skipper, 'b1', 91.5, 1, const {});
       expect(first.countdown, const SceneCountdown('b1', 0, 9));
       expect(first.buzz, isTrue);
-      expect(sceneCountdownAt(skipper, 'b1', 95, 1, 0).buzz, isFalse);
-      expect(sceneCountdownAt(skipper, 'b1', 99.9, 1, 0).countdown?.seconds, 1);
-      expect(sceneCountdownAt(skipper, 'b1', 20, 1, 0).countdown, isNull);
+      expect(sceneCountdownAt(skipper, 'b1', 95, 1, const {0}).buzz, isFalse);
+      expect(sceneCountdownAt(skipper, 'b1', 99.9, 1, const {0}).countdown?.seconds, 1);
+      expect(sceneCountdownAt(skipper, 'b1', 20, 1, const {0}).countdown, isNull);
     });
   });
 
@@ -113,6 +113,8 @@ void main() {
       c.clear();
       expect(c.showing.value, isNull);
       expect(c.at(skipper, 'b1', 95, 1, true), isTrue);
+      expect(c.at(skipper, 'b1', 395, 1, true), isTrue);
+      expect(c.at(skipper, 'b1', 92, 1, true), isFalse);
     });
 
     test('Skip now hands back the scene to jump past', () {
