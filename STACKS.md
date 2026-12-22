@@ -188,6 +188,16 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   only go to the notification list, and the notification bell gives a short
   wiggle instead (still on e-ink or with reduced motion). The bell with its
   unread badge is `lib/stacks/notifications/notification_bell.dart`.
+- **Notification inbox** (2026-12-22). The notification page
+  (`server_notifications_screen.dart` keeps the list and the server calls) is
+  drawn by `lib/stacks/notifications/notification_inbox.dart`: flat rows with
+  one line of text each, and a floating pill of icons that filters them (All,
+  Unread, Needs you, Library, Book Dock, Requests, Guides, Awards, in
+  `notification_filters.dart`). The server can't filter, so a filter loads
+  further pages until its rows fill the screen. Mark all read, Clear all and
+  Settings are icon buttons in the header instead of a menu. Home's header has
+  a bell that opens the page (`header_bell.dart`), hidden for an account
+  without server notifications.
 - **Year in Review** (2026-12-10). The Stats tab's Year in Review section has a
   button for the full review, the same as the website's Year in Review page:
   books, hours, reading and listening split, last year compared, goal, reading
