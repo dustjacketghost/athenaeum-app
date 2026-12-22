@@ -135,7 +135,7 @@ class _Bubble extends StatelessWidget {
       liveRegion: true,
       button: true,
       child: Material(
-        color: Color.alphaBlend(cs.primary.withValues(alpha: 0.1), cs.surfaceContainerHigh),
+        color: Color.alphaBlend(cs.primary.withValues(alpha: 0.16), cs.surfaceContainerHigh),
         elevation: 8,
         shadowColor: Colors.black,
         shape: _BubbleShape(cs.primary.withValues(alpha: 0.45)),
@@ -194,6 +194,7 @@ class _BubbleShape extends ShapeBorder {
       getOuterPath(rect, textDirection: textDirection),
       Paint()
         ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
         ..color = line);
 
   @override

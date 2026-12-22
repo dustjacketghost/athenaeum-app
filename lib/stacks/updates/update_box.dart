@@ -116,7 +116,7 @@ class _UpdateBoxState extends State<UpdateBox> {
               _downloading ? _heading(cs, 'Downloading', percent) : _heading(cs, 'Update', 'ready'),
               const SizedBox(height: 18),
               if (_downloading)
-                WavyProgressIndicator(value: _progress)
+                WavyProgressIndicator(value: _progress, trackColor: cs.onSurface.withValues(alpha: 0.16))
               else
                 Text(describeUpdate(widget.info), style: TextStyle(fontSize: 14, height: 1.45, color: cs.onSurfaceVariant)),
               const SizedBox(height: 18),
