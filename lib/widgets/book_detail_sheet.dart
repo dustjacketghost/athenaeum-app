@@ -48,6 +48,7 @@ import 'card_buttons.dart';
 import '../services/api_service.dart';
 import '../stacks/editions/book_editions.dart';
 import '../stacks/provider_icon.dart';
+import '../stacks/rating/cover_rating_pill.dart' show RatingMemory;
 import '../stacks/rating/personal_rating.dart';
 import '../stacks/rating/personal_rating_card.dart';
 import '../stacks/rating/my_rating_display.dart';
@@ -2444,7 +2445,15 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     );
   }
 
-  Widget _providerBadgeChip(ColorScheme cs, LibraryProvider lib, String? base, Map<String, dynamic> b) {
+  Widget _providerBadgeChip(ColorScheme cs, LibraryProvider lib, String? base, Map<String, dynamic> b) =>
+      ValueListenableBuilder<RatingScale>(
+        valueListenable: RatingMemory.scale,
+        builder: (context, scale, _) => _providerBadgeChipOn(scale, cs, lib, base, b),
+      );
+
+  /// Sites rate out of 5; the chip shows it on the reader's own [scale].
+  Widget _providerBadgeChipOn(
+      RatingScale scale, ColorScheme cs, LibraryProvider lib, String? base, Map<String, dynamic> b) {
     final l = AppLocalizations.of(context)!;
     final color = PlayerSettings.einkMode ? cs.onSurface : Color(b['color'] as int);
     final rating = (b['rating'] as num?)?.toDouble();
@@ -2462,7 +2471,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     return Tooltip(
       message: rating == null
           ? label
-          : '$label ${rating.toStringAsFixed(1)}${count > 0 ? ' (${_formatRatingCount(count, l.localeName)})' : ''}',
+          : '$label ${scale.site(rating)}/${scale.max}${count > 0 ? ' (${_formatRatingCount(count, l.localeName)})' : ''}',
       child: Material(
         color: color.withValues(alpha: 0.10),
         shape: RoundedRectangleBorder(
@@ -2496,7 +2505,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                     border: Border(left: BorderSide(color: color.withValues(alpha: 0.3))),
                   ),
                   child: Text(
-                    rating == rating.roundToDouble() ? rating.toStringAsFixed(0) : rating.toStringAsFixed(1),
+                    scale.siteShort(rating),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,

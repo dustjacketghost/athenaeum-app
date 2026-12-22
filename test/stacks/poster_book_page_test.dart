@@ -1,6 +1,7 @@
 import 'package:absorb/stacks/book_page/poster_book_page.dart';
 import 'package:absorb/stacks/book_page/tabbed_book_page.dart';
 import 'package:absorb/stacks/rating/cawpile_widgets.dart';
+import 'package:absorb/stacks/rating/cover_rating_pill.dart' show RatingMemory;
 import 'package:absorb/stacks/rating/personal_rating.dart';
 import 'package:absorb/stacks/rating/personal_rating_card.dart';
 import 'package:absorb/widgets/action_pill.dart';
@@ -106,6 +107,8 @@ void main() {
   });
 
   group('ratings strip', () {
+    setUp(RatingMemory.reset);
+
     testWidgets('the web side opens each site and folds again', (tester) async {
       await tester.pumpWidget(host(const BookRatingsStrip(
         webRating: 4.26,
@@ -114,6 +117,7 @@ void main() {
         accent: _accent,
       )));
       expect(find.text('4.3'), findsOneWidget);
+      expect(find.text('/5'), findsOneWidget);
       expect(find.text('WEB \u00b7 3 SITES'), findsOneWidget);
       expect(find.text('Site chips'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('book-ratings-web')));
@@ -122,6 +126,15 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('book-ratings-web')));
       await tester.pumpAndSettle();
       expect(find.text('Site chips'), findsNothing);
+    });
+
+    testWidgets('the web side follows the ten-point scale', (tester) async {
+      await tester.pumpWidget(host(const BookRatingsStrip(webRating: 3.92, siteCount: 4, accent: _accent)));
+      expect(find.text('3.9'), findsOneWidget);
+      RatingMemory.rememberScale(RatingScale.tenPoint);
+      await tester.pump();
+      expect(find.text('7.8'), findsOneWidget);
+      expect(find.text('/10'), findsOneWidget);
     });
 
     testWidgets('nothing to show without any rating', (tester) async {

@@ -50,6 +50,16 @@ class RatingScale {
     if (stars == null) return 'Not rated';
     return '${formatPoints(shown(stars))}/$max';
   }
+
+  /// A rating from around the web, which sites give out of 5, as the number
+  /// this scale shows, so it compares with your own.
+  String site(double stars) => shown(stars).toStringAsFixed(1);
+
+  /// Like [site], without the decimal on a whole number.
+  String siteShort(double stars) {
+    final value = shown(stars);
+    return value == value.roundToDouble() ? value.toStringAsFixed(0) : value.toStringAsFixed(1);
+  }
 }
 
 /// A typed 10-point rating as stored stars, or null when it is not 1 to 10

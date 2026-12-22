@@ -10,6 +10,9 @@ import 'package:absorb/stacks/filters/filter_fields.dart';
 import 'package:absorb/stacks/filters/filter_panel.dart';
 import 'package:absorb/stacks/filters/filter_rules.dart';
 import 'package:absorb/stacks/filters/filter_sheet_tab.dart';
+import 'package:absorb/stacks/filters/filter_values.dart';
+import 'package:absorb/stacks/rating/cover_rating_pill.dart' show RatingMemory;
+import 'package:absorb/stacks/rating/personal_rating.dart' show RatingScale;
 import 'package:absorb/stacks/taxonomy/age_groups.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -113,6 +116,30 @@ void main() {
       expect(withOperator(rule('cawpileC', 'isEmpty'), 'gte', FilterKind.number)['value'], 8);
       expect(withOperator(rule('pageCount', 'between', 1, 9), 'gt', FilterKind.number).containsKey('valueTo'), isFalse);
       expect(withOperator(rule('series', 'includesAny', <String>[]), 'eq', FilterKind.list).containsKey('value'), isFalse);
+    });
+
+    test('site ratings are typed and read on your scale, and kept out of 5', () {
+      addTearDown(RatingMemory.reset);
+      expect(siteRatingStars(4), 4);
+      RatingMemory.rememberScale(RatingScale.tenPoint);
+      expect(siteRatingStars(7.5), 3.75);
+      expect(ruleSentence(l, rule('communityRating', 'gte', 4)..['provider'] = 'goodreads'),
+          'Community Rating (Goodreads) at least 8');
+      expect(ruleSentence(l, rule('communityRating', 'between', 3.75, 4.5)..['provider'] = 'any'),
+          endsWith('between 7.5 - 9'));
+    });
+
+    testWidgets('the site rating box shows ten points and saves stars', (tester) async {
+      addTearDown(RatingMemory.reset);
+      RatingMemory.rememberScale(RatingScale.tenPoint);
+      Map<String, dynamic>? saved;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: FilterNumberValue(rule: rule('communityRating', 'gte', 4), onChanged: (r) => saved = r)),
+      ));
+      expect(find.widgetWithText(TextField, '8'), findsOneWidget);
+      expect(find.text('/10'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '7.5');
+      expect(saved!['value'], 3.75);
     });
 
     test('rules read like the website tokens', () {

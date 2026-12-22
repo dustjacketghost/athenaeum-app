@@ -3,6 +3,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../utils/read_status.dart';
+import '../rating/cover_rating_pill.dart' show RatingMemory;
+import '../rating/personal_rating.dart' show formatPoints;
 import '../taxonomy/age_groups.dart';
 
 /// The website's library filter catalog
@@ -359,6 +361,14 @@ const ratingProviders = <(String, String)>[
   ('audible', 'Audible'),
 ];
 
+/// A site rating in a rule, kept in stars out of 5, as the number the
+/// reader's own rating scale shows.
+String siteRatingText(Object? stars) =>
+    stars is num ? formatPoints(RatingMemory.scale.value.shown(stars.toDouble())) : '${stars ?? ''}';
+
+/// A number typed on the reader's rating scale, in stars out of 5.
+num siteRatingStars(num typed) => typed * RatingMemory.scale.value.unit;
+
 bool isCommunityRatingField(String field) => field == 'communityRating' || field == 'communityRatingCount';
 
 /// Where a new CAWPILE rule starts: a slot at 8 or more, the score at 7.0 or
@@ -482,6 +492,14 @@ Map<String, dynamic> withOperator(Map<String, dynamic> rule, String op, FilterKi
     String one(Object? v) => v is num ? v.toStringAsFixed(1) : '${v ?? ''}';
     final to = rule['valueTo'];
     return (field: field, op: operatorLabel(op), value: to == null ? one(value) : '${one(value)} - ${one(to)}');
+  }
+  if (key == 'communityRating') {
+    final to = rule['valueTo'];
+    return (
+      field: field,
+      op: operatorLabel(op),
+      value: to == null ? siteRatingText(value) : '${siteRatingText(value)} - ${siteRatingText(to)}',
+    );
   }
   if (value is List) {
     var opText = operatorLabel(op);

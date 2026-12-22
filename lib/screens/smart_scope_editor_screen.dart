@@ -9,7 +9,8 @@ import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
 import '../services/api_service.dart';
 import '../services/smart_scope_rules.dart';
-import '../stacks/filters/filter_fields.dart' show filterFormats, formatName;
+import '../stacks/filters/filter_fields.dart' show filterFormats, formatName, siteRatingStars, siteRatingText;
+import '../stacks/rating/cover_rating_pill.dart' show RatingMemory;
 import '../utils/read_status.dart';
 import '../widgets/overlay_toast.dart';
 
@@ -733,14 +734,19 @@ class _SmartScopeEditorScreenState extends State<SmartScopeEditorScreen> {
         );
       case ScopeInput.number:
         final integer = const {'publishedYear', 'pageCount', 'rating', 'communityRatingCount'}.contains(r.field);
+        // Site ratings are typed on the reader's rating scale, kept out of 5.
+        final siteRating = r.field == 'communityRating';
         return TextFormField(
           key: _key(r, to ? 'to' : 'v'),
-          initialValue: get() == null ? '' : '${get()}',
+          initialValue: siteRating ? siteRatingText(get()) : (get() == null ? '' : '${get()}'),
           keyboardType: TextInputType.numberWithOptions(decimal: !integer, signed: false),
-          decoration: InputDecoration(hintText: l.smartScopeValue, isDense: true),
+          decoration: InputDecoration(
+              hintText: l.smartScopeValue,
+              suffixText: siteRating ? '/${RatingMemory.scale.value.max}' : null,
+              isDense: true),
           onChanged: (v) {
             final n = num.tryParse(v.trim());
-            set(n == null ? null : (integer ? n.round() : n));
+            set(n == null ? null : (siteRating ? siteRatingStars(n) : (integer ? n.round() : n)));
           },
         );
       case ScopeInput.sizeMb:
