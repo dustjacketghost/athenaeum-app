@@ -34,6 +34,7 @@ import '../main.dart' show flatNotifier;
 import '../widgets/home_customize_sheet.dart';
 import '../stacks/home/dashboard_view.dart';
 import '../stacks/home/shelf_panel.dart';
+import '../stacks/notifications/header_bell.dart';
 import '../widgets/playlist_detail_sheet.dart';
 import '../widgets/collection_detail_sheet.dart';
 import '../widgets/section_detail_sheet.dart';
@@ -733,6 +734,7 @@ class HomeScreenState extends State<HomeScreen>
                               ),
                             ),
                           ),
+                        const HeaderNotificationBell(),
                       ],
                     ),
                   ),

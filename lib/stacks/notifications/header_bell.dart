@@ -1,0 +1,63 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../l10n/app_localizations.dart';
+import '../../providers/auth_provider.dart';
+import '../../screens/server_notifications_screen.dart';
+import '../../services/api_service.dart';
+import 'notification_bell.dart';
+
+/// Athenaeum: the bell in Home's header, drawn like the other small buttons
+/// there. Opens the notification page, so it isn't only in Settings.
+/// Takes no room for an account without server notifications.
+class HeaderNotificationBell extends StatefulWidget {
+  const HeaderNotificationBell({super.key});
+
+  @override
+  State<HeaderNotificationBell> createState() => _HeaderNotificationBellState();
+}
+
+class _HeaderNotificationBellState extends State<HeaderNotificationBell> {
+  ApiService? _api;
+  bool _has = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final api = context.watch<AuthProvider>().apiService;
+    if (identical(api, _api)) return;
+    _api = api;
+    _has = false;
+    if (api != null) _ask(api);
+  }
+
+  Future<void> _ask(ApiService api) async {
+    final has = await api.hasServerNotifications();
+    if (mounted && identical(api, _api) && has != _has) setState(() => _has = has);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_has) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
+    final shape = StadiumBorder(side: BorderSide(color: cs.onSurface.withValues(alpha: 0.08)));
+    return Tooltip(
+      message: AppLocalizations.of(context)!.notifications,
+      child: Semantics(
+        button: true,
+        child: Material(
+          color: cs.onSurface.withValues(alpha: 0.06),
+          shape: shape,
+          child: InkWell(
+            customBorder: shape,
+            onTap: () => ServerNotificationsScreen.open(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+              child: NotificationBellIcon(api: _api, size: 18),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

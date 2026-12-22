@@ -12,7 +12,7 @@ import '../services/api_service.dart';
 import '../services/bookorbit_notification_socket.dart';
 import '../services/server_notifications.dart';
 import '../stacks/notifications/achievement_notes.dart';
-import '../widgets/absorb_page_header.dart';
+import '../stacks/notifications/notification_inbox.dart';
 import '../widgets/book_detail_sheet.dart' show showBookDetailSheet;
 import '../widgets/overlay_toast.dart';
 import 'achievements_screen.dart';
@@ -53,13 +53,13 @@ class ServerNotificationsScreen extends StatefulWidget {
 }
 
 class _ServerNotificationsScreenState extends State<ServerNotificationsScreen> {
-  static const _pageSize = 30;
+  // The most the server gives at once: a filter looks through every page.
+  static const _pageSize = 100;
 
-  final _scroll = ScrollController();
   List<ServerNotification> _items = [];
   int _total = 0;
   bool _loading = true;
-  bool _loadingMore = false;
+  int _loads = 0;
   bool _failed = false;
   final _live = <StreamSubscription<ServerNotification>>[];
 
@@ -69,7 +69,6 @@ class _ServerNotificationsScreenState extends State<ServerNotificationsScreen> {
   void initState() {
     super.initState();
     ServerNotificationsScreen._open++;
-    _scroll.addListener(_maybeLoadMore);
     final feed = BookOrbitNotificationSocket.instance;
     _live
       ..add(feed.incoming.listen((n) => _arrived(n, isNew: true)))
@@ -83,7 +82,6 @@ class _ServerNotificationsScreenState extends State<ServerNotificationsScreen> {
     for (final s in _live) {
       s.cancel();
     }
-    _scroll.dispose();
     super.dispose();
   }
 
@@ -101,9 +99,10 @@ class _ServerNotificationsScreenState extends State<ServerNotificationsScreen> {
   Future<void> _reload() async {
     final api = _api;
     if (api == null) return;
+    final load = ++_loads;
     setState(() => _loading = true);
     final page = await api.serverNotifications(limit: _pageSize);
-    if (!mounted) return;
+    if (!mounted || load != _loads) return;
     setState(() {
       _loading = false;
       _failed = page == null;
@@ -114,24 +113,22 @@ class _ServerNotificationsScreenState extends State<ServerNotificationsScreen> {
     });
   }
 
-  void _maybeLoadMore() {
-    if (_loadingMore || _items.length >= _total) return;
-    if (_scroll.position.extentAfter > 400) return;
-    _loadMore();
-  }
-
-  Future<void> _loadMore() async {
+  /// False when nothing new came, from a failure or a list that moved on.
+  Future<bool> _loadMore() async {
     final api = _api;
-    if (api == null) return;
-    _loadingMore = true;
+    if (api == null) return false;
+    final loads = _loads;
     final page = await api.serverNotifications(limit: _pageSize, offset: _items.length);
-    _loadingMore = false;
-    if (!mounted || page == null) return;
+    if (!mounted || page == null) return false;
+    // Reloaded meanwhile: this page belongs to the old list.
+    if (loads != _loads) return true;
     final seen = {for (final n in _items) n.id};
+    final fresh = [for (final n in page.items) if (!seen.contains(n.id)) n];
     setState(() {
-      _items = [..._items, ...page.items.where((n) => !seen.contains(n.id))];
+      _items = [..._items, ...fresh];
       _total = page.total;
     });
+    return fresh.isNotEmpty;
   }
 
   void _failedToast() {
@@ -229,96 +226,28 @@ class _ServerNotificationsScreenState extends State<ServerNotificationsScreen> {
     _failedToast();
   }
 
+  // Athenaeum: the page is drawn as an inbox with a filter pill.
   @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final l = AppLocalizations.of(context)!;
-    final hasUnread = _items.any((n) => !n.read);
-
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: SafeArea(
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
-            child: Row(children: [
-              Expanded(child: AbsorbPageHeader(title: l.notifications, padding: EdgeInsets.zero)),
-              PopupMenuButton<String>(
-                icon: Icon(Icons.more_vert_rounded, color: cs.onSurfaceVariant),
-                onSelected: (v) {
-                  switch (v) {
-                    case 'read':
-                      _markAllRead();
-                    case 'clear':
-                      _clearAll();
-                    case 'settings':
-                      NotificationSettingsSheet.show(context);
-                  }
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem(value: 'read', enabled: hasUnread, child: Text(l.boNotificationsMarkAllRead)),
-                  PopupMenuItem(value: 'clear', enabled: _items.isNotEmpty, child: Text(l.boNotificationsClearAll)),
-                  PopupMenuItem(value: 'settings', child: Text(l.boNotificationsSettings)),
-                ],
-              ),
-              IconButton(
-                icon: Icon(Icons.close_rounded, color: cs.onSurfaceVariant),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ]),
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        body: ValueListenableBuilder(
+          valueListenable: BookOrbitNotificationSocket.instance.unread,
+          builder: (context, _, _) => NotificationInbox(
+            items: _items,
+            unread: BookOrbitNotificationSocket.instance.unreadFor(_api) ?? _items.where((n) => !n.read).length,
+            hasMore: _items.length < _total,
+            loading: _loading,
+            failed: _failed,
+            onLoadMore: _loadMore,
+            onRefresh: _reload,
+            onOpen: _open,
+            onDismiss: _dismiss,
+            onMarkAllRead: _markAllRead,
+            onClearAll: _clearAll,
+            onSettings: () => NotificationSettingsSheet.show(context),
           ),
-          const SizedBox(height: 8),
-          if (_loading) const LinearProgressIndicator(minHeight: 2),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _reload,
-              child: _items.isEmpty && !_loading
-                  ? ListView(children: [
-                      const SizedBox(height: 120),
-                      Icon(_failed ? Icons.cloud_off_rounded : Icons.notifications_none_rounded,
-                          size: 40, color: cs.onSurfaceVariant.withValues(alpha: 0.4)),
-                      const SizedBox(height: 12),
-                      Center(
-                        child: Text(_failed ? l.boNotificationsLoadFailed : l.boNotificationsEmpty,
-                            style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant.withValues(alpha: 0.6))),
-                      ),
-                    ])
-                  : ListView.builder(
-                      controller: _scroll,
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
-                      itemCount: _items.length + (_items.length < _total ? 1 : 0),
-                      itemBuilder: (context, i) {
-                        if (i >= _items.length) {
-                          return const Padding(
-                            padding: EdgeInsets.all(16),
-                            child: Center(child: SizedBox(width: 20, height: 20, child: AdaptiveSpinner(strokeWidth: 2))),
-                          );
-                        }
-                        final n = _items[i];
-                        return Dismissible(
-                          key: ValueKey('notification-${n.id}'),
-                          direction: DismissDirection.endToStart,
-                          onDismissed: (_) => _dismiss(n),
-                          background: Container(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            alignment: Alignment.centerRight,
-                            padding: const EdgeInsets.only(right: 20),
-                            decoration: BoxDecoration(
-                                color: cs.errorContainer, borderRadius: BorderRadius.circular(16)),
-                            child: Icon(Icons.delete_outline_rounded, color: cs.onErrorContainer),
-                          ),
-                          child: _NotificationTile(notification: n, onTap: () => _open(n)),
-                        );
-                      },
-                    ),
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
+        ),
+      );
 }
 
 IconData notificationCategoryIcon(String? category) => switch (category) {

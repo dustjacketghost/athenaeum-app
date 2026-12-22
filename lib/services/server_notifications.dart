@@ -47,6 +47,11 @@ const Map<String, (String, NotificationSeverity)> _typeMeta = {
   'read_aloud_review_expiring': ('readAloud', _w),
   'story_guide_ready': ('storyGuides', _s),
   'story_guide_failed': ('storyGuides', _e),
+  'story_guides_imported': ('storyGuides', _s),
+  'story_guides_imported_needs_review': ('storyGuides', _w),
+  // Athenaeum's own.
+  'ai_allowance_used_up': ('aiAllowance', _w),
+  'explicit_needs_review': ('explicitContent', _w),
   'bulk_run_completed': ('bulkActions', _s),
   'bulk_run_completed_with_errors': ('bulkActions', _w),
   'bulk_run_failed': ('bulkActions', _e),
