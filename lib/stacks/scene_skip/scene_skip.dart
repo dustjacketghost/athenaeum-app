@@ -157,8 +157,8 @@ class SceneSkip {
 
   /// The scene about to be skipped in the playing book, while its countdown
   /// runs; null otherwise.
-  final ValueNotifier<SceneCountdown?> countdown = ValueNotifier(null);
-  int? _warned;
+  ValueNotifier<SceneCountdown?> get countdown => _countdowns.showing;
+  final SceneCountdowns _countdowns = SceneCountdowns();
 
   final Set<String> _downloading = {};
   ({String itemId, List<SkipRange> spans})? _keepHeard;
@@ -277,8 +277,7 @@ class SceneSkip {
     _sub = null;
     _skipper = null;
     playback.value = null;
-    countdown.value = null;
-    _warned = null;
+    _countdowns.clear();
     if (id != null) unawaited(_run(id, generation));
   }
 
@@ -438,21 +437,12 @@ class SceneSkip {
 
   /// Skips the scene whose countdown is showing for [itemId] right away.
   Future<void> skipNow(String itemId) async {
-    final c = countdown.value;
-    final skipper = _skipper;
-    if (c == null || c.itemId != itemId || skipper == null || c.index >= skipper.ranges.length) return;
-    countdown.value = null;
-    await AudioPlayerService().seekTo(_at(skipper.ranges[c.index].end), logDetail: 'scene skipped early');
+    final range = _countdowns.skipNow(itemId, _skipper);
+    if (range != null) await AudioPlayerService().seekTo(_at(range.end), logDetail: 'scene skipped early');
   }
 
   /// Leaves the scene whose countdown is showing for [itemId] unskipped.
-  void letItPlay(String itemId) {
-    final c = countdown.value;
-    final skipper = _skipper;
-    if (c == null || c.itemId != itemId || skipper == null) return;
-    skipper.hear(c.index);
-    countdown.value = null;
-  }
+  void letItPlay(String itemId) => _countdowns.letItPlay(itemId, _skipper);
 
   static Future<void> _buzz() async {
     if (!await SceneSkipSettings.buzz()) return;
@@ -465,12 +455,7 @@ class SceneSkip {
     final itemId = _checks.item;
     if (skipper == null || itemId == null) return;
     final seconds = position.inMilliseconds / 1000.0;
-    final next = sceneCountdownAt(skipper, itemId, seconds, player.speed, _warned);
-    countdown.value = next.countdown;
-    if (next.buzz && player.isPlaying) {
-      _warned = next.countdown?.index;
-      unawaited(_buzz());
-    }
+    if (_countdowns.at(skipper, itemId, seconds, player.speed, player.isPlaying)) unawaited(_buzz());
     final i = skipper.onPosition(seconds, player.isPlaying);
     if (i == null) return;
     final range = skipper.ranges[i];

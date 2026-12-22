@@ -2,6 +2,7 @@ import 'package:absorb/stacks/scene_skip/scene_marks.dart';
 import 'package:absorb/stacks/scene_skip/scene_skip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   final ranges = [const SkipRange(100, 200), const SkipRange(400, 450)];
@@ -96,5 +97,60 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('scene-countdown-skip')));
       await tester.pump();
     });
+  });
+
+  group('SceneCountdowns', () {
+    test('shows the countdown and buzzes once per scene while playing', () {
+      final c = SceneCountdowns();
+      final skipper = SceneSkipper(ranges);
+      expect(c.at(skipper, 'b1', 92, 1, false), isFalse);
+      expect(c.showing.value, const SceneCountdown('b1', 0, 8));
+      expect(c.at(skipper, 'b1', 93, 1, true), isTrue);
+      expect(c.at(skipper, 'b1', 94, 1, true), isFalse);
+      expect(c.at(skipper, 'b1', 20, 1, true), isFalse);
+      expect(c.showing.value, isNull);
+      c.at(skipper, 'b1', 95, 1, true);
+      c.clear();
+      expect(c.showing.value, isNull);
+      expect(c.at(skipper, 'b1', 95, 1, true), isTrue);
+    });
+
+    test('Skip now hands back the scene to jump past', () {
+      final c = SceneCountdowns();
+      final skipper = SceneSkipper(ranges);
+      c.at(skipper, 'b1', 395, 1, true);
+      expect(c.skipNow('b2', skipper), isNull);
+      expect(c.skipNow('b1', null), isNull);
+      expect(c.skipNow('b1', skipper)?.end, 450);
+      expect(c.showing.value, isNull);
+      expect(c.skipNow('b1', skipper), isNull);
+    });
+
+    test('Let it play leaves the scene unskipped', () {
+      final c = SceneCountdowns();
+      final skipper = SceneSkipper(ranges);
+      c.at(skipper, 'b1', 95, 1, true);
+      c.letItPlay('b2', skipper);
+      expect(c.showing.value, isNotNull);
+      c.letItPlay('b1', skipper);
+      expect(c.showing.value, isNull);
+      expect(skipper.onPosition(120, true), isNull);
+    });
+  });
+
+  testWidgets('the buzz switch shows under Skip sex scenes and is saved', (tester) async {
+    SharedPreferences.setMockInitialValues({SceneSkipSettings.key: true});
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: SceneSkipSettingGroup()))));
+    await tester.pumpAndSettle();
+    expect(find.text('Buzz before a scene'), findsOneWidget);
+    await tester.tap(find.text('Buzz before a scene'));
+    await tester.pumpAndSettle();
+    expect(await SceneSkipSettings.buzz(), isFalse);
+  });
+
+  test('skipNow and letItPlay do nothing with no countdown', () async {
+    await SceneSkip.instance.skipNow('b1');
+    SceneSkip.instance.letItPlay('b1');
+    expect(SceneSkip.instance.countdown.value, isNull);
   });
 }

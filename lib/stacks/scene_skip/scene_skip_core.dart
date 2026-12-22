@@ -2,6 +2,8 @@
 /// the book's EPUB; this file places them in the audio and decides when to skip.
 library;
 
+import 'package:flutter/foundation.dart';
+
 /// One scene, as a range of the server's copy of the EPUB text.
 class SkipScene {
   final int section;
@@ -396,6 +398,44 @@ class SceneCountdown {
 
   @override
   int get hashCode => Object.hash(itemId, index, seconds);
+}
+
+/// The countdown for the playing book: what to show, which scene was last
+/// buzzed for, and the listener's two answers to it.
+class SceneCountdowns {
+  final ValueNotifier<SceneCountdown?> showing = ValueNotifier(null);
+  int? _warned;
+
+  void clear() {
+    showing.value = null;
+    _warned = null;
+  }
+
+  /// Updates the countdown at [position]; true when the phone should buzz now,
+  /// once per scene and only while [playing].
+  bool at(SceneSkipper skipper, String itemId, double position, double speed, bool playing) {
+    final next = sceneCountdownAt(skipper, itemId, position, speed, _warned);
+    showing.value = next.countdown;
+    if (!next.buzz || !playing) return false;
+    _warned = next.countdown?.index;
+    return true;
+  }
+
+  /// Skip now: the range to jump past for [itemId]'s countdown, or null.
+  SkipRange? skipNow(String itemId, SceneSkipper? skipper) {
+    final c = showing.value;
+    if (c == null || c.itemId != itemId || skipper == null || c.index >= skipper.ranges.length) return null;
+    showing.value = null;
+    return skipper.ranges[c.index];
+  }
+
+  /// Let it play: leaves [itemId]'s counted-down scene unskipped.
+  void letItPlay(String itemId, SceneSkipper? skipper) {
+    final c = showing.value;
+    if (c == null || c.itemId != itemId || skipper == null) return;
+    skipper.hear(c.index);
+    showing.value = null;
+  }
 }
 
 /// The countdown to show at [position], and whether it is a new scene to buzz
