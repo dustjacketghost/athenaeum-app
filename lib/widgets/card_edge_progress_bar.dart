@@ -8,6 +8,7 @@ import '../services/jump_undo.dart';
 import '../utils/haptics.dart';
 import 'absorb_slider.dart';
 import 'expressive.dart';
+import '../stacks/scene_skip/scene_marks.dart';
 
 // ─── EDGE PROGRESS BAR (thin strip at card top) ───────────────────────
 //
@@ -410,6 +411,14 @@ class _CardEdgeProgressBarState extends State<CardEdgeProgressBar>
                         marks: marks,
                       ),
                     ),
+                  ),
+                if (active)
+                  Positioned(
+                    top: wave ? waveRoom * (expandT == 0 ? 1 : 1 - expandT) : 0,
+                    left: 0,
+                    right: 0,
+                    height: wave && expandT == 0 ? _thinHeight : barHeight,
+                    child: SceneStretches(itemId: widget.itemId, from: 0, span: totalDur, color: widget.accent.withValues(alpha: 0.7)),
                   ),
                 // Time labels (fade in when expanded)
                 if (expandT > 0.2)

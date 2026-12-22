@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:vibration/vibration.dart';
 
 import '../../main.dart' show rootNavigatorKey;
 import '../../providers/auth_provider.dart';
@@ -26,11 +27,16 @@ export 'scene_skip_core.dart';
 
 class SceneSkipSettings {
   static const key = 'stacks_scene_skip';
+  static const buzzKey = 'stacks_scene_skip_buzz';
   static Future<bool> enabled() async => await ScopedPrefs.getBool(key) ?? false;
   static Future<void> setEnabled(bool on) async {
     await ScopedPrefs.setBool(key, on);
     SceneSkip.instance.refresh();
   }
+
+  /// Buzz the phone when a scene's countdown starts.
+  static Future<bool> buzz() async => await ScopedPrefs.getBool(buzzKey) ?? true;
+  static Future<void> setBuzz(bool on) => ScopedPrefs.setBool(buzzKey, on);
 }
 
 abstract class SceneSkipClient {
@@ -149,8 +155,14 @@ class SceneSkip {
   /// Where skipping stands for the book playing now; null when none is.
   final ValueNotifier<SceneSkipPlayback?> playback = ValueNotifier(null);
 
+  /// The scene about to be skipped in the playing book, while its countdown
+  /// runs; null otherwise.
+  ValueNotifier<SceneCountdown?> get countdown => _countdowns.showing;
+  final SceneCountdowns _countdowns = SceneCountdowns();
+
   final Set<String> _downloading = {};
-  ({String itemId, List<SkipRange> spans})? _keepHeard;
+  KeptHeard? _keepHeard;
+  final Set<Future<int>> _placing = {};
 
   @visibleForTesting
   SceneListenCheck listenCheck = SceneListenCheck(canListen: _canListen, stillOn: SceneSkipSettings.enabled);
@@ -222,7 +234,7 @@ class SceneSkip {
         stillWanted: () => true,
       );
       if (status == null || status.scenes.isEmpty) return;
-      await listenCheck.check(itemId, status, () => _openListenBook(api, itemId, book.item, book.ebook));
+      await _placeAfter(itemId, listenCheck.check(itemId, status, () => _openListenBook(api, itemId, book.item, book.ebook)));
     } catch (e) {
       debugPrint('[scene_skip.listen_check] [fail] itemId=$itemId trigger=download '
           'durationMs=${DateTime.now().difference(started).inMilliseconds} '
@@ -266,6 +278,7 @@ class SceneSkip {
     _sub = null;
     _skipper = null;
     playback.value = null;
+    _countdowns.clear();
     if (id != null) unawaited(_run(id, generation));
   }
 
@@ -312,12 +325,11 @@ class SceneSkip {
       if (ranges.isEmpty) return _report(itemId, generation, SceneSkipPhase.unplaced);
       debugPrint('[SceneSkip] $itemId: ${ranges.join(', ')}');
       _skipper = SceneSkipper(ranges);
-      final keep = _keepHeard;
-      if (keep != null && keep.itemId == itemId) _skipper!.hearOverlapping(keep.spans);
+      _skipper!.hearKept(_keepHeard, itemId, status.scenes, placed);
       _keepHeard = null;
       _sub = AudioPlayerService().absolutePositionStream.listen(_onPosition);
       _report(itemId, generation, SceneSkipPhase.skipping, placed, status.scenes);
-      unawaited(listenThenPlace(api, itemId, generation, item, ebook, status));
+      unawaited(listenThenPlace(api, itemId, item, ebook, status));
     } catch (e) {
       debugPrint('[SceneSkip] $itemId: $e');
       if (attempt >= _maxRetries) return _report(itemId, generation, SceneSkipPhase.waiting);
@@ -362,7 +374,6 @@ class SceneSkip {
   Future<void> listenThenPlace(
     ApiService api,
     String itemId,
-    int generation,
     Map<String, dynamic> item,
     Map<String, dynamic> ebook,
     SceneSkipStatus status,
@@ -371,11 +382,7 @@ class SceneSkip {
     final after = shareThrough(player.position.inMilliseconds / 1000.0, player.totalDuration);
     final started = DateTime.now();
     try {
-      final pinned = await listenCheck.check(itemId, status, () => _openListenBook(api, itemId, item, ebook), after: after);
-      if (pinned > 0 && _current(itemId, generation)) {
-        _keepHeard = (itemId: itemId, spans: _skipper?.heardRanges ?? const []);
-        _restart();
-      }
+      await _placeAfter(itemId, listenCheck.check(itemId, status, () => _openListenBook(api, itemId, item, ebook), after: after));
     } catch (e) {
       debugPrint('[scene_skip.listen_check] [fail] itemId=$itemId trigger=play '
           'durationMs=${DateTime.now().difference(started).inMilliseconds} '
@@ -413,6 +420,25 @@ class SceneSkip {
     }
   }
 
+  /// Waits for a listening check [run] of [itemId], and places the scenes
+  /// again once if it pinned any while the book is playing, whichever of
+  /// playback or a download started it.
+  Future<void> _placeAfter(String itemId, Future<int> run) async {
+    if (!_placing.add(run)) return;
+    try {
+      if (await run > 0 && _checks.item == itemId) _placeAgain(itemId);
+    } finally {
+      _placing.remove(run);
+    }
+  }
+
+  /// Places the playing book's scenes again, keeping the ones the listener
+  /// chose to hear unskipped wherever they land.
+  void _placeAgain(String itemId) {
+    _keepHeard = heardToKeep(playback.value, _skipper, itemId);
+    _restart();
+  }
+
   /// Plays scene [scene] of the playing book [itemId] from its start, and
   /// leaves it unskipped from then on, as the toast's tap does.
   Future<void> listenTo(String itemId, int scene) async {
@@ -423,11 +449,30 @@ class SceneSkip {
     if (!player.isPlaying) await player.play();
   }
 
+  /// Skips the scene whose countdown is showing for [itemId] right away.
+  Future<void> skipNow(String itemId) async {
+    final range = _countdowns.skipNow(itemId, _skipper);
+    if (range != null) await AudioPlayerService().seekTo(_at(range.end), logDetail: 'scene skipped early');
+  }
+
+  /// Leaves the scene whose countdown is showing for [itemId] unskipped.
+  void letItPlay(String itemId) => _countdowns.letItPlay(itemId, _skipper);
+
+  static Future<void> _buzz() async {
+    if (!await SceneSkipSettings.buzz()) return;
+    if (await Vibration.hasVibrator() && AudioPlayerService().isPlaying) {
+      await Vibration.vibrate(pattern: [0, 120, 80, 120]);
+    }
+  }
+
   void _onPosition(Duration position) {
     final skipper = _skipper;
     final player = AudioPlayerService();
-    if (skipper == null) return;
-    final i = skipper.onPosition(position.inMilliseconds / 1000.0, player.isPlaying);
+    final itemId = _checks.item;
+    if (skipper == null || itemId == null) return;
+    final seconds = position.inMilliseconds / 1000.0;
+    if (_countdowns.at(skipper, itemId, seconds, player.speed, player.isPlaying)) unawaited(_buzz());
+    final i = skipper.onPosition(seconds, player.isPlaying);
     if (i == null) return;
     final range = skipper.ranges[i];
     unawaited(player.seekTo(_at(range.end), logDetail: 'scene skipped'));
@@ -456,6 +501,7 @@ class SceneSkipSettingGroup extends StatefulWidget {
 
 class _SceneSkipSettingGroupState extends State<SceneSkipSettingGroup> {
   bool _on = false;
+  bool _buzz = true;
 
   @override
   void initState() {
@@ -463,11 +509,19 @@ class _SceneSkipSettingGroupState extends State<SceneSkipSettingGroup> {
     SceneSkipSettings.enabled().then((on) {
       if (mounted) setState(() => _on = on);
     });
+    SceneSkipSettings.buzz().then((on) {
+      if (mounted) setState(() => _buzz = on);
+    });
   }
 
   Future<void> _set(bool value) async {
     setState(() => _on = value);
     await SceneSkipSettings.setEnabled(value);
+  }
+
+  Future<void> _setBuzz(bool value) async {
+    setState(() => _buzz = value);
+    await SceneSkipSettings.setBuzz(value);
   }
 
   @override
@@ -484,6 +538,14 @@ class _SceneSkipSettingGroupState extends State<SceneSkipSettingGroup> {
           value: _on,
           onChanged: _set,
         ),
+        if (_on)
+          SettingsSwitchTile(
+            key: const ValueKey('scene-skip-buzz-setting'),
+            title: 'Buzz before a scene',
+            subtitle: 'The phone buzzes as the 10 second countdown starts',
+            value: _buzz,
+            onChanged: _setBuzz,
+          ),
       ],
     );
   }

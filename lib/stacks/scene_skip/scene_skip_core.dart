@@ -2,6 +2,8 @@
 /// the book's EPUB; this file places them in the audio and decides when to skip.
 library;
 
+import 'package:flutter/foundation.dart';
+
 /// One scene, as a range of the server's copy of the EPUB text.
 class SkipScene {
   final int section;
@@ -359,11 +361,109 @@ class SceneSkipper {
     }
   }
 
+  /// Leaves unskipped the ranges that hold any scene in [scenes], each placed
+  /// at its index in [placed].
+  void hearScenes(Set<int> scenes, List<SkipRange?> placed) => hearOverlapping([
+        for (final i in scenes)
+          if (i < placed.length && placed[i] != null) placed[i]!,
+      ]);
+
+  /// Leaves unskipped the scenes [kept] from [itemId]'s last placing, when
+  /// it was the same scan's [scenes], now placed at [placed].
+  void hearKept(KeptHeard? kept, String itemId, List<SkipScene> scenes, List<SkipRange?> placed) {
+    if (kept != null && kept.itemId == itemId && sameScenes(kept.scenes, scenes)) hearScenes(kept.heard, placed);
+  }
+
   /// The index of the range that holds [seconds], or null.
   int? rangeAt(double seconds) {
     final i = ranges.indexWhere((r) => seconds >= r.start && seconds < r.end);
     return i < 0 ? null : i;
   }
+
+  /// The next range to be skipped that starts within [lead] seconds of
+  /// listening at [position] and [speed], with how many seconds of listening
+  /// are left before it; null when none does.
+  ({int index, double seconds})? ahead(double position, double speed, {double lead = sceneWarningLead}) {
+    final pace = speed > 0 ? speed : 1.0;
+    for (var i = 0; i < ranges.length; i++) {
+      final left = (ranges[i].start - position) / pace;
+      if (left < 0 || _heard.contains(i)) continue;
+      return left <= lead ? (index: i, seconds: left) : null;
+    }
+    return null;
+  }
+}
+
+/// How many seconds of listening before a scene the countdown starts.
+const double sceneWarningLead = 10;
+
+/// A scene about to be skipped in the playing book: [index] into the placed
+/// ranges, [seconds] of listening left before it, rounded up.
+class SceneCountdown {
+  final String itemId;
+  final int index;
+  final int seconds;
+  const SceneCountdown(this.itemId, this.index, this.seconds);
+
+  @override
+  bool operator ==(Object other) =>
+      other is SceneCountdown && other.itemId == itemId && other.index == index && other.seconds == seconds;
+
+  @override
+  int get hashCode => Object.hash(itemId, index, seconds);
+}
+
+/// The countdown for the playing book: what to show, which scenes were
+/// buzzed for, and the listener's two answers to it.
+class SceneCountdowns {
+  final ValueNotifier<SceneCountdown?> showing = ValueNotifier(null);
+  final Set<int> _warned = {};
+
+  void clear() {
+    showing.value = null;
+    _warned.clear();
+  }
+
+  /// Updates the countdown at [position]; true when the phone should buzz now,
+  /// once per scene and only while [playing].
+  bool at(SceneSkipper skipper, String itemId, double position, double speed, bool playing) {
+    final next = sceneCountdownAt(skipper, itemId, position, speed, _warned);
+    showing.value = next.countdown;
+    if (!next.buzz || !playing) return false;
+    if (next.countdown != null) _warned.add(next.countdown!.index);
+    return true;
+  }
+
+  /// Skip now: the range to jump past for [itemId]'s countdown, or null.
+  SkipRange? skipNow(String itemId, SceneSkipper? skipper) {
+    final c = showing.value;
+    if (c == null || c.itemId != itemId || skipper == null || c.index >= skipper.ranges.length) return null;
+    showing.value = null;
+    return skipper.ranges[c.index];
+  }
+
+  /// Let it play: leaves [itemId]'s counted-down scene unskipped.
+  void letItPlay(String itemId, SceneSkipper? skipper) {
+    final c = showing.value;
+    if (c == null || c.itemId != itemId || skipper == null) return;
+    skipper.hear(c.index);
+    showing.value = null;
+  }
+}
+
+/// The countdown to show at [position], and whether it is a new scene to buzz
+/// for given the ones already warned about, [warned].
+({SceneCountdown? countdown, bool buzz}) sceneCountdownAt(
+  SceneSkipper skipper,
+  String itemId,
+  double position,
+  double speed,
+  Set<int> warned,
+) {
+  final next = skipper.ahead(position, speed);
+  if (next == null) return (countdown: null, buzz: false);
+  final seconds = next.seconds.ceil().clamp(1, sceneWarningLead.ceil());
+  return (countdown: SceneCountdown(itemId, next.index, seconds), buzz: !warned.contains(next.index));
 }
 
 /// Where scene skipping stands for the book playing now.
@@ -405,6 +505,24 @@ class SceneSkipPlayback {
   /// [placed], when it was worked out from [shown], the scenes a list shows.
   List<SkipRange?>? placedFor(List<SkipScene> shown) => sameScenes(scenes, shown) ? placed : null;
 }
+
+/// The scenes, by their index in [placed], that one of the [heard] ranges
+/// holds, so a choice to hear them can follow them to a new place.
+Set<int> heardScenes(List<SkipRange?> placed, List<SkipRange> heard) => {
+      for (var i = 0; i < placed.length; i++)
+        if (placed[i] != null && heard.any((h) => h.start < placed[i]!.end && placed[i]!.start < h.end)) i,
+    };
+
+/// The scenes of one scan the listener chose to hear, kept while they are
+/// placed again.
+typedef KeptHeard = ({String itemId, List<SkipScene> scenes, Set<int> heard});
+
+/// What to keep from [now] and its [skipper] before placing [itemId]'s
+/// scenes again; null when [now] is not that book.
+KeptHeard? heardToKeep(SceneSkipPlayback? now, SceneSkipper? skipper, String itemId) =>
+    now == null || skipper == null || now.itemId != itemId
+        ? null
+        : (itemId: itemId, scenes: now.scenes, heard: heardScenes(now.placed, skipper.heardRanges));
 
 /// Whether two scans' scenes are the same, in the same order.
 bool sameScenes(List<SkipScene> a, List<SkipScene> b) {
