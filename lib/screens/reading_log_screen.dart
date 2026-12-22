@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -792,13 +793,16 @@ class _ReadingLogScreenState extends State<ReadingLogScreen> {
     final api = _api;
     final id = (attempt['id'] as num?)?.toInt();
     if (api == null || id == null) return;
+    final lib = context.read<LibraryProvider>();
     String? status;
     final done = await showAttemptSheet(context,
         title: AppLocalizations.of(context)!.readingLogAttempt(ordinal),
         attempt: attempt,
         save: (patch) async => status = await api.stacksUpdateAttempt(widget.itemId, id, patch),
         delete: _mayDeleteAttempts ? () async => status = await api.stacksDeleteAttempt(widget.itemId, id) : null);
-    if (done == null || !mounted) return;
+    if (done == null) return;
+    unawaited(lib.readsChanged(widget.itemId));
+    if (!mounted) return;
     if (status != null) setState(() => _statusNow = status);
     await _refresh();
     if (!mounted) return;

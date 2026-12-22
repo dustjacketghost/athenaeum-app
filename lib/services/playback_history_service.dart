@@ -186,6 +186,34 @@ class PlaybackHistoryService {
     return events.reversed.toList(); // newest first
   }
 
+  /// Deletes only [events]. The log is read again first, so entries added
+  /// since the list was loaded stay.
+  Future<void> deleteEvents(String itemId, Iterable<PlaybackEvent> events) async {
+    final key = 'playback_history_$itemId';
+    final going = <String, int>{};
+    for (final event in events) {
+      going.update(jsonEncode(event.toJson()), (n) => n + 1, ifAbsent: () => 1);
+    }
+    final kept = <String>[];
+    for (final json in await ScopedPrefs.getStringList(key)) {
+      String? id;
+      try {
+        id = jsonEncode(PlaybackEvent.fromJson(jsonDecode(json)).toJson());
+      } catch (_) {}
+      final left = going[id] ?? 0;
+      if (id != null && left > 0) {
+        going[id] = left - 1;
+      } else {
+        kept.add(json);
+      }
+    }
+    if (kept.isEmpty) {
+      await ScopedPrefs.remove(key);
+    } else {
+      await ScopedPrefs.setStringList(key, kept);
+    }
+  }
+
   /// Clear history for a book.
   Future<void> clearHistory(String itemId) async {
     await ScopedPrefs.remove('playback_history_$itemId');

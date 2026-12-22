@@ -640,6 +640,16 @@ class LibraryProvider extends ChangeNotifier
     notifyListeners();
   }
 
+  /// Athenaeum: a read of the book was edited or deleted, which can finish or
+  /// reopen it on the server. Playing a finished book again marks it as reset
+  /// here, and a refresh alone kept that mark, so once the new read was
+  /// deleted the book stayed Reading until the app was restarted.
+  Future<void> readsChanged(String itemId) async {
+    _resetItems.remove(itemId);
+    _localProgressOverrides.remove(itemId);
+    await refresh();
+  }
+
   Future<void> refreshProgressOnly() async {
     if (isOffline || _api == null) return;
     await ProgressSyncService().flushPendingSync(api: _api!);
