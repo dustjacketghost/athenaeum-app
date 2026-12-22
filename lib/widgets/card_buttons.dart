@@ -27,6 +27,7 @@ import '../services/lyrics_service.dart';
 import '../services/transcription_service.dart';
 import '../services/equalizer_service.dart';
 import '../services/playback_history_service.dart';
+import '../stacks/history/history_selection.dart';
 import '../services/narrated_books.dart';
 import '../services/narration_service.dart';
 import '../services/transcript_line_store.dart';
@@ -3459,7 +3460,9 @@ class _PlaybackHistorySheetBodyState extends State<_PlaybackHistoryBody>
   bool _advanced = false;
   late int _selectedTab;
   late final TabController _tabController;
-  late final Future<List<PlaybackEvent>> _localFuture;
+  late Future<List<PlaybackEvent>> _localFuture;
+  List<PlaybackEvent> _events = const [];
+  final _selection = HistorySelection();
   Future<List<Map<String, dynamic>>?>? _serverFuture;
   bool _speedAdjustedTime = true;
   double _savedSpeed = 1.0;
@@ -3488,7 +3491,7 @@ class _PlaybackHistorySheetBodyState extends State<_PlaybackHistoryBody>
       vsync: this,
     )
       ..addListener(_onTabChanged);
-    _localFuture = PlaybackHistoryService().getHistory(widget.itemId);
+    _localFuture = _loadLocal();
     if (_selectedTab == PlaybackHistoryTab.sessions.index) {
       _serverFuture = _fetchServerSessions();
     }
@@ -3514,6 +3517,7 @@ class _PlaybackHistorySheetBodyState extends State<_PlaybackHistoryBody>
         : null;
     setState(() {
       _selectedTab = selected;
+      _selection.stop();
       if (serverFuture != null) _serverFuture = serverFuture;
     });
   }
@@ -3533,8 +3537,32 @@ class _PlaybackHistorySheetBodyState extends State<_PlaybackHistoryBody>
 
   Future<void> _toggleAdvanced() async {
     final next = !_advanced;
-    setState(() => _advanced = next);
+    setState(() {
+      _advanced = next;
+      _selection.keepOnly(_shownEvents);
+    });
     await ScopedPrefs.setBool(_kAdvancedHistoryPrefKey, next);
+  }
+
+  Future<List<PlaybackEvent>> _loadLocal() async {
+    final events = await PlaybackHistoryService().getHistory(widget.itemId);
+    if (mounted) setState(() => _events = events);
+    return events;
+  }
+
+  List<PlaybackEvent> get _shownEvents => _advanced
+      ? _events
+      : _events.where((event) => !kAdvancedHistoryEvents.contains(event.type)).toList();
+
+  Future<void> _deleteSelected() async {
+    final picked = {...?_selection.picked};
+    if (picked.isEmpty || !await confirmHistoryDelete(context, picked.length)) return;
+    await PlaybackHistoryService().deleteEvents(widget.itemId, picked);
+    if (!mounted) return;
+    setState(() {
+      _selection.stop();
+      _localFuture = _loadLocal();
+    });
   }
 
   @override
@@ -3561,10 +3589,23 @@ class _PlaybackHistorySheetBodyState extends State<_PlaybackHistoryBody>
         SheetHeader(child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(children: [
-            const SizedBox(width: 48),
+            SizedBox.square(
+              dimension: 48,
+              child: _selection.active
+                  ? IconButton(
+                      icon: Icon(Icons.close_rounded, size: 20, color: cs.onSurfaceVariant),
+                      onPressed: () => setState(_selection.stop),
+                      tooltip: l.cancel,
+                    )
+                  : null,
+            ),
             Expanded(
               child: Text(
-                l.playbackHistory,
+                !_selection.active
+                    ? l.playbackHistory
+                    : _selection.count == 0
+                        ? 'Select entries'
+                        : '${_selection.count} selected',
                 textAlign: TextAlign.center,
                 style: widget.tt.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
@@ -3573,19 +3614,16 @@ class _PlaybackHistorySheetBodyState extends State<_PlaybackHistoryBody>
             ),
             SizedBox.square(
               dimension: 48,
-              child: _selectedTab == 0
+              child: _selectedTab == 0 && _shownEvents.isNotEmpty
                   ? IconButton(
-                      icon: Icon(
-                        Icons.delete_outline_rounded,
-                        size: 20,
-                        color: cs.onSurfaceVariant,
-                      ),
-                      onPressed: () async {
-                        await PlaybackHistoryService()
-                            .clearHistory(widget.itemId);
-                        if (context.mounted) Navigator.maybePop(context);
-                      },
-                      tooltip: l.clearHistoryTooltip,
+                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                      color: _selection.active ? cs.error : cs.onSurfaceVariant,
+                      onPressed: !_selection.active
+                          ? () => setState(_selection.start)
+                          : _selection.count == 0
+                              ? null
+                              : _deleteSelected,
+                      tooltip: _selection.active ? l.delete : 'Delete entries',
                     )
                   : null,
             ),
@@ -3625,7 +3663,27 @@ class _PlaybackHistorySheetBodyState extends State<_PlaybackHistoryBody>
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
       child: Row(children: [
-        if (widget.isActive)
+        if (_selection.active)
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => setState(() => _selection.toggleAll(_shownEvents)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Checkbox(
+                    tristate: true,
+                    value: _selection.allOf(_shownEvents),
+                    activeColor: _accent,
+                    onChanged: (_) => setState(() => _selection.toggleAll(_shownEvents)),
+                  ),
+                  Flexible(child: Text(l.selectAll, style: widget.tt.bodyMedium)),
+                  const SizedBox(width: 8),
+                ]),
+              ),
+            ),
+          )
+        else if (widget.isActive)
           Expanded(
             child: Text(
               l.tapEventToJump,
@@ -3716,7 +3774,7 @@ class _PlaybackHistorySheetBodyState extends State<_PlaybackHistoryBody>
               : (leftPlaying[from] == true ? TimelineLink.solid : TimelineLink.dotted);
           final positionLabel = fmtTime(event.positionSeconds / _displaySpeed);
           final minor = kAdvancedHistoryEvents.contains(event.type);
-          days.last.$2.add(TimelineEntry(
+          final entry = TimelineEntry(
             time: timeOfDay(event.timestamp, l),
             accent: _accent,
             mark: minor ? null : Icon(_timelineIcon(event.type)),
@@ -3727,7 +3785,9 @@ class _PlaybackHistorySheetBodyState extends State<_PlaybackHistoryBody>
             pill: minor ? null : positionLabel,
             above: link(newer),
             below: link(older),
-            onTap: widget.isActive
+            onTap: _selection.active
+                ? () => setState(() => _selection.toggle(event))
+                : widget.isActive
                 ? () {
                     JumpUndo.around(() => widget.player.seekTo(
                           Duration(seconds: event.positionSeconds.round()),
@@ -3740,7 +3800,17 @@ class _PlaybackHistorySheetBodyState extends State<_PlaybackHistoryBody>
                     );
                   }
                 : null,
-          ));
+          );
+          days.last.$2.add(!_selection.active
+              ? entry
+              : Row(children: [
+                  Checkbox(
+                    value: _selection.has(event),
+                    activeColor: _accent,
+                    onChanged: (_) => setState(() => _selection.toggle(event)),
+                  ),
+                  Expanded(child: entry),
+                ]));
         }
 
         return ListView.builder(
