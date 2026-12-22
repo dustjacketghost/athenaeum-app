@@ -198,7 +198,7 @@ void main() {
     await tester.pump();
     expect(find.text('Want to know what happens?'), findsOneWidget);
     expect(find.textContaining('Tap to undo'), findsNothing);
-    await tester.tap(find.text('Not now'));
+    await tester.tap(find.text('Not Now'));
     await tester.pumpAndSettle();
     expect(server.calls, isNot(contains('POST /api/v1/books/7/how-it-ends')));
     await tester.tap(find.text('Abandoned: removed from Now Playing. Tap to undo'));

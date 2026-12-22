@@ -35,8 +35,17 @@ class FakeClient implements HowItEndsClient {
   HowItEnds onWrite;
   Object? statusError;
   Object? writeError;
+  double? Function(int? from) cost;
   final calls = <String>[];
-  FakeClient(this.answers, {this.onWrite = going, this.statusError, this.writeError});
+  FakeClient(this.answers, {this.onWrite = going, this.statusError, this.writeError, this.cost = _twoCents});
+
+  static double? _twoCents(int? from) => 0.021;
+
+  @override
+  Future<double?> estimate(int bookId, {int? from}) async {
+    calls.add('estimate $bookId from=$from');
+    return cost(from);
+  }
 
   @override
   Future<HowItEnds> status(int bookId) async {
@@ -120,57 +129,87 @@ void main() {
       baseUrl: 'http://orbit.test',
       token: '',
       httpClient: MockClient((req) async {
-        sent.add('${req.method} ${req.url.path} ${req.body}');
-        return http.Response(jsonEncode({'state': 'running'}), req.method == 'POST' ? 202 : 200,
+        sent.add('${req.method} ${req.url.toString().split('orbit.test').last} ${req.body}');
+        return http.Response(jsonEncode({'state': 'running', 'cost': 0.03}), req.method == 'POST' ? 202 : 200,
             headers: {'content-type': 'application/json'});
       }),
     ));
     expect((await client.status(7)).running, isTrue);
     expect((await client.write(7)).running, isTrue);
     await client.write(7, from: 5);
+    expect(await client.estimate(7), 0.03);
+    await client.estimate(7, from: 5);
     expect(sent, [
       'GET /api/v1/books/7/how-it-ends ',
       'POST /api/v1/books/7/how-it-ends {}',
       'POST /api/v1/books/7/how-it-ends {"from":5}',
+      'GET /api/v1/books/7/how-it-ends/estimate ',
+      'GET /api/v1/books/7/how-it-ends/estimate?from=5 ',
     ]);
   });
 
+  test('says the cost in cents while it is cents', () {
+    expect(howItEndsCost(0.004), 'Costs less than 1 cent');
+    expect(howItEndsCost(0.012), 'Costs about 1 cent');
+    expect(howItEndsCost(0.034), 'Costs about 3 cents');
+    expect(howItEndsCost(1.2), 'Costs about \$1.20');
+    expect(howItEndsCost(null), 'Cost unknown');
+  });
+
   group('the pop-up', () {
-    Future<void> offer(WidgetTester tester, FakeClient client, {bool abandoned = true}) async {
+    Future<void> offer(WidgetTester tester, FakeClient client, {bool abandoned = true, String? cover}) async {
       final key = GlobalKey<NavigatorState>();
       await tester.pumpWidget(MaterialApp(navigatorKey: key, home: const Scaffold()));
-      unawaited(offerHowItEnds(key.currentState, client, 7, stillAbandoned: () => abandoned));
+      unawaited(offerHowItEnds(key.currentState, client, 7, stillAbandoned: () => abandoned, coverUrl: cover));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('Tell me starts writing from where the reader stopped', (tester) async {
+    testWidgets('Read starts writing from where the reader stopped', (tester) async {
       final client = FakeClient([fresh]);
       await offer(tester, client);
       expect(find.text('Want to know what happens?'), findsOneWidget);
-      expect(client.calls, ['status 7'], reason: 'nothing is written before the answer');
-      await tester.tap(find.text('Tell me'));
+      expect(find.text('Costs about 2 cents'), findsOneWidget);
+      expect(client.calls, ['status 7', 'estimate 7 from=null'], reason: 'nothing is written before the answer');
+      await tester.tap(find.text('Read'));
       await pass(tester);
+      expect(find.textContaining('You can close this'), findsOneWidget);
       expect(client.calls, contains('write 7 from=null'));
       expect(find.text('Reading the rest · 1 of 4'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('Not now writes nothing', (tester) async {
+    testWidgets('Not Now writes nothing', (tester) async {
       final client = FakeClient([fresh]);
       await offer(tester, client);
-      await tester.tap(find.text('Not now'));
+      await tester.tap(find.text('Not Now'));
       await tester.pumpAndSettle();
-      expect(client.calls, ['status 7']);
+      expect(client.calls.where((c) => c.startsWith('write')), isEmpty);
       expect(find.byType(HowItEndsView), findsNothing);
+    });
+
+    testWidgets('Listen starts writing and promises to read it aloud', (tester) async {
+      final client = FakeClient([fresh]);
+      await offer(tester, client, cover: '/nowhere/cover.jpg');
+      await tester.tap(find.text('Listen'));
+      await pass(tester);
+      expect(client.calls, contains('write 7 from=null'));
+      expect(find.textContaining("start reading aloud when it's ready"), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('asks all the same when the cost cannot be worked out', (tester) async {
+      await offer(tester, FakeClient([fresh], cost: (_) => throw StateError('no such route')));
+      expect(find.text('Cost unknown'), findsOneWidget);
+      expect(find.text('Read'), findsOneWidget);
     });
 
     testWidgets('stays away when there is nothing to offer', (tester) async {
       await offer(tester, FakeClient([written]));
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(HowItEndsOffer), findsNothing);
       await offer(tester, FakeClient([fresh], statusError: StateError('down')));
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(HowItEndsOffer), findsNothing);
       await offer(tester, FakeClient([fresh]), abandoned: false);
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(HowItEndsOffer), findsNothing);
     });
   });
 
@@ -221,15 +260,17 @@ void main() {
 
   group('the sheet', () {
     testWidgets('starts from another chapter when one is picked', (tester) async {
-      final client = FakeClient([fresh]);
+      final client = FakeClient([fresh], cost: (from) => from == 4 ? 0.05 : 0.02);
       await tester.pumpWidget(host(HowItEndsView(client: client, bookId: 7)));
       await tester.pumpAndSettle();
+      expect(find.text('Costs about 2 cents'), findsOneWidget);
       expect(find.text('The Drowned Bell (where you stopped)'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('how-it-ends-from')));
       await tester.pumpAndSettle();
       expect(find.text('Part 3'), findsWidgets, reason: 'a chapter without a title');
       await tester.tap(find.text('Low Tide').last);
       await tester.pumpAndSettle();
+      expect(find.text('Costs about 5 cents'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('how-it-ends-write')));
       await tester.pump();
       expect(client.calls.last, 'write 7 from=4');
@@ -258,6 +299,24 @@ void main() {
       expect(find.byKey(const ValueKey('how-it-ends-write')), findsOneWidget);
     });
 
+    testWidgets('Listen reads it aloud once, when it is ready, until the sheet closes', (tester) async {
+      final speaker = SilentSpeaker();
+      final reader = ReadAloud(speaker: speaker, audioPlaying: () => false, setAudio: (_) {});
+      final client = FakeClient([fresh, written]);
+      await tester.pumpWidget(
+          host(HowItEndsView(client: client, bookId: 7, readAloud: reader, poll: const Duration(seconds: 1))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('how-it-ends-listen')));
+      await tester.pump();
+      expect(speaker.said, isEmpty);
+      await pass(tester, 3);
+      expect(speaker.said, [written.spoken]);
+      expect(find.text('Stop'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      expect(reader.speaking, isNull);
+    });
+
     testWidgets('waits for the chapters of an ebook opened for the first time', (tester) async {
       final client = FakeClient([const HowItEnds(hasEbook: true, canWrite: true, progress: 0.4), fresh]);
       await tester.pumpWidget(host(HowItEndsView(client: client, bookId: 7, poll: const Duration(seconds: 1))));
@@ -265,7 +324,7 @@ void main() {
       expect(find.byKey(const ValueKey('how-it-ends-from')), findsNothing);
       await pass(tester, 2);
       expect(find.byKey(const ValueKey('how-it-ends-from')), findsOneWidget);
-      expect(client.calls.length, 2);
+      expect(client.calls.where((c) => c.startsWith('status')).length, 2);
     });
 
     testWidgets('says why it failed, and why a start was refused', (tester) async {
@@ -276,7 +335,7 @@ void main() {
       await tester.pumpWidget(host(HowItEndsView(client: client, bookId: 7)));
       await tester.pumpAndSettle();
       expect(find.text('The AI turned it down.'), findsOneWidget);
-      await tester.tap(find.text('Try again'));
+      await tester.tap(find.text('Read'));
       await tester.pumpAndSettle();
       expect(find.text('No AI model is chosen in the AI settings'), findsOneWidget);
     });

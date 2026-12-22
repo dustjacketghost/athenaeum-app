@@ -319,7 +319,14 @@ class AbandonCleanup {
     bool stillAbandoned() =>
         ReadStatusMemory.accountKey() == account && ReadStatusMemory.picks(itemId, account: account) == picks;
     if (api is BookOrbitApiService && bookId != null) {
-      await offerHowItEnds(navigator, BookOrbitHowItEndsClient(api), bookId, stillAbandoned: stillAbandoned);
+      await offerHowItEnds(
+        navigator,
+        BookOrbitHowItEndsClient(api),
+        bookId,
+        stillAbandoned: stillAbandoned,
+        coverUrl: lib.getCoverUrl(itemId),
+        coverHeaders: lib.mediaHeaders,
+      );
     }
 
     final message = abandonedToastText(removed: wasListed, deleted: hadDownload);

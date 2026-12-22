@@ -171,21 +171,22 @@ class BlurredCoverBackdrop extends StatelessWidget {
 
 /// The cover, filling the header, for the blur behind it.
 class CoverBackdropImage extends StatelessWidget {
-  const CoverBackdropImage({super.key, required this.url, this.headers});
+  const CoverBackdropImage({super.key, required this.url, this.headers, this.fit = BoxFit.cover});
 
   final String url;
   final Map<String, String>? headers;
+  final BoxFit fit;
 
   @override
   Widget build(BuildContext context) {
     if (isLocalFilePath(url)) {
-      return Image.file(File(url), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink());
+      return Image.file(File(url), fit: fit, errorBuilder: (_, __, ___) => const SizedBox.shrink());
     }
     return CachedNetworkImage(
       imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
       imageUrl: url,
       httpHeaders: headers,
-      fit: BoxFit.cover,
+      fit: fit,
       placeholder: (_, __) => const SizedBox.shrink(),
       errorWidget: (_, __, ___) => const SizedBox.shrink(),
     );

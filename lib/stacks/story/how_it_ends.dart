@@ -10,6 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../services/api_service.dart';
+import '../../widgets/absorbing_shared.dart' show CoverPlaceholder;
+import '../book_page/tabbed_book_page.dart' show BlurredCoverBackdrop, CoverBackdropImage;
 import '../listening/read_aloud.dart';
 import '../site_icons.dart';
 
@@ -96,9 +98,13 @@ class HowItEnds {
   String get spoken => spokenRecap([ending ?? '', ...story].join('\n'));
 }
 
-/// The two server calls, so the screens can be tried with made-up answers.
+/// The server calls, so the screens can be tried with made-up answers.
 abstract class HowItEndsClient {
   Future<HowItEnds> status(int bookId);
+
+  /// What writing it from there would cost in dollars, or null when the server
+  /// has no prices to go by.
+  Future<double?> estimate(int bookId, {int? from});
 
   /// Starts writing from chapter [from], or from where the reader stopped.
   Future<HowItEnds> write(int bookId, {int? from});
@@ -110,6 +116,10 @@ class BookOrbitHowItEndsClient implements HowItEndsClient {
 
   @override
   Future<HowItEnds> status(int bookId) async => HowItEnds.fromJson(await api.stacksHowItEnds(bookId));
+
+  @override
+  Future<double?> estimate(int bookId, {int? from}) async =>
+      ((await api.stacksHowItEndsEstimate(bookId, from: from))['cost'] as num?)?.toDouble();
 
   @override
   Future<HowItEnds> write(int bookId, {int? from}) async =>
@@ -149,13 +159,37 @@ String _runningLine(HowItEnds status) => status.total > 0 && status.done >= stat
     ? 'Writing it up...'
     : 'Reading the rest · ${status.done} of ${status.total}';
 
-/// Asks, as [itemId] is marked Abandoned, whether to find out what happens.
+/// An estimate in words: cents while it is cents.
+String howItEndsCost(double? dollars) {
+  if (dollars == null) return 'Cost unknown';
+  if (dollars < 0.01) return 'Costs less than 1 cent';
+  final cents = (dollars * 100).round();
+  if (cents == 1) return 'Costs about 1 cent';
+  return cents < 100 ? 'Costs about $cents cents' : 'Costs about \$${dollars.toStringAsFixed(2)}';
+}
+
+/// The estimate as one line. It never fails: a cost that can't be worked out
+/// is no reason not to go ahead.
+Future<String> _costLine(HowItEndsClient client, int bookId, {int? from}) async {
+  try {
+    return howItEndsCost(await client.estimate(bookId, from: from));
+  } catch (e) {
+    debugPrint('[HowItEnds] $bookId not priced: $e');
+    return howItEndsCost(null);
+  }
+}
+
+enum HowItEndsChoice { read, listen }
+
+/// Asks, as the book is marked Abandoned, whether to find out what happens.
 /// [stillAbandoned] is checked just before asking, in case that was undone.
 Future<void> offerHowItEnds(
   NavigatorState? navigator,
   HowItEndsClient client,
   int bookId, {
   required bool Function() stillAbandoned,
+  String? coverUrl,
+  Map<String, String> coverHeaders = const {},
 }) async {
   final HowItEnds status;
   try {
@@ -165,30 +199,166 @@ Future<void> offerHowItEnds(
     return;
   }
   if (!status.worthOffering || navigator == null || !navigator.mounted || !stillAbandoned()) return;
-  final yes = await showDialog<bool>(
+  final choice = await showDialog<HowItEndsChoice>(
     context: navigator.context,
-    builder: (ctx) => AlertDialog(
-      key: const ValueKey('how-it-ends-offer'),
-      title: const Text('Want to know what happens?'),
-      content: const Text("The AI can read the part you didn't get to and tell you how it ends. Usually 1 to 3 cents."),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Tell me')),
-      ],
-    ),
+    builder: (_) => HowItEndsOffer(client: client, bookId: bookId, coverUrl: coverUrl, coverHeaders: coverHeaders),
   );
-  if (yes != true || !navigator.mounted) return;
-  unawaited(showHowItEnds(navigator.context, client: client, bookId: bookId, status: status, start: true));
+  if (choice == null || !navigator.mounted) return;
+  unawaited(showHowItEnds(
+    navigator.context,
+    client: client,
+    bookId: bookId,
+    status: status,
+    start: true,
+    listen: choice == HowItEndsChoice.listen,
+  ));
+}
+
+/// The pop-up: the book's cover, the question, what it costs, and how to have it.
+class HowItEndsOffer extends StatefulWidget {
+  final HowItEndsClient client;
+  final int bookId;
+  final String? coverUrl;
+  final Map<String, String> coverHeaders;
+
+  const HowItEndsOffer({
+    super.key,
+    required this.client,
+    required this.bookId,
+    this.coverUrl,
+    this.coverHeaders = const {},
+  });
+
+  @override
+  State<HowItEndsOffer> createState() => _HowItEndsOfferState();
+}
+
+class _HowItEndsOfferState extends State<HowItEndsOffer> {
+  late final Future<String> _cost = _costLine(widget.client, widget.bookId);
+
+  void _notNow() => Navigator.pop(context);
+  void _read() => Navigator.pop(context, HowItEndsChoice.read);
+  void _listen() => Navigator.pop(context, HowItEndsChoice.listen);
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final url = widget.coverUrl;
+    final hasCover = url != null && url.isNotEmpty;
+    return Dialog(
+      key: const ValueKey('how-it-ends-offer'),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 340),
+        child: Stack(children: [
+          if (hasCover)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: 190,
+              child: BlurredCoverBackdrop(child: CoverBackdropImage(url: url, headers: widget.coverHeaders)),
+            ),
+          SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(22, 28, 22, 12),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                height: 132,
+                constraints: const BoxConstraints(minWidth: 88, maxWidth: 180),
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 6)),
+                  ],
+                ),
+                child: hasCover
+                    ? CoverBackdropImage(url: url, headers: widget.coverHeaders, fit: BoxFit.contain)
+                    : const SizedBox(width: 88, child: CoverPlaceholder()),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Want to know what happens?',
+                textAlign: TextAlign.center,
+                style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 10),
+              _CostPill(cost: _cost),
+              const SizedBox(height: 20),
+              Row(children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _read,
+                    icon: const Icon(SiteIcons.bookOpen, size: 18),
+                    label: const Text('Read'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _listen,
+                    icon: const Icon(SiteIcons.headphones, size: 18),
+                    label: const Text('Listen'),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 4),
+              TextButton(
+                onPressed: _notNow,
+                style: TextButton.styleFrom(foregroundColor: cs.onSurfaceVariant),
+                child: const Text('Not Now'),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _CostPill extends StatelessWidget {
+  final Future<String> cost;
+  const _CostPill({required this.cost});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(99)),
+      child: _CostText(cost: cost, color: cs.onSurface),
+    );
+  }
+}
+
+class _CostText extends StatelessWidget {
+  final Future<String>? cost;
+  final Color color;
+  const _CostText({required this.cost, required this.color});
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<String>(
+        future: cost,
+        builder: (context, answer) => Text(
+          answer.connectionState == ConnectionState.done ? answer.data ?? '' : 'Working out the cost...',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color),
+        ),
+      );
 }
 
 /// Opens the summary, or what it takes to get one. With [start] it begins
-/// writing right away, from where the reader stopped.
+/// writing right away, from where the reader stopped, and with [listen] it
+/// reads the summary aloud as soon as it is there.
 Future<void> showHowItEnds(
   BuildContext context, {
   required HowItEndsClient client,
   required int bookId,
   HowItEnds? status,
   bool start = false,
+  bool listen = false,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -200,8 +370,14 @@ Future<void> showHowItEnds(
       initialChildSize: 0.6,
       minChildSize: 0.4,
       maxChildSize: 0.95,
-      builder: (_, scroll) =>
-          HowItEndsView(client: client, bookId: bookId, status: status, start: start, scrollController: scroll),
+      builder: (_, scroll) => HowItEndsView(
+        client: client,
+        bookId: bookId,
+        status: status,
+        start: start,
+        listen: listen,
+        scrollController: scroll,
+      ),
     ),
   );
 }
@@ -315,6 +491,9 @@ class HowItEndsView extends StatefulWidget {
   final int bookId;
   final HowItEnds? status;
   final bool start;
+
+  /// Reads the summary aloud once it has been written.
+  final bool listen;
   final ScrollController? scrollController;
   final ReadAloud? readAloud;
 
@@ -327,6 +506,7 @@ class HowItEndsView extends StatefulWidget {
     required this.bookId,
     this.status,
     this.start = false,
+    this.listen = false,
     this.scrollController,
     this.readAloud,
     this.poll = const Duration(seconds: 3),
@@ -348,6 +528,12 @@ class _HowItEndsViewState extends State<HowItEndsView> {
   bool _starting = false;
   bool _again = false;
   int _looks = 0;
+  late bool _listen = widget.listen;
+
+  /// The cost line for each chapter asked about; null is where the reader stopped.
+  final _costs = <int?, Future<String>>{};
+
+  ReadAloud get _reader => widget.readAloud ?? ReadAloud.instance;
 
   @override
   void initState() {
@@ -359,6 +545,9 @@ class _HowItEndsViewState extends State<HowItEndsView> {
   @override
   void dispose() {
     _timer?.cancel();
+    // Closed, there is no button left to stop it with.
+    final status = _status;
+    if (status != null && _reader.isSpeaking(status.spoken)) unawaited(_reader.stop());
     super.dispose();
   }
 
@@ -382,6 +571,10 @@ class _HowItEndsViewState extends State<HowItEndsView> {
     HowItEndsNews.instance.tell(widget.bookId, status);
     final waitingForChapters = status.hasEbook && status.sections.isEmpty && _looks++ < _chapterLooks;
     if (status.running || waitingForChapters) _checkAgain();
+    if (status.ready && _listen) {
+      _listen = false;
+      unawaited(_reader.speak(status.spoken));
+    }
   }
 
   void _checkAgain() {
@@ -411,6 +604,18 @@ class _HowItEndsViewState extends State<HowItEndsView> {
       }
     }
   }
+
+  void _read() {
+    _listen = false;
+    unawaited(_write());
+  }
+
+  void _writeAndListen() {
+    _listen = true;
+    unawaited(_write());
+  }
+
+  Future<String> _cost() => _costs[_from] ??= _costLine(widget.client, widget.bookId, from: _from);
 
   void _pickFrom(int? section) => setState(() => _from = section);
 
@@ -465,7 +670,10 @@ class _HowItEndsViewState extends State<HowItEndsView> {
       const SizedBox(height: 10),
       Text(counted ? _runningLine(status) : 'Opening the ebook...', style: tt.bodyMedium),
       const SizedBox(height: 4),
-      Text("You can close this. It keeps going, and it'll be on the book's page.",
+      Text(
+          _listen
+              ? "Keep this open and it'll start reading aloud when it's ready."
+              : "You can close this. It keeps going, and it'll be on the book's page.",
           style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
     ];
   }
@@ -496,14 +704,21 @@ class _HowItEndsViewState extends State<HowItEndsView> {
       Row(children: [
         FilledButton.icon(
           key: const ValueKey('how-it-ends-write'),
-          onPressed: _write,
-          icon: const Icon(SiteIcons.sparkles, size: 18),
-          label: Text(status.ready ? 'Write again' : (status.state == 'failed' ? 'Try again' : 'Tell me')),
+          onPressed: _read,
+          icon: Icon(status.ready ? SiteIcons.rotateCcw : SiteIcons.bookOpen, size: 18),
+          label: Text(status.ready ? 'Write again' : 'Read'),
         ),
+        if (!status.ready) ...[
+          const SizedBox(width: 8),
+          FilledButton.icon(
+            key: const ValueKey('how-it-ends-listen'),
+            onPressed: _writeAndListen,
+            icon: const Icon(SiteIcons.headphones, size: 18),
+            label: const Text('Listen'),
+          ),
+        ],
         const SizedBox(width: 12),
-        Expanded(
-          child: Text('Usually 1 to 3 cents', style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-        ),
+        Expanded(child: _CostText(cost: _cost(), color: cs.onSurfaceVariant)),
       ]),
       const SizedBox(height: 18),
     ];
