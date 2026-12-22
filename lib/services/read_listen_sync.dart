@@ -21,6 +21,7 @@ import 'progress_sync_service.dart';
 import 'scoped_prefs.dart';
 import 'sync_point_store.dart';
 import 'transcription_service.dart';
+import '../stacks/scene_skip/model_wait.dart';
 
 /// An EPUB file read with no reader open, as Find in audiobook's view of
 /// the book.
@@ -360,12 +361,12 @@ class ReadListenSync {
       final title = ((book.item['media'] as Map?)?['metadata'] as Map?)?['title'] as String? ?? '';
       final epub = await NarrationService.instance.readerFile(api, itemId, book.ebook, title);
       final from = max(0.0, heard - 15);
-      final segs = await TranscriptionService.instance.transcribeWindowSegments(
+      final segs = await whenModelFree(() => TranscriptionService.instance.transcribeWindowSegments(
         itemId: itemId,
         startSeconds: from,
         windowSeconds: heard - from,
         preferAccuracy: false,
-      );
+      ));
       final transcript = segs.map((s) => s.text).join(' ').trim();
       if (transcript.split(RegExp(r'\s+')).length < 5) {
         debugPrint('[SyncSpot] $itemId: too few words heard at ${heard.toStringAsFixed(0)}s to place them');
@@ -470,7 +471,7 @@ class ReadListenSync {
         final started = DateTime.now();
         _setSyncing(itemId, SyncTarget.audio);
         found = false;
-        final t = await locator.locate(info, api);
+        final t = await whenModelFree(() => locator.locate(info, api));
         if (t == null) {
           debugPrint('[SyncSpot] $itemId: the page was not found in the audio');
           return null;
