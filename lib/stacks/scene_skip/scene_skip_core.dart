@@ -496,6 +496,15 @@ class SceneCountdowns {
     return true;
   }
 
+  /// The exact seconds of listening left on [itemId]'s countdown at [position]
+  /// and [speed], or null when none is showing.
+  double? left(String itemId, SceneSkipper? skipper, double position, double speed) {
+    final c = showing.value;
+    if (c == null || c.itemId != itemId || skipper == null || c.index >= skipper.ranges.length) return null;
+    final pace = speed > 0 ? speed : 1.0;
+    return ((skipper.ranges[c.index].start - position) / pace).clamp(0.0, sceneWarningLead);
+  }
+
   /// Skip now: the range to jump past for [itemId]'s countdown, or null. The
   /// skip can be undone like an automatic one.
   SkipRange? skipNow(String itemId, SceneSkipper? skipper) {
