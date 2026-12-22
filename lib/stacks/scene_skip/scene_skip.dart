@@ -160,7 +160,7 @@ class SceneSkip {
     if (_started) return;
     _started = true;
     AudioPlayerService().addListener(_onPlayer);
-    DownloadService().addListener(_onDownloads);
+    DownloadService().addListener(onDownloads);
     // Ticks often so a look falls due soon after the wait, whenever the last one ended.
     Timer.periodic(const Duration(minutes: 1), (_) => _recheck());
   }
@@ -192,7 +192,8 @@ class SceneSkip {
 
   /// A book that finishes downloading gets its scenes and listening check
   /// now, so they are ready before playback reaches them.
-  void _onDownloads() {
+  @visibleForTesting
+  void onDownloads() {
     final downloads = DownloadService();
     final active = downloads.activeDownloads.map((d) => d.itemId);
     for (final id in finishedDownloads(_downloading, active, downloads.isDownloaded)) {
@@ -311,7 +312,7 @@ class SceneSkip {
       _skipper = SceneSkipper(ranges);
       _sub = AudioPlayerService().absolutePositionStream.listen(_onPosition);
       _report(itemId, generation, SceneSkipPhase.skipping, placed, status.scenes);
-      unawaited(_listenThenPlace(api, itemId, generation, item, ebook, status));
+      unawaited(listenThenPlace(api, itemId, generation, item, ebook, status));
     } catch (e) {
       debugPrint('[SceneSkip] $itemId: $e');
       if (attempt >= _maxRetries) return _report(itemId, generation, SceneSkipPhase.waiting);
@@ -352,7 +353,8 @@ class SceneSkip {
 
   /// Runs the listening check for the playing book, scenes still ahead first,
   /// and places the scenes again when it pinned any.
-  Future<void> _listenThenPlace(
+  @visibleForTesting
+  Future<void> listenThenPlace(
     ApiService api,
     String itemId,
     int generation,

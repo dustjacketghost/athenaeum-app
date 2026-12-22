@@ -105,4 +105,37 @@ void main() {
     await tester.runAsync(() => SceneSkip.instance.getReady('42'));
     expect(checked, isEmpty);
   });
+
+  testWidgets('without a speech model the real check opens nothing', (tester) async {
+    SharedPreferences.setMockInitialValues({SceneSkipSettings.key: true});
+    SceneSkip.instance.listenCheck = saved;
+    await signIn(tester, epubBook());
+    await tester.runAsync(() => SceneSkip.instance.getReady('42'));
+    SceneSkip.instance.onDownloads();
+  });
+
+  testWidgets('the playing book checks the scenes ahead and leaves placing alone when none are pinned', (tester) async {
+    SharedPreferences.setMockInitialValues({SceneSkipSettings.key: true});
+    await signIn(tester, epubBook());
+    final api = _Api(epubBook(), MockClient((_) async => http.Response('{}', 404)));
+    await tester.runAsync(() => SceneSkip.instance.listenThenPlace(
+          api,
+          '42',
+          0,
+          epubBook(),
+          epubBook()['media']['ebookFile'] as Map<String, dynamic>,
+          SceneSkipStatus.fromJson(_status),
+        ));
+    expect(checked, ['42']);
+
+    SceneSkip.instance.listenCheck = SceneListenCheck(canListen: (_) async => throw StateError('x'), stillOn: () async => true);
+    await tester.runAsync(() => SceneSkip.instance.listenThenPlace(
+          api,
+          '42',
+          0,
+          epubBook(),
+          epubBook()['media']['ebookFile'] as Map<String, dynamic>,
+          SceneSkipStatus.fromJson(_status),
+        ));
+  });
 }
