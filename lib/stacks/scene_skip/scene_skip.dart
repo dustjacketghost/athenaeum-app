@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:vibration/vibration.dart';
 
 import '../../main.dart' show rootNavigatorKey;
 import '../../providers/auth_provider.dart';
@@ -26,11 +27,16 @@ export 'scene_skip_core.dart';
 
 class SceneSkipSettings {
   static const key = 'stacks_scene_skip';
+  static const buzzKey = 'stacks_scene_skip_buzz';
   static Future<bool> enabled() async => await ScopedPrefs.getBool(key) ?? false;
   static Future<void> setEnabled(bool on) async {
     await ScopedPrefs.setBool(key, on);
     SceneSkip.instance.refresh();
   }
+
+  /// Buzz the phone when a scene's countdown starts.
+  static Future<bool> buzz() async => await ScopedPrefs.getBool(buzzKey) ?? true;
+  static Future<void> setBuzz(bool on) => ScopedPrefs.setBool(buzzKey, on);
 }
 
 abstract class SceneSkipClient {
@@ -149,6 +155,11 @@ class SceneSkip {
   /// Where skipping stands for the book playing now; null when none is.
   final ValueNotifier<SceneSkipPlayback?> playback = ValueNotifier(null);
 
+  /// The scene about to be skipped in the playing book, while its countdown
+  /// runs; null otherwise.
+  final ValueNotifier<SceneCountdown?> countdown = ValueNotifier(null);
+  int? _warned;
+
   final Set<String> _downloading = {};
   ({String itemId, List<SkipRange> spans})? _keepHeard;
 
@@ -266,6 +277,8 @@ class SceneSkip {
     _sub = null;
     _skipper = null;
     playback.value = null;
+    countdown.value = null;
+    _warned = null;
     if (id != null) unawaited(_run(id, generation));
   }
 
@@ -423,11 +436,42 @@ class SceneSkip {
     if (!player.isPlaying) await player.play();
   }
 
+  /// Skips the scene whose countdown is showing for [itemId] right away.
+  Future<void> skipNow(String itemId) async {
+    final c = countdown.value;
+    final skipper = _skipper;
+    if (c == null || c.itemId != itemId || skipper == null || c.index >= skipper.ranges.length) return;
+    countdown.value = null;
+    await AudioPlayerService().seekTo(_at(skipper.ranges[c.index].end), logDetail: 'scene skipped early');
+  }
+
+  /// Leaves the scene whose countdown is showing for [itemId] unskipped.
+  void letItPlay(String itemId) {
+    final c = countdown.value;
+    final skipper = _skipper;
+    if (c == null || c.itemId != itemId || skipper == null) return;
+    skipper.hear(c.index);
+    countdown.value = null;
+  }
+
+  static Future<void> _buzz() async {
+    if (!await SceneSkipSettings.buzz()) return;
+    if (await Vibration.hasVibrator()) await Vibration.vibrate(pattern: [0, 120, 80, 120]);
+  }
+
   void _onPosition(Duration position) {
     final skipper = _skipper;
     final player = AudioPlayerService();
-    if (skipper == null) return;
-    final i = skipper.onPosition(position.inMilliseconds / 1000.0, player.isPlaying);
+    final itemId = _checks.item;
+    if (skipper == null || itemId == null) return;
+    final seconds = position.inMilliseconds / 1000.0;
+    final next = sceneCountdownAt(skipper, itemId, seconds, player.speed, _warned);
+    countdown.value = next.countdown;
+    if (next.buzz && player.isPlaying) {
+      _warned = next.countdown?.index;
+      unawaited(_buzz());
+    }
+    final i = skipper.onPosition(seconds, player.isPlaying);
     if (i == null) return;
     final range = skipper.ranges[i];
     unawaited(player.seekTo(_at(range.end), logDetail: 'scene skipped'));
@@ -456,6 +500,7 @@ class SceneSkipSettingGroup extends StatefulWidget {
 
 class _SceneSkipSettingGroupState extends State<SceneSkipSettingGroup> {
   bool _on = false;
+  bool _buzz = true;
 
   @override
   void initState() {
@@ -463,11 +508,19 @@ class _SceneSkipSettingGroupState extends State<SceneSkipSettingGroup> {
     SceneSkipSettings.enabled().then((on) {
       if (mounted) setState(() => _on = on);
     });
+    SceneSkipSettings.buzz().then((on) {
+      if (mounted) setState(() => _buzz = on);
+    });
   }
 
   Future<void> _set(bool value) async {
     setState(() => _on = value);
     await SceneSkipSettings.setEnabled(value);
+  }
+
+  Future<void> _setBuzz(bool value) async {
+    setState(() => _buzz = value);
+    await SceneSkipSettings.setBuzz(value);
   }
 
   @override
@@ -484,6 +537,14 @@ class _SceneSkipSettingGroupState extends State<SceneSkipSettingGroup> {
           value: _on,
           onChanged: _set,
         ),
+        if (_on)
+          SettingsSwitchTile(
+            key: const ValueKey('scene-skip-buzz-setting'),
+            title: 'Buzz before a scene',
+            subtitle: 'The phone buzzes as the 10 second countdown starts',
+            value: _buzz,
+            onChanged: _setBuzz,
+          ),
       ],
     );
   }

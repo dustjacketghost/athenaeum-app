@@ -28,6 +28,7 @@ import '../services/find_in_ebook.dart';
 import '../services/book_words.dart';
 import '../services/narration_service.dart';
 import '../stacks/listening/listening_spot.dart';
+import '../stacks/scene_skip/scene_marks.dart';
 import '../stacks/scene_skip/scene_scan.dart';
 import '../services/lyrics_service.dart';
 import '../services/transcript_line_store.dart';
@@ -1873,6 +1874,8 @@ class AbsorbingCardState extends State<AbsorbingCard>
                                     ),
                                   ),
                                 ),
+                                if (_isActive && !isCastingThis)
+                                  Positioned.fill(child: SceneCountdownCover(itemId: _itemId, accent: accent)),
                               ],
                             ),
                           ),

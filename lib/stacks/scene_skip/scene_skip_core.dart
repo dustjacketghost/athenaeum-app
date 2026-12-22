@@ -364,6 +364,53 @@ class SceneSkipper {
     final i = ranges.indexWhere((r) => seconds >= r.start && seconds < r.end);
     return i < 0 ? null : i;
   }
+
+  /// The next range to be skipped that starts within [lead] seconds of
+  /// listening at [position] and [speed], with how many seconds of listening
+  /// are left before it; null when none does.
+  ({int index, double seconds})? ahead(double position, double speed, {double lead = sceneWarningLead}) {
+    final pace = speed > 0 ? speed : 1.0;
+    for (var i = 0; i < ranges.length; i++) {
+      final left = (ranges[i].start - position) / pace;
+      if (left < 0 || _heard.contains(i)) continue;
+      return left <= lead ? (index: i, seconds: left) : null;
+    }
+    return null;
+  }
+}
+
+/// How many seconds of listening before a scene the countdown starts.
+const double sceneWarningLead = 10;
+
+/// A scene about to be skipped in the playing book: [index] into the placed
+/// ranges, [seconds] of listening left before it, rounded up.
+class SceneCountdown {
+  final String itemId;
+  final int index;
+  final int seconds;
+  const SceneCountdown(this.itemId, this.index, this.seconds);
+
+  @override
+  bool operator ==(Object other) =>
+      other is SceneCountdown && other.itemId == itemId && other.index == index && other.seconds == seconds;
+
+  @override
+  int get hashCode => Object.hash(itemId, index, seconds);
+}
+
+/// The countdown to show at [position], and whether it is a new scene to buzz
+/// for given the one last warned about, [warned].
+({SceneCountdown? countdown, bool buzz}) sceneCountdownAt(
+  SceneSkipper skipper,
+  String itemId,
+  double position,
+  double speed,
+  int? warned,
+) {
+  final next = skipper.ahead(position, speed);
+  if (next == null) return (countdown: null, buzz: false);
+  final seconds = next.seconds.ceil().clamp(1, sceneWarningLead.ceil());
+  return (countdown: SceneCountdown(itemId, next.index, seconds), buzz: next.index != warned);
 }
 
 /// Where scene skipping stands for the book playing now.

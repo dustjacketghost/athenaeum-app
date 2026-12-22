@@ -9,6 +9,7 @@ import '../services/chromecast_service.dart';
 import '../services/jump_undo.dart';
 import '../utils/haptics.dart';
 import 'absorb_slider.dart';
+import '../stacks/scene_skip/scene_marks.dart';
 
 // ─── DUAL PROGRESS BAR (card version) ───────────────────────
 
@@ -406,7 +407,7 @@ class _CardDualProgressBarState extends State<CardDualProgressBar> with WidgetsB
                   } : null,
                   onHorizontalDragEnd: active ? (_) { if (_bookDragValue != null) { final seekMs = (_bookDragValue! * totalDur * 1000).round(); _doSeek(seekMs); } setState(() => _bookDragValue = null); } : null,
                   onTapUp: active ? (d) { final v = (d.localPosition.dx / w).clamp(0.0, 1.0); final seekMs = (v * totalDur * 1000).round(); _doSeek(seekMs); } : null,
-                  child: RepaintBoundary(child: PlayingWave(
+                  child: Stack(children: [RepaintBoundary(child: PlayingWave(
                     enabled: wave,
                     playing: isPlaying,
                     builder: (_, strength, phase) => CustomPaint(
@@ -422,6 +423,8 @@ class _CardDualProgressBarState extends State<CardDualProgressBar> with WidgetsB
                       ),
                     ),
                   )),
+                  if (active) Positioned.fill(child: SceneStretches(itemId: widget.itemId, from: 0, span: totalDur, color: widget.accent.withValues(alpha: 0.7), band: 5)),
+                  ]),
                 );
               })),
               Padding(padding: const EdgeInsets.only(top: 2, bottom: 6), child: Stack(
@@ -530,7 +533,9 @@ class _CardDualProgressBarState extends State<CardDualProgressBar> with WidgetsB
                     isDragging: isDragging,
                     backgroundColor: cs.surfaceContainerHighest,
                   ),
-                  child: Center(
+                  child: Stack(fit: StackFit.expand, children: [
+                  if (active) SceneStretches(itemId: widget.itemId, from: chapterStart, span: chapterDur, color: widget.accent.withValues(alpha: 0.24)),
+                  Center(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: chName != null
@@ -546,6 +551,7 @@ class _CardDualProgressBarState extends State<CardDualProgressBar> with WidgetsB
                           : const SizedBox.shrink(),
                     ),
                   ),
+                  ]),
                 ),
               );
               })),
