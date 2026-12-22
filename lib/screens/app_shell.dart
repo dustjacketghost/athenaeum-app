@@ -59,7 +59,6 @@ import 'bookorbit_users_screen.dart';
 import 'bookmarks_screen.dart';
 import 'downloads_screen.dart';
 import 'upcoming_releases_screen.dart';
-import 'server_notifications_screen.dart';
 import '../services/bookorbit_notification_socket.dart';
 import '../services/server_notifications.dart';
 import '../services/ebook_cache.dart';
@@ -68,6 +67,7 @@ import '../widgets/adaptive_modal.dart' show DesktopPointer, showAppSheet;
 import '../widgets/book_detail_sheet.dart' show showBookDetailSheet;
 import '../widgets/ebook_router.dart';
 import '../widgets/nav_hold_options.dart';
+import '../stacks/notifications/notification_bell.dart';
 import '../stacks/rating/cover_rating_pill.dart';
 import '../stacks/releases/new_releases_hold.dart';
 import '../widgets/side_tabs.dart';
@@ -717,7 +717,7 @@ class _AppShellState extends State<AppShell>
     colorSourceNotifier.addListener(_onColorSourceChanged);
     WindowBackdrop.frost.addListener(_onWindowBackdropChanged);
     _incomingNotifications =
-        BookOrbitNotificationSocket.instance.incoming.listen(showIncomingNotificationToast);
+        BookOrbitNotificationSocket.instance.incoming.listen(nudgeNotificationBells);
     EreaderVolumeNav.ensureHandler();
     LyricsService.instance.onGaveUp = _onTranscriptGaveUp;
     if (AppPlatform.lacksPhonePlugins) {
