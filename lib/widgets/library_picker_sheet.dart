@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/library_provider.dart';
 import '../services/player_settings.dart';
@@ -87,7 +88,7 @@ Future<void> showLibraryPickerSheet(
                   return ListTile(
                     leading: Icon(
                       library['bookDock'] == true
-                          ? Icons.move_to_inbox_rounded
+                          ? LucideIcons.packageOpen
                           : mediaType == 'podcast'
                               ? Icons.podcasts_rounded
                               : Icons.auto_stories_rounded,

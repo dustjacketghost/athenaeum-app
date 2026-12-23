@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../services/api_service.dart';
 import '../../widgets/library_search_results.dart' show BookResultTile;
@@ -70,7 +71,7 @@ class BookDockSearchSection extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
           child: Row(
             children: [
-              Icon(Icons.move_to_inbox_rounded, size: 20, color: cs.primary),
+              Icon(LucideIcons.packageOpen, size: 20, color: cs.primary),
               const SizedBox(width: 8),
               Text(
                 'In Book Dock',

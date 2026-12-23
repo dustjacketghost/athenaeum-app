@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -348,6 +349,14 @@ void main() {
     });
   });
 
+  testWidgets('tapping a file opens its details, under the Book Dock icon', (tester) async {
+    await show(tester, FakeServer([dockFile(1, title: 'Wings')]).api, const BookDockScreen());
+    await tester.tap(find.text('Wings'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('file1.epub'), findsWidgets);
+    expect(find.byIcon(LucideIcons.packageOpen), findsOneWidget);
+  });
+
   group('waiting count', () {
     Widget tile() =>
         Scaffold(body: BookDockWaitingBuilder(builder: (_, count) => Text('dock ${bookDockWaitingText(count)}')));
@@ -402,6 +411,23 @@ void main() {
       expect((search.items.length, search.total), (4, 6));
       search.clear();
       expect(search.items, isEmpty);
+    });
+
+    testWidgets('shows the matches under the Book Dock icon', (tester) async {
+      final search = BookDockSearch();
+      final server = FakeServer([for (var i = 1; i <= 7; i++) dockFile(i, title: 'Wings $i')]);
+      await search.search(server.api, 'wings');
+      await show(
+        tester,
+        server.api,
+        Scaffold(
+          body: SingleChildScrollView(child: BookDockSearchSection(search: search, serverUrl: null, token: null)),
+        ),
+      );
+      expect(find.text('In Book Dock'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.packageOpen), findsOneWidget);
+      expect(find.text('Wings 1'), findsOneWidget);
+      expect(find.text('See all 7'), findsOneWidget);
     });
 
     test('is quiet without access, and after the search was cleared', () async {
