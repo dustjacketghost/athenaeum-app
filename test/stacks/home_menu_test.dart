@@ -10,6 +10,7 @@ import 'package:absorb/stacks/book_dock/book_dock_screen.dart';
 import 'package:absorb/stacks/home/home_menu.dart';
 import 'package:absorb/stacks/home/home_menu_customize.dart';
 import 'package:absorb/stacks/home/home_menu_prefs.dart';
+import 'package:absorb/stacks/timeline/timeline_screen.dart';
 import 'package:absorb/widgets/home_customize_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,17 +49,20 @@ class _Library extends LibraryProvider {
 }
 
 class _Server {
-  _Server({this.permissions = const ['book_request_access', 'new_releases_access', 'book_dock_access'], this.waiting = 1, this.moving = 1});
+  _Server({this.permissions = const ['book_request_access', 'new_releases_access', 'book_dock_access'], this.waiting = 1, this.moving = 1, this.features = const []});
   final List<String> permissions;
   final int waiting;
   final int moving;
+  final List<String> features;
   final views = <String?>[];
 
   late final api = BookOrbitApiService(
-    baseUrl: 'http://orbit.test',
+    // What a server can do is remembered for each address.
+    baseUrl: 'http://orbit${features.length}.test',
     token: '',
     httpClient: MockClient((req) async {
       Object? answer;
+      if (req.url.path.endsWith('/app-info')) answer = {'features': features};
       if (req.url.path.endsWith('/auth/me')) answer = {'permissions': permissions};
       if (req.url.path.endsWith('/book-requests')) {
         final view = req.url.queryParameters['view'];
@@ -134,6 +138,7 @@ void main() {
           severalLibraries: true,
           canRequest: true,
           bookDock: true,
+          timeline: true,
           newReleases: true,
           achievements: achievements,
           downloads: downloads,
@@ -171,6 +176,17 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(tester.widget<BookRequestsScreen>(find.byType(BookRequestsScreen)).openList, isFalse);
+  });
+
+  testWidgets('Timeline opens its page, where the server has one', (tester) async {
+    await _openMenu(tester, _Server(), _Library(['Shelf']));
+    expect(_entry(HomeMenuEntry.timeline), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await _openMenu(tester, _Server(features: const ['reading-timeline']), _Library(['Shelf']));
+    await tester.tap(_entry(HomeMenuEntry.timeline));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(TimelineScreen), findsOneWidget);
   });
 
   testWidgets('Book Dock opens its page', (tester) async {

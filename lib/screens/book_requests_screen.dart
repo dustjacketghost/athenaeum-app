@@ -21,6 +21,7 @@ import '../stacks/requests/other_languages_notice.dart';
 import '../stacks/requests/request_format_policy.dart';
 import '../stacks/requests/request_isbns.dart';
 import '../stacks/requests/request_language_filter.dart';
+import '../stacks/requests/request_narrator.dart';
 import '../stacks/requests/stacks_request_row.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/book_detail_sheet.dart';
@@ -296,13 +297,15 @@ Widget _libraryPicker({
 /// Confirms a request for one or more [kinds]: the library each lands in when
 /// that's up to the user, and a note for whoever approves it. Null when
 /// dismissed.
-Future<({Map<String, int?> libraries, String note})?> showBookRequestSheet(
+Future<({Map<String, int?> libraries, String note, String? narrator})?> showBookRequestSheet(
   BuildContext context, {
   required String title,
   List<String> authors = const [],
   String? coverUrl,
   required List<String> kinds,
   required BookRequestSetup setup,
+  // Left out where one sheet asks for several books.
+  List<RequestRecording>? recordings,
 }) {
   final l = AppLocalizations.of(context)!;
   final access = setup.access;
@@ -313,7 +316,8 @@ Future<({Map<String, int?> libraries, String note})?> showBookRequestSheet(
   final noteCtrl = TextEditingController();
   final libraries = <String, int?>{for (final k in kinds) k: null};
   final pair = kinds.length > 1;
-  return showAppSheet<({Map<String, int?> libraries, String note})>(
+  String? narrator;
+  return showAppSheet<({Map<String, int?> libraries, String note, String? narrator})>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -323,7 +327,7 @@ Future<({Map<String, int?> libraries, String note})?> showBookRequestSheet(
         final tt = Theme.of(ctx).textTheme;
         return Padding(
           padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + MediaQuery.of(ctx).viewInsets.bottom),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               _cover(ctx, coverUrl, width: 56),
               const SizedBox(width: 14),
@@ -338,6 +342,10 @@ Future<({Map<String, int?> libraries, String note})?> showBookRequestSheet(
               ),
             ]),
             const SizedBox(height: 18),
+            if (recordings != null && access.narrators && kinds.contains('audiobook')) ...[
+              RequestNarratorPicker(recordings: recordings, onChanged: (v) => narrator = v),
+              const SizedBox(height: 14),
+            ],
             if (showLibrary)
               for (final k in kinds) ...[
                 _libraryPicker(
@@ -379,11 +387,11 @@ Future<({Map<String, int?> libraries, String note})?> showBookRequestSheet(
               child: FilledButton(
                 onPressed: kinds.any((k) => mustPick(k, libraries[k]))
                     ? null
-                    : () => Navigator.pop(ctx, (libraries: Map.of(libraries), note: noteCtrl.text)),
+                    : () => Navigator.pop(ctx, (libraries: Map.of(libraries), note: noteCtrl.text, narrator: narrator)),
                 child: Text(pair ? l.breqRequestBoth : l.breqRequest),
               ),
             ),
-          ]),
+          ])),
         );
       },
     ),
@@ -585,11 +593,13 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
   Future<void> _request(BookRequestWork work, String kind, {required bool join, int? targetBookId}) async {
     int? libraryId;
     String? note;
+    String? narrator;
     if (!join) {
       final choice = await _confirm(work, [kind]);
       if (choice == null || !mounted) return;
       libraryId = choice.libraries[kind];
       note = choice.note;
+      narrator = choice.narrator;
     }
     final l = AppLocalizations.of(context)!;
     final generation = _generation;
@@ -601,6 +611,7 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
       note: note,
       libraryId: libraryId,
       targetBookId: targetBookId,
+      narrator: narrator,
     ));
     if (!mounted) return;
     setState(() {
@@ -613,7 +624,7 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
       showOverlayToast(
         context,
         result.subscribed
-            ? l.breqJoined
+            ? joinedNarratorText(result, narrator) ?? l.breqJoined
             : targetBookId != null
                 ? l.breqJoinsOwned
                 : l.breqSubmitted,
@@ -629,7 +640,7 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
   /// libraries already, so there is nothing to choose.
   Future<void> _requestPair(BookRequestWork work, {bool join = false}) async {
     final choice = join
-        ? (libraries: const <String, int?>{}, note: '')
+        ? (libraries: const <String, int?>{}, note: '', narrator: null)
         : await _confirm(work, const ['ebook', 'audiobook']);
     if (choice == null || !mounted) return;
     final l = AppLocalizations.of(context)!;
@@ -641,6 +652,7 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
       note: choice.note,
       ebookLibraryId: choice.libraries['ebook'],
       audiobookLibraryId: choice.libraries['audiobook'],
+      narrator: choice.narrator,
     ));
     if (!mounted) return;
     setState(() {
@@ -656,11 +668,12 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
       final joined = [result.ebook.subscribed, result.audiobook.subscribed].where((s) => s).length;
       showOverlayToast(
         context,
-        joined == 2
-            ? l.breqJoinedBoth
-            : joined == 1
-                ? l.breqPairOneJoined
-                : l.breqPairSubmitted,
+        joinedNarratorText(result.audiobook, choice.narrator) ??
+            (joined == 2
+                ? l.breqJoinedBoth
+                : joined == 1
+                    ? l.breqPairOneJoined
+                    : l.breqPairSubmitted),
         icon: Icons.check_circle_outline_rounded,
       );
     } else {
@@ -685,7 +698,7 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
 
   void _openBook(int id) => showBookDetailSheet(context, '$id');
 
-  Future<({Map<String, int?> libraries, String note})?> _confirm(BookRequestWork work, List<String> kinds) =>
+  Future<({Map<String, int?> libraries, String note, String? narrator})?> _confirm(BookRequestWork work, List<String> kinds) =>
       showBookRequestSheet(
         context,
         title: work.title,
@@ -693,6 +706,7 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
         coverUrl: work.coverUrl,
         kinds: kinds,
         setup: (access: widget.access, libraries: widget.libraries, defaults: widget.defaults),
+        recordings: requestRecordings(work.records, providerLabel: _providerLabel),
       );
 
   @override
@@ -1734,6 +1748,7 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
             fact(l.breqFactRequestedOn,
                 r.createdAt == null ? null : DateFormat.yMMMd().add_jm().format(r.createdAt!)),
             fact(l.breqFactLibrary, r.targetLibraryName),
+            fact(l.narratorLabel, r.narrator),
             fact(l.seriesLabel, series),
             if (_seriesPopup && r.seriesName != null)
               Align(

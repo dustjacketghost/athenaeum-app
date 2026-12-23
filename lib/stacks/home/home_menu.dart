@@ -21,6 +21,7 @@ import '../book_dock/book_dock_waiting.dart';
 import '../book_dock/book_dock_waiting_builder.dart' show bookDockWaitingText;
 import '../layout/header_pill.dart';
 import '../releases/new_releases_hold.dart';
+import '../timeline/timeline_screen.dart';
 import '../year_review/year_review_screen.dart' show YearReviewScreen;
 import 'dashboard_view.dart' show DashboardSource, stacksHomeScope;
 import 'home_menu_prefs.dart';
@@ -32,13 +33,14 @@ class HomeMenuStatus extends ChangeNotifier {
   ApiService? _api;
   bool canRequest = false;
   bool newReleases = false;
+  bool timeline = false;
   bool achievements = true;
   int? openRequests;
 
   Future<void> follow(ApiService? api) async {
     if (identical(api, _api)) return;
     _api = api;
-    canRequest = newReleases = false;
+    canRequest = newReleases = timeline = false;
     achievements = true;
     openRequests = null;
     await _askAccess(api);
@@ -59,14 +61,16 @@ class HomeMenuStatus extends ChangeNotifier {
     if (api is! BookOrbitApiService) return;
     // Off by default in the menu, so mostly not worth a question.
     final wantsAchievements = HomeMenuPrefs.instance.visible.contains(HomeMenuEntry.achievements);
-    final (requests, releases, awards) = await (
+    final (requests, releases, hasTimeline, awards) = await (
       api.bookRequestAccess(),
       api.stacksNewReleasesAvailable(),
+      api.stacksTimelineAvailable(),
       wantsAchievements ? api.achievementsEnabled() : Future.value(null),
     ).wait;
     if (!identical(api, _api)) return;
     canRequest = requests.canRequest;
     newReleases = releases;
+    timeline = hasTimeline;
     achievements = awards != false;
     _changed();
     unawaited(BookDockWaiting.refresh(api));
@@ -93,6 +97,7 @@ List<HomeMenuEntry> homeMenuEntries({
   required bool severalLibraries,
   required bool canRequest,
   required bool bookDock,
+  required bool timeline,
   required bool newReleases,
   required bool achievements,
   required bool downloads,
@@ -103,6 +108,7 @@ List<HomeMenuEntry> homeMenuEntries({
           HomeMenuEntry.library => severalLibraries,
           HomeMenuEntry.bookRequests => canRequest && !offline,
           HomeMenuEntry.bookDock => bookDock && !offline,
+          HomeMenuEntry.timeline => timeline && !offline,
           HomeMenuEntry.newReleases => newReleases && !offline,
           HomeMenuEntry.pickForMe => website && !offline && !podcasts,
           HomeMenuEntry.downloads => downloads,
@@ -167,6 +173,8 @@ class _HomeMenuButtonState extends State<HomeMenuButton> {
             unawaited(BookRequestsScreen.open(context, openList: true));
           case HomeMenuEntry.bookDock:
             unawaited(BookDockScreen.open(context));
+          case HomeMenuEntry.timeline:
+            unawaited(TimelineScreen.open(context));
           case HomeMenuEntry.newReleases:
             StacksNewReleasesHold.open(context, api);
           case HomeMenuEntry.pickForMe:
@@ -259,6 +267,7 @@ class _HomeMenuCard extends StatelessWidget {
                       severalLibraries: libraries.length > 1,
                       canRequest: status.canRequest,
                       bookDock: BookDockWaiting.state.value.available,
+                      timeline: status.timeline,
                       newReleases: status.newReleases,
                       achievements: status.achievements,
                       downloads: !AppPlatform.lacksDownloads,

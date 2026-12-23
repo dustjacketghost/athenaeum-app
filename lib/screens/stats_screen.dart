@@ -37,7 +37,10 @@ import 'app_shell.dart';
 import 'year_review_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart' show BookOrbitApiService;
+import '../stacks/layout/section_order.dart';
 import '../stacks/notifications/header_bell.dart';
+import '../stacks/timeline/timeline_edits.dart';
+import '../stacks/timeline/timeline_stats_section.dart';
 import '../stacks/year_review/year_review_screen.dart' show YearReviewEntry;
 
 typedef _Split = ({double listening, double reading});
@@ -97,7 +100,7 @@ class _StatsScreenState extends State<StatsScreen>
   // Recent sessions stays out of the reorderable sections: it loads more as
   // you scroll, so anything placed under it would never be reachable.
   static const _defaultSectionOrder = [
-    'hero', 'goals', 'periods', 'activity', 'chart', 'heatmap', 'dayofweek', 'timeofday', 'top',
+    'hero', 'goals', 'periods', 'timeline', 'activity', 'chart', 'heatmap', 'dayofweek', 'timeofday', 'top',
     'finished', 'sources', 'habits', 'yearreview',
   ];
 
@@ -122,6 +125,7 @@ class _StatsScreenState extends State<StatsScreen>
         CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic);
     _scrollController.addListener(_onScroll);
     PlayerSettings.settingsChanged.addListener(_onSettingsChanged);
+    timelineEdits.addListener(_loadStats);
     _loadStats();
     _loadGoalSettings();
     SharedPreferences.getInstance().then((prefs) {
@@ -177,6 +181,7 @@ class _StatsScreenState extends State<StatsScreen>
   void dispose() {
     _scrollController.removeListener(_onScroll);
     PlayerSettings.settingsChanged.removeListener(_onSettingsChanged);
+    timelineEdits.removeListener(_loadStats);
     _scrollController.dispose();
     _animController.dispose();
     super.dispose();
@@ -667,6 +672,9 @@ class _StatsScreenState extends State<StatsScreen>
         ]),
         const SizedBox(height: 24),
       ],
+      'timeline': [
+        TimelineStatsSection(title: _sectionTitle(tt, cs, 'Timeline'), stats: _stats),
+      ],
       'activity': [
         _sectionTitle(tt, cs, l.statsActivity),
         const SizedBox(height: 10),
@@ -802,10 +810,7 @@ class _StatsScreenState extends State<StatsScreen>
       'yearreview': _yearReviewSection(cs, tt),
     };
 
-    final order = [
-      ..._statsOrder.where(sections.containsKey),
-      ..._defaultSectionOrder.where((id) => !_statsOrder.contains(id)),
-    ];
+    final order = mergeSectionOrder(_statsOrder, _defaultSectionOrder);
 
     return LayoutBuilder(
       builder: (context, constraints) {

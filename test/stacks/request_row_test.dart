@@ -3,9 +3,10 @@ import 'package:absorb/stacks/requests/stacks_request_row.dart';
 import 'package:absorb/stacks/site_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 BookRequest req(int id, {String kind = 'ebook', String status = 'approved', int? companion, String? tracking, bool auto = false,
-        String? released, int userId = 1}) =>
+        String? released, int userId = 1, String? narrator}) =>
     BookRequest({
       'id': id,
       'userId': userId,
@@ -17,6 +18,7 @@ BookRequest req(int id, {String kind = 'ebook', String status = 'approved', int?
       'trackingStatus': tracking,
       'trackingStatusAuto': auto,
       'publishedDate': released,
+      'narrator': narrator,
       'createdAt': '2026-12-01T10:00:00Z',
     });
 
@@ -46,6 +48,14 @@ void main() {
       [2, 1],
       [3],
     ]);
+  });
+
+  testWidgets('names the narrator asked for, and nobody when anyone will do', (tester) async {
+    await tester.pumpWidget(host(row([req(1), req(2, kind: 'audiobook', narrator: 'Theo Marlowe')])));
+    expect(find.text('Theo Marlowe'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.mic), findsOneWidget);
+    await tester.pumpWidget(host(row([req(2, kind: 'audiobook')])));
+    expect(find.byIcon(LucideIcons.mic), findsNothing);
   });
 
   test('shows the tracking status only while a request is waiting', () {

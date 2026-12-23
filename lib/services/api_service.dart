@@ -41,6 +41,7 @@ import 'android_auto_service.dart';
 import '../utils/server_url.dart';
 import '../utils/percent_escapes.dart';
 import '../stacks/filters/filter_rules.dart';
+import '../stacks/timeline/timeline_models.dart';
 import 'year_review.dart';
 
 part 'bookorbit_api_service.dart';
@@ -58,6 +59,7 @@ part 'stacks_account_settings_api.dart';
 part 'stacks_taxonomy_api.dart';
 part 'stacks_filters_api.dart';
 part 'stacks_book_dock_api.dart';
+part 'stacks_timeline_api.dart';
 
 /// Outcome of a local-session upsert. [serverTooOld] flags a 404/501 (the
 /// server predates /api/session/local) so the caller can fall back to the

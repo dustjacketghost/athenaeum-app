@@ -6,6 +6,7 @@ import '../services/api_service.dart';
 import '../services/book_requests.dart';
 import '../services/rmab_service.dart';
 import '../services/scoped_prefs.dart';
+import '../stacks/requests/request_narrator.dart';
 import 'overlay_toast.dart';
 import 'rmab_config_sheet.dart' show kRmabBaseUrlKey, kRmabApiTokenKey, loadRmabCustomHeaders;
 
@@ -44,18 +45,21 @@ Future<bool> requestAudibleBooks(
     coverUrl: cover.isEmpty ? null : cover,
     kinds: const ['audiobook'],
     setup: setup,
+    recordings: single == null ? null : _audibleRecording(single),
   );
   if (choice == null || !context.mounted) return false;
   var sent = 0;
   var joined = 0;
   var failed = 0;
   String? reason;
+  String? otherNarrator;
   for (final b in books) {
     final body = audibleBookRequestPayload(
       b.book,
       seriesName: b.seriesName,
       note: choice.note,
       libraryId: choice.libraries['audiobook'],
+      narrator: choice.narrator,
     );
     if (body == null) {
       failed++;
@@ -67,6 +71,7 @@ Future<bool> requestAudibleBooks(
       reason ??= result.error;
     } else if (result.subscribed) {
       joined++;
+      otherNarrator = joinedNarratorText(result, choice.narrator);
     } else {
       sent++;
     }
@@ -79,7 +84,7 @@ Future<bool> requestAudibleBooks(
     message = failed > 0
         ? (reason != null ? l.breqFailedReason(reason) : l.breqFailed)
         : joined > 0
-            ? l.breqJoined
+            ? otherNarrator ?? l.breqJoined
             : l.breqSubmitted;
   } else {
     final done = l.upcomingReleasesBulkRequestDone(sent + joined);
@@ -87,6 +92,22 @@ Future<bool> requestAudibleBooks(
   }
   showOverlayToast(context, message, icon: ok ? Icons.check_circle_outline_rounded : Icons.error_outline_rounded);
   return ok;
+}
+
+/// Athenaeum: the book's own recording, for who should read it.
+List<RequestRecording> _audibleRecording(Map<String, dynamic> book) {
+  final narrator = '${book['narrators'] ?? ''}'.split(',').first.trim();
+  final minutes = book['runtimeMinutes'];
+  return [
+    if (narrator.isNotEmpty)
+      requestRecording(
+        narrator: narrator,
+        seconds: minutes is num ? minutes.toInt() * 60 : null,
+        year: '${DateTime.tryParse('${book['releaseDate'] ?? ''}')?.year ?? ''}',
+        source: 'Audible',
+        coverUrl: '${book['coverUrl'] ?? ''}',
+      ),
+  ];
 }
 
 /// Asks ReadMeABook for each of [books], one after another, and says how
