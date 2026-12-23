@@ -201,6 +201,13 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   only go to the notification list, and the notification bell gives a short
   wiggle instead (still on e-ink or with reduced motion). The bell with its
   unread badge is `lib/stacks/notifications/notification_bell.dart`.
+- **Short messages drop in at the top** (2026-12-23). Absorb's toast sat over
+  the tab bar in a see-through box, in the overlay's fallback typewriter font.
+  Here `showOverlayToast`, `showOffer` and `LiveOverlayToast` keep their calls
+  (`lib/widgets/overlay_toast.dart`) but draw `lib/stacks/messages/top_message.dart`:
+  a pill in the color of a Settings row under the status bar, error-colored for
+  the problem icons, put away by a tap or a swipe up. The fork's own screens use
+  it too instead of snack bars. The iOS glass toast is still Absorb's.
 - **Notification inbox** (2026-12-22). The notification page
   (`server_notifications_screen.dart` keeps the list and the server calls) is
   drawn by `lib/stacks/notifications/notification_inbox.dart`: flat rows with

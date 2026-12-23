@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
+import '../../widgets/overlay_toast.dart';
 import '../rating/rating_default.dart';
 import 'request_languages.dart';
 
@@ -166,7 +167,7 @@ class _WebsiteSettingsScreenState extends State<WebsiteSettingsScreen> {
     _sharing = readingSharingLevels.containsKey(sharing) ? sharing : null;
   }
 
-  void _failedToast(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  void _failedToast(String message) => showOverlayToast(context, message, icon: Icons.error_outline_rounded);
 
   Future<void> _track(Future<void> save) {
     widget.saves?.add(save.then((_) {}, onError: (Object _) {}));

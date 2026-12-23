@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
+import '../../widgets/overlay_toast.dart';
 import '../site_icons.dart';
 import '../story/previously.dart' show FileRecapPlayer, RecapPlayer;
 import 'recap_voice.dart' show RecapVoiceInfo;
@@ -183,7 +184,7 @@ class _VoicePickerScreenState extends State<VoicePickerScreen> {
       debugPrint('[VoicePicker] save failed: $e');
       if (!mounted) return;
       setState(() => _saving = null);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Couldn't save the voice. Try again")));
+      showOverlayToast(context, "Couldn't save the voice. Try again", icon: Icons.error_outline_rounded);
     }
   }
 
@@ -220,7 +221,7 @@ class _VoicePickerScreenState extends State<VoicePickerScreen> {
       debugPrint('[VoicePicker] sample failed: $e');
       if (!mounted || mine != _sampleGeneration) return;
       done();
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Couldn't play a sample of that voice")));
+      showOverlayToast(context, "Couldn't play a sample of that voice", icon: Icons.error_outline_rounded);
     }
   }
 

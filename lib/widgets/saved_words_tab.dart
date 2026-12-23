@@ -72,7 +72,7 @@ class SavedWordsTab extends StatelessWidget {
     final navigator = Navigator.of(context, rootNavigator: true);
     await SavedWords.remove(word);
     showOffer(navigator, l.wordsRemoved(word.word),
-        action: l.jumpUndoAction, onTap: () => SavedWords.restore(word));
+        action: l.jumpUndoAction, icon: Icons.delete_outline_rounded, onTap: () => SavedWords.restore(word));
   }
 
   @override

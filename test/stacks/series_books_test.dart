@@ -189,11 +189,11 @@ void main() {
     await tester.tap(find.text('Request').first);
     await tester.pumpAndSettle();
     expect(find.text("Couldn't request that. Try again in a moment."), findsOneWidget);
-    ScaffoldMessenger.of(tester.element(find.byType(SeriesBooksPopup))).clearSnackBars();
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(seconds: 5));
     await tester.tap(find.text('Follow'));
     await tester.pumpAndSettle();
     expect(find.text("Couldn't change that. Try again in a moment."), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
   testWidgets('a slow older lookup does not undo a newer request', (tester) async {

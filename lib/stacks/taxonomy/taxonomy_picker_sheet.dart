@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/overlay_toast.dart';
 import 'genre_icons.dart';
 import 'taxonomy_lists.dart';
 import 'taxonomy_widgets.dart';
@@ -120,9 +121,7 @@ class _TaxonomyPickerSheetState extends State<TaxonomyPickerSheet> {
       _query = '';
     });
     if (saved == null) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('Could not save that change to your lists.')),
-      );
+      showOverlayToast(context, 'Could not save that change to your lists.', icon: Icons.error_outline_rounded);
       return;
     }
     widget.onChanged(_genres, _tags);

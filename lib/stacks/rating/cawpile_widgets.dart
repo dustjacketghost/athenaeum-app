@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/overlay_toast.dart';
 import '../site_icons.dart';
 import 'cawpile.dart';
 
@@ -427,11 +428,10 @@ class _CawpileEditorState extends State<CawpileEditor> {
   void _setVariant(String variant) => setState(() => _variant = variant);
 
   Future<void> _run(Future<bool> Function() call, {required bool close, required String failed}) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
     final navigator = Navigator.of(context);
     final ok = await call();
     if (!ok) {
-      messenger?.showSnackBar(SnackBar(content: Text(failed)));
+      showNavigatorOverlayToast(navigator, failed, icon: Icons.error_outline_rounded);
       return;
     }
     if (close && navigator.mounted) navigator.pop();
