@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../services/native_tab_bar.dart';
 import '../services/player_settings.dart';
+import '../stacks/messages/top_message.dart';
 import 'expressive.dart';
 import 'glass_look.dart';
 
@@ -116,6 +117,7 @@ void showOffer(
   String message, {
   required String action,
   required VoidCallback onTap,
+  IconData? icon,
 }) {
   final overlay = navigator?.overlay;
   final previous = _currentToast;
@@ -124,8 +126,9 @@ void showOffer(
   if (overlay == null) return;
   late OverlayEntry entry;
   entry = OverlayEntry(
-    builder: (_) => _Offer(
+    builder: (_) => TopMessage(
       message: message,
+      icon: icon,
       action: action,
       onTap: onTap,
       onDone: () {
@@ -178,7 +181,7 @@ void _insertFlutterToast(
 }) {
   late OverlayEntry entry;
   entry = OverlayEntry(
-    builder: (_) => _AnimatedToast(
+    builder: (_) => TopMessage(
       message: message,
       icon: icon,
       onTap: onTap,
@@ -267,252 +270,15 @@ class _LiveToast extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Positioned(
-      bottom: MediaQuery.of(context).viewInsets.bottom + 100,
-      left: 32,
-      right: 32,
-      child: Center(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: cs.surface.withValues(alpha: 0.7),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.25)),
-              ),
-              child: ValueListenableBuilder<({String message, IconData? icon})>(
-                valueListenable: value,
-                builder: (context, v, _) => Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (v.icon != null) ...[
-                      Icon(v.icon, size: 18, color: cs.onSurfaceVariant),
-                      const SizedBox(width: 8),
-                    ],
-                    Flexible(
-                      child: Text(
-                        v.message,
-                        style: TextStyle(
-                          color: cs.onSurface,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          decoration: TextDecoration.none,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+    return TopMessagePlace(
+      child: IgnorePointer(
+        child: ValueListenableBuilder<({String message, IconData? icon})>(
+          valueListenable: value,
+          builder: (context, v, _) => MessagePill(message: v.message, icon: v.icon),
         ),
       ),
     );
   }
-}
-
-class _AnimatedToast extends StatefulWidget {
-  final String message;
-  final IconData? icon;
-  final VoidCallback? onTap;
-  final VoidCallback onDone;
-
-  const _AnimatedToast(
-      {required this.message, this.icon, this.onTap, required this.onDone});
-
-  @override
-  State<_AnimatedToast> createState() => _AnimatedToastState();
-}
-
-class _AnimatedToastState extends State<_AnimatedToast>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      duration: const Duration(milliseconds: 250),
-      vsync: this,
-    )..forward();
-
-    Future.delayed(Duration(seconds: widget.onTap != null ? 6 : 2), () {
-      if (mounted) _controller.reverse().then((_) => widget.onDone());
-    });
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Positioned(
-      bottom: MediaQuery.of(context).viewInsets.bottom + 100,
-      left: 32,
-      right: 32,
-      child: FadeTransition(
-        opacity: _controller,
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0, 0.3),
-            end: Offset.zero,
-          ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut)),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: widget.onTap == null
-                    ? null
-                    : () {
-                        widget.onDone();
-                        widget.onTap!();
-                      },
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(24),
-                  child: BackdropFilter(
-                    filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: cs.surface.withValues(alpha: 0.7),
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                            color: cs.outlineVariant.withValues(alpha: 0.25)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (widget.icon != null) ...[
-                            Icon(widget.icon, size: 18, color: cs.onSurfaceVariant),
-                            const SizedBox(width: 8),
-                          ],
-                          Flexible(
-                            child: Text(
-                              widget.message,
-                              style: TextStyle(
-                                color: cs.onSurface,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                decoration: TextDecoration.none,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The pop-up behind [showOffer]. Springs in for Expressive, just appears on
-/// e-ink, and slides up like the other pop-ups otherwise.
-class _Offer extends StatefulWidget {
-  final String message;
-  final String action;
-  final VoidCallback onTap;
-  final VoidCallback onDone;
-
-  const _Offer({
-    required this.message,
-    required this.action,
-    required this.onTap,
-    required this.onDone,
-  });
-
-  @override
-  State<_Offer> createState() => _OfferState();
-}
-
-class _OfferState extends State<_Offer> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: Duration(milliseconds: expressiveNotifier.value ? 420 : 250),
-    reverseDuration: const Duration(milliseconds: 200),
-  );
-  late final Animation<double> _fade =
-      CurvedAnimation(parent: _controller, curve: const Interval(0, 0.5), reverseCurve: Curves.linear);
-  late final Animation<double> _scale = Tween(begin: 0.7, end: 1.0).animate(CurvedAnimation(
-      parent: _controller, curve: Curves.easeOutBack, reverseCurve: Curves.easeIn));
-  late final Animation<Offset> _slide = Tween(begin: const Offset(0, 0.4), end: Offset.zero).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut, reverseCurve: Curves.easeIn));
-  Timer? _timer;
-  bool _started = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
-    final still = PlayerSettings.einkMode || MediaQuery.disableAnimationsOf(context);
-    if (still) {
-      _controller.value = 1;
-    } else {
-      _controller.forward();
-    }
-    _timer = Timer(const Duration(seconds: 6), () {
-      if (still) {
-        widget.onDone();
-      } else {
-        _controller.reverse().then((_) => widget.onDone());
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Positioned(
-      bottom: MediaQuery.viewInsetsOf(context).bottom + 100,
-      left: 24,
-      right: 24,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: FadeTransition(
-            opacity: _fade,
-            child: _motion(
-              expressiveNotifier.value,
-              OfferPill(
-                message: widget.message,
-                action: widget.action,
-                onTap: () {
-                  widget.onDone();
-                  widget.onTap();
-                },
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _motion(bool expressive, Widget child) => expressive
-      ? ScaleTransition(scale: _scale, child: child)
-      : SlideTransition(position: _slide, child: child);
 }
 
 /// [message] with [action] as a button, drawn to match the look the app is

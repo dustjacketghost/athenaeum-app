@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
+import '../../widgets/overlay_toast.dart';
 import 'fork_permissions.dart';
 
 /// Reads and saves one person's monthly AI limit.
@@ -106,7 +107,7 @@ class _AiAllowanceSectionState extends State<AiAllowanceSection> {
     } catch (e) {
       debugPrint('[Stacks] saving AI limit for ${widget.userId}: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('The AI limit could not be saved.')));
+        showOverlayToast(context, 'The AI limit could not be saved.', icon: Icons.error_outline_rounded);
       }
     } finally {
       if (mounted) setState(() => _saving = false);

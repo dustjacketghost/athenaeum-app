@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/overlay_toast.dart';
 import '../releases/release_follow_button.dart' show releaseFollowsChanged;
 import '../site_icons.dart';
 import 'series_books.dart';
@@ -150,9 +151,8 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
     }
   }
 
-  void _toast(String text) {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
-  }
+  void _toast(String text, {bool failed = false}) =>
+      showOverlayToast(context, text, icon: failed ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded);
 
   Future<void> _request(List<String> keys) async {
     if (keys.isEmpty || _busy.isNotEmpty) return;
@@ -166,9 +166,12 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
         final title = _result?.books.where((b) => b.key == outcome.requested.first).firstOrNull?.title ?? '';
         _toast('Requested $title');
       } else if (outcome.requested.isNotEmpty) {
-        _toast('Requested ${outcome.requested.length} books');
+        final failed = outcome.failed.length;
+        _toast("Requested ${outcome.requested.length} books${failed > 0 ? ", $failed couldn't be requested" : ''}",
+            failed: failed > 0);
+      } else if (outcome.failed.isNotEmpty) {
+        _toast("${outcome.failed.length} couldn't be requested", failed: true);
       }
-      if (outcome.failed.isNotEmpty) _toast("${outcome.failed.length} couldn't be requested");
       if (outcome.requested.isNotEmpty) {
         _loadGen++;
         setState(() => _result = _result?.withRequested(outcome.requested.toSet()));
@@ -176,7 +179,7 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
       await _load();
     } catch (e) {
       debugPrint('[Stacks] series request: $e');
-      if (mounted) _toast("Couldn't request that. Try again in a moment.");
+      if (mounted) _toast("Couldn't request that. Try again in a moment.", failed: true);
     } finally {
       if (mounted) setState(() => _busy.clear());
     }
@@ -198,7 +201,7 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
       releaseFollowsChanged.value++;
     } catch (e) {
       debugPrint('[Stacks] series follow toggle: $e');
-      if (mounted) _toast("Couldn't change that. Try again in a moment.");
+      if (mounted) _toast("Couldn't change that. Try again in a moment.", failed: true);
     } finally {
       if (mounted) setState(() => _followBusy = false);
     }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../widgets/overlay_toast.dart';
 import '../site_icons.dart';
 import 'cawpile.dart';
 import 'cawpile_widgets.dart';
@@ -184,7 +185,7 @@ class _PersonalRatingEditorState extends State<PersonalRatingEditor> {
     final message = _c.error;
     if (message != null) {
       _c.error = null;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+      showOverlayToast(context, message, icon: Icons.error_outline_rounded);
     }
     if (mounted) setState(() {});
   }

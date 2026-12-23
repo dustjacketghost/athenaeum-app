@@ -154,6 +154,7 @@ class JumpUndo {
       navigator,
       l.jumpUndoMessage,
       action: l.jumpUndoAction,
+      icon: Icons.bookmark_added_rounded,
       onTap: next.goBack,
     );
   }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
+import '../../widgets/overlay_toast.dart';
 import '../account_prefs.dart';
 import '../site_icons.dart';
 import 'new_releases.dart';
@@ -89,11 +90,8 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
     }
   }
 
-  void _toast(String text, {SnackBarAction? action}) {
-    final m = ScaffoldMessenger.of(context);
-    m.hideCurrentSnackBar();
-    m.showSnackBar(SnackBar(content: Text(text), action: action));
-  }
+  void _toast(String text, {bool failed = false}) =>
+      showOverlayToast(context, text, icon: failed ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded);
 
   void _replace(NewRelease item, NewRelease? next) {
     final o = _overview;
@@ -125,7 +123,7 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
       _replace(item, item.withState('requested'));
       _toast(formats.length > 1 ? 'Requested ${item.title} in both formats' : 'Requested ${item.title}');
     } catch (e) {
-      if (mounted) _toast("Couldn't request ${item.title}");
+      if (mounted) _toast("Couldn't request ${item.title}", failed: true);
     } finally {
       if (mounted) setState(() => _busy.remove(item.id));
     }
@@ -137,10 +135,11 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
     try {
       await widget.client.setHidden(item.id, hidden);
       if (!mounted || !hidden) return;
-      _toast('Hid ${item.title}', action: SnackBarAction(label: 'Undo', onPressed: () => _undoHide(before)));
+      showOffer(Navigator.of(context), 'Hid ${item.title}',
+          action: 'Undo', icon: Icons.visibility_off_rounded, onTap: () => _undoHide(before));
     } catch (e) {
       if (!mounted) return;
-      _toast(hidden ? "Couldn't hide ${item.title}" : "Couldn't show ${item.title} again");
+      _toast(hidden ? "Couldn't hide ${item.title}" : "Couldn't show ${item.title} again", failed: true);
       unawaited(_load());
     }
   }
@@ -159,7 +158,7 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
       _toast('Unfollowed ${follow.name}');
       unawaited(_load());
     } catch (e) {
-      if (mounted) _toast("Couldn't unfollow ${follow.name}");
+      if (mounted) _toast("Couldn't unfollow ${follow.name}", failed: true);
     }
   }
 
@@ -181,7 +180,7 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
       }
       if (mounted) unawaited(_load());
     } catch (e) {
-      if (mounted) _toast("Couldn't follow all ${noun == 'author' ? 'authors' : 'series'}");
+      if (mounted) _toast("Couldn't follow all ${noun == 'author' ? 'authors' : 'series'}", failed: true);
     } finally {
       if (mounted) setState(() => _followingAll = null);
     }
@@ -703,7 +702,7 @@ class _ReleaseSettingsSheetState extends State<_ReleaseSettingsSheet> {
       widget.onSaved(res);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Couldn't save that setting")));
+        showOverlayToast(context, "Couldn't save that setting", icon: Icons.error_outline_rounded);
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -842,11 +841,11 @@ class _FollowingTabState extends State<_FollowingTab> with AutomaticKeepAliveCli
         _items.removeWhere((i) => i.id == f.id);
         _total = _total > 0 ? _total - 1 : 0;
       });
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Unfollowed ${f.name}')));
+      showOverlayToast(context, 'Unfollowed ${f.name}', icon: Icons.check_circle_outline_rounded);
       unawaited(widget.onChanged());
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Couldn't unfollow ${f.name}")));
+        showOverlayToast(context, "Couldn't unfollow ${f.name}", icon: Icons.error_outline_rounded);
       }
     }
   }

@@ -5,6 +5,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/bookorbit_admin.dart';
 import '../../widgets/bookorbit_pickers.dart' show BoSection;
+import '../../widgets/overlay_toast.dart';
 import 'ai_allowance_section.dart' show formatAiDollars, parseAiDollars;
 
 /// Reads and saves the server's AI settings (website Settings > AI).
@@ -108,7 +109,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
       debugPrint('[Stacks] AI settings $what: $e');
       if (!mounted) return;
       final reason = e is BookOrbitAdminError && e.message != null ? '$failed ${e.message}' : failed;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(reason)));
+      showOverlayToast(context, reason, icon: Icons.error_outline_rounded);
     } finally {
       if (mounted) setState(() => _busy = null);
     }
