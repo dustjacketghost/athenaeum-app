@@ -28,7 +28,7 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   On phones, Home's row is the greeting, search (opens Library with its search
   box ready), a menu and the bell. The menu (`lib/stacks/home/home_menu.dart`)
   drops down with Library (with more than one), Book Requests (with a + to
-  start one), Book Dock (with the number waiting), New Releases, Pick for Me and Downloads, and can also hold
+  start one), Book Dock (with the number waiting), Timeline, New Releases, Pick for Me and Downloads, and can also hold
   Bookmarks, Achievements, Year in Review and Go Offline. Customize Home's Menu
   tab orders and hides them (`home_menu_prefs.dart`, kept per account). The
   offline icon shows on Home only while something is off. The hooks are in
@@ -428,6 +428,23 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   notification. The Library's search adds an "In Book Dock" part. The
   `book-dock` library routes in `bookorbit_api_service.dart` stay, since the
   file details sheet uses them; only the libraries list leaves it out.
+- **Timeline** (2026-12-23). The website's Timeline in the app
+  (`lib/stacks/timeline/`, `lib/services/stacks_timeline_api.dart`): every
+  reading day with its sittings, and a month of covers that opens from the bar
+  on top. A sitting opens with its parts and can be moved, corrected, deleted
+  or used to narrow the list to its book; sessions can be added by hand. It
+  opens from the Home menu and from its section on Stats
+  (`timeline_stats_section.dart`), and shows only when the server lists the
+  `reading-timeline` feature. The list is laid out from
+  `/reading-timeline/calendar` and loads its days 14 at a time, by their place
+  in that calendar. Clock times are in the account's time zone, which needs the
+  `timezone` package. A section added to Stats later now goes after the one it
+  follows, not to the end of a saved order (`lib/stacks/layout/section_order.dart`).
+- **Narrator on audiobook requests** (2026-12-23). The request sheet has a
+  Narrator line on servers with `book-request-narrator`
+  (`lib/stacks/requests/request_narrator.dart`). It stays on Any narrator
+  until opened, and then lists the recordings the search found. The narrator
+  shows on the request and in its details.
 
 ## Installing on a phone
 

@@ -89,12 +89,16 @@ class BookRequestAccess {
   /// longer takes comic requests (BookOrbit 3.4).
   final bool pairs;
 
+  /// An audiobook request can name who should read it.
+  final bool narrators;
+
   const BookRequestAccess({
     this.canRequest = false,
     this.canManage = false,
     this.autoApprove = false,
     this.selfFulfill = false,
     this.pairs = false,
+    this.narrators = false,
   });
 
   List<String> get mediaKinds => pairs ? bookRequestPairMediaKinds : bookRequestMediaKinds;
@@ -144,6 +148,8 @@ class BookRequest {
         for (final a in (raw['authors'] as List? ?? const []))
           if ('$a'.trim().isNotEmpty) '$a'.trim(),
       ];
+  /// Who should read the audiobook; null for anyone.
+  String? get narrator => _text(raw['narrator']);
   String? get seriesName => _text(raw['seriesName']);
   num? get seriesIndex => raw['seriesIndex'] as num?;
   String? get isbn => _text(raw['isbn13']) ?? _text(raw['isbn10']);
@@ -408,6 +414,7 @@ Map<String, dynamic> bookRequestPayload(
   String? note,
   int? libraryId,
   int? targetBookId,
+  String? narrator,
 }) {
   final best = work.best;
   final series = best.series.isEmpty ? null : best.series.first;
@@ -441,6 +448,7 @@ Map<String, dynamic> bookRequestPayload(
     ],
     if (_clip(note, 2000) != null) 'note': _clip(note, 2000),
     'targetLibraryId': ?libraryId,
+    if (mediaKind == 'audiobook') 'narrator': ?_clip(narrator, 255),
     // Joins a book that already has the other format. Only servers that take
     // pairs know this field.
     'targetBookId': ?targetBookId,
@@ -455,6 +463,7 @@ Map<String, dynamic> bookRequestPairPayload(
   String? note,
   int? ebookLibraryId,
   int? audiobookLibraryId,
+  String? narrator,
 }) {
   final body = bookRequestPayload(work, 'ebook', providerLabel: providerLabel, note: note)
     ..remove('mediaKind')
@@ -462,7 +471,7 @@ Map<String, dynamic> bookRequestPairPayload(
   return {
     ...body,
     'ebook': {'targetLibraryId': ?ebookLibraryId},
-    'audiobook': {'targetLibraryId': ?audiobookLibraryId},
+    'audiobook': {'targetLibraryId': ?audiobookLibraryId, 'narrator': ?_clip(narrator, 255)},
   };
 }
 
@@ -486,6 +495,7 @@ Map<String, dynamic>? audibleBookRequestPayload(
   String? seriesName,
   String? note,
   int? libraryId,
+  String? narrator,
 }) {
   final title = _clip('${book['title'] ?? ''}', 500);
   if (title == null) return null;
@@ -514,6 +524,7 @@ Map<String, dynamic>? audibleBookRequestPayload(
     },
     'note': ?_clip(note, 2000),
     'targetLibraryId': ?libraryId,
+    'narrator': ?_clip(narrator, 255),
   };
 }
 

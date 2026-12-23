@@ -13,6 +13,7 @@ enum HomeMenuEntry {
   library('library', 'Library', Icons.auto_stories_rounded),
   bookRequests('book-requests', 'Book Requests', SiteIcons.bookPlus),
   bookDock('book-dock', 'Book Dock', LucideIcons.packageOpen),
+  timeline('timeline', 'Timeline', LucideIcons.calendarDays),
   newReleases('new-releases', 'New Releases', SiteIcons.calendarClock),
   pickForMe('pick-for-me', 'Pick for Me', LucideIcons.dices),
   downloads('downloads', 'Downloads', Icons.download_rounded),

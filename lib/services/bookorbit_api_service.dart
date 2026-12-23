@@ -3986,12 +3986,14 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   @override
   Future<BookRequestAccess> bookRequestAccess() async {
     if (!await _can('book_request_access') || !_showBookRequests) return BookRequestAccess.none;
+    final features = await _features();
     return BookRequestAccess(
       canRequest: true,
       canManage: _hasPermission('manage_book_requests'),
       autoApprove: _hasPermission('book_request_auto_approve'),
       selfFulfill: _hasPermission('book_request_self_fulfill'),
-      pairs: (await _features()).contains('book-request-pairs'),
+      pairs: features.contains('book-request-pairs'),
+      narrators: features.contains('book-request-narrator'),
     );
   }
 

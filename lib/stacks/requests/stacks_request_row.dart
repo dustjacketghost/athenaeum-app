@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../services/book_requests.dart';
 import '../site_icons.dart';
@@ -162,6 +163,21 @@ class StacksRequestRow extends StatelessWidget {
                   ],
                   Text(_pair ? 'Both formats' : (first.mediaKind == 'audiobook' ? 'Audiobook' : 'Ebook'), style: muted),
                 ]),
+                for (final h in halves)
+                  if (h.narrator case final narrator?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3, bottom: 1),
+                      child: Row(children: [
+                        Icon(LucideIcons.mic, size: 13, color: cs.primary, semanticLabel: 'Narrator'),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(narrator,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: tt.bodySmall?.copyWith(fontWeight: FontWeight.w600)),
+                        ),
+                      ]),
+                    ),
                 const SizedBox(height: 2),
                 Text(requester == null ? requested : '$requester · $requested',
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),

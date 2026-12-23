@@ -15,6 +15,7 @@ import '../stacks/account/website_settings_screen.dart';
 import '../stacks/book_dock/book_dock_screen.dart';
 import '../stacks/book_dock/book_dock_waiting_builder.dart';
 import '../stacks/brand/stacks_brand.dart';
+import '../stacks/layout/section_order.dart';
 import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
 import '../services/download_service.dart';
@@ -446,11 +447,11 @@ class SettingsScreenState extends State<SettingsScreen> {
   // Recent sessions is intentionally absent: it infinite-scrolls, so it is
   // pinned to the bottom of the stats page and can't be reordered or hidden.
   static const _statsSectionIds = [
-    'hero', 'goals', 'periods', 'activity', 'chart', 'heatmap', 'dayofweek', 'timeofday', 'top',
+    'hero', 'goals', 'periods', 'timeline', 'activity', 'chart', 'heatmap', 'dayofweek', 'timeofday', 'top',
     'finished', 'sources', 'habits', 'yearreview',
   ];
   // Only BookOrbit has the numbers behind these.
-  static const _bookOrbitStatsSections = {'timeofday', 'finished', 'sources', 'habits'};
+  static const _bookOrbitStatsSections = {'timeline', 'timeofday', 'finished', 'sources', 'habits'};
   int _streamingCacheSizeMb = 0;
   bool _localServerEnabled = false;
   String _localServerUrl = '';
@@ -1206,10 +1207,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       for (final id in _statsSectionIds)
         if (bookOrbit || !_bookOrbitStatsSections.contains(id)) id,
     ];
-    return [
-      ..._statsSectionOrder.where(ids.contains),
-      ...ids.where((id) => !_statsSectionOrder.contains(id)),
-    ];
+    return mergeSectionOrder(_statsSectionOrder, ids);
   }
 
   String _statsSectionLabel(AppLocalizations l, String id) {
@@ -1217,6 +1215,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       case 'hero': return l.statsTotalListeningTime;
       case 'goals': return l.statsGoalTitle;
       case 'periods': return l.statsSectionTimePeriods;
+      case 'timeline': return 'Timeline';
       case 'activity': return l.statsActivity;
       case 'chart': return l.statsChartTitle;
       case 'heatmap': return l.statsChartHeatmap;
@@ -1236,6 +1235,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       case 'hero': return Icons.headphones_rounded;
       case 'goals': return Icons.flag_rounded;
       case 'periods': return Icons.date_range_rounded;
+      case 'timeline': return LucideIcons.calendarDays;
       case 'activity': return Icons.local_fire_department_rounded;
       case 'chart': return Icons.bar_chart_rounded;
       case 'heatmap': return Icons.calendar_view_month_rounded;
