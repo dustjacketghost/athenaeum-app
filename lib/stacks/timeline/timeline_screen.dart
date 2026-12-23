@@ -66,11 +66,13 @@ class _TimelineScreenState extends State<TimelineScreen> {
       _timeline = TimelineController(api)
         ..load(TimelineFilters(bookId: _onlyBook?.id))
         ..addListener(_onData);
+      timelineEdits.addListener(_onEdited);
     }
   }
 
   @override
   void dispose() {
+    timelineEdits.removeListener(_onEdited);
     _typing?.cancel();
     _timeline?.dispose();
     _scroll.dispose();
@@ -135,12 +137,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
     final day = _topDay.value ?? days.lastOrNull?.day ?? _timeline!.calendar?.today;
     if (day == null) return;
     _selected = day;
-    _showMonth(day.substring(0, 7));
-  }
-
-  void _showMonth(String month) {
-    _month = month;
-    _timeline!.needMonth(month);
+    _month = day.substring(0, 7);
   }
 
   /// To the month beside this one, on its last day with something on it.
@@ -148,7 +145,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
     final month = addMonths(_month!, months);
     if (!_canShow(month)) return;
     setState(() {
-      _showMonth(month);
+      _month = month;
       _selected = _timeline!.calendar!.days.where((d) => d.day.startsWith(month)).lastOrNull?.day;
     });
   }
@@ -227,7 +224,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
   Future<void> _add() async {
     final timeline = _timeline;
     if (timeline?.calendar == null) return;
-    final saved = await showAddSession(
+    await showAddSession(
       context,
       api: timeline!.api,
       clock: _clock(context),
@@ -235,13 +232,9 @@ class _TimelineScreenState extends State<TimelineScreen> {
       book: _onlyBook,
       day: _month == null ? null : _selected,
     );
-    if (saved) _onEdited();
   }
 
-  void _onEdited() {
-    timelineEdits.value++;
-    unawaited(_refresh());
-  }
+  void _onEdited() => unawaited(_refresh());
 
   Future<void> _refresh() async {
     final answered = await _timeline?.refresh() ?? true;
@@ -261,7 +254,6 @@ class _TimelineScreenState extends State<TimelineScreen> {
       clock: _clock(context),
       day: day,
       today: timeline.calendar?.today ?? day,
-      onChanged: _onEdited,
       onOnlyBook: timeline.filters.bookId != null || book == null ? null : () => _narrowTo(book),
     );
   }
@@ -534,6 +526,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
   Widget _calendar(BuildContext context) {
     final month = _month!;
     final selected = _selected;
+    _timeline!.needMonth(month);
     return GestureDetector(
       onHorizontalDragEnd: (drag) {
         final speed = drag.primaryVelocity ?? 0;

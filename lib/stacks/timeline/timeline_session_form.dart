@@ -7,12 +7,13 @@ import '../../widgets/overlay_toast.dart';
 import '../dates.dart';
 import 'session_draft.dart';
 import 'timeline_book_picker.dart';
+import 'timeline_edits.dart';
 import 'timeline_models.dart';
 import 'timeline_time.dart';
 import 'timeline_widgets.dart';
 
-/// Adds a session by hand. True once it is saved.
-Future<bool> showAddSession(
+/// Adds a session by hand. [timelineEdits] tells once it is saved.
+Future<void> showAddSession(
   BuildContext context, {
   required BookOrbitApiService api,
   required TimelineClock clock,
@@ -21,8 +22,8 @@ Future<bool> showAddSession(
   String? day,
 }) => _show(context, _SessionForm(api: api, clock: clock, recent: recent, book: book, day: day));
 
-/// Changes one recorded session. True once it is saved.
-Future<bool> showEditSession(
+/// Changes one recorded session. [timelineEdits] tells once it is saved.
+Future<void> showEditSession(
   BuildContext context, {
   required BookOrbitApiService api,
   required TimelineClock clock,
@@ -31,15 +32,13 @@ Future<bool> showEditSession(
   required bool listening,
 }) => _show(context, _SessionForm(api: api, clock: clock, book: book, session: session, listening: listening));
 
-Future<bool> _show(BuildContext context, Widget form) async =>
-    await showAppSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => form,
-    ) ??
-    false;
+Future<void> _show(BuildContext context, Widget form) => showAppSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  builder: (_) => form,
+);
 
 /// A sheet with a title, fields, why it couldn't be saved, and one button.
 class SessionSheetFrame extends StatelessWidget {
@@ -301,7 +300,7 @@ class _SessionFormState extends State<_SessionForm> {
     if (problem != null) return setState(() => _error = problem);
     final session = widget.session;
     final changes = _draft.changes;
-    if (session != null && changes.isEmpty) return Navigator.pop(context, false);
+    if (session != null && changes.isEmpty) return Navigator.pop(context);
     setState(() {
       _busy = true;
       _error = null;
@@ -314,6 +313,7 @@ class _SessionFormState extends State<_SessionForm> {
             endProgress: _draft.endProgress,
           )
         : await widget.api.stacksEditSession(book!.id, session.id, changes);
+    if (failed == null) timelineEdits.value++;
     if (!mounted) return;
     if (failed != null) {
       return setState(() {
@@ -322,7 +322,7 @@ class _SessionFormState extends State<_SessionForm> {
       });
     }
     showOverlayToast(context, session == null ? 'Session added' : 'Session changed', icon: Icons.check_rounded);
-    Navigator.pop(context, true);
+    Navigator.pop(context);
   }
 
   @override
@@ -330,7 +330,7 @@ class _SessionFormState extends State<_SessionForm> {
     final cs = Theme.of(context).colorScheme;
     final adding = widget.session == null;
     final ends = _draft.endedAt;
-    final otherDay = widget.clock.dayOf(ends) != dayKey(_draft.start);
+    final otherDay = ends != null && widget.clock.dayOf(ends) != dayKey(_draft.start);
     Widget number(
       TextEditingController c,
       String label,
@@ -363,7 +363,9 @@ class _SessionFormState extends State<_SessionForm> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Ends ${otherDay ? '${shortDay(widget.clock.dayOf(ends))}, ' : ''}${widget.clock.time(ends)}',
+                ends == null
+                    ? ''
+                    : 'Ends ${otherDay ? '${shortDay(widget.clock.dayOf(ends))}, ' : ''}${widget.clock.time(ends)}',
                 style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
               ),
             ),

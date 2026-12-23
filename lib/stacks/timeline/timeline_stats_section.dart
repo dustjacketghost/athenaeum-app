@@ -41,7 +41,14 @@ class _TimelineStatsSectionState extends State<TimelineStatsSection> {
   @override
   void initState() {
     super.initState();
+    timelineEdits.addListener(_load);
     _load();
+  }
+
+  @override
+  void dispose() {
+    timelineEdits.removeListener(_load);
+    super.dispose();
   }
 
   @override
@@ -139,7 +146,6 @@ class _TimelineStatsSectionState extends State<TimelineStatsSection> {
                 clock: clock,
                 day: day,
                 today: today,
-                onChanged: () => timelineEdits.value++,
                 onOnlyBook: () => TimelineScreen.open(context, book: books[sitting.bookId]),
               ),
             ),

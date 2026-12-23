@@ -87,12 +87,17 @@ class SessionDraft {
 
   DateTime get startedAt => _moved ? clock.instant(start) : original!.startedAt;
 
-  DateTime get endedAt {
+  bool get _badLength {
+    final minutes = totalMinutes;
+    return _resized && (minutes == null || minutes < 1 || minutes > maxMinutes);
+  }
+
+  /// Null while the time typed can't be a session's.
+  DateTime? get endedAt {
+    if (_badLength) return null;
     final session = original;
     return startedAt.add(
-      session == null || _resized
-          ? Duration(minutes: totalMinutes ?? 0)
-          : session.endedAt.difference(session.startedAt),
+      session == null || _resized ? Duration(minutes: totalMinutes!) : session.endedAt.difference(session.startedAt),
     );
   }
 
@@ -133,10 +138,7 @@ class SessionDraft {
 
   String? get error {
     if (_moved && startedAt.isAfter(_now())) return 'A session cannot start in the future.';
-    final minutes = totalMinutes;
-    if (_resized && (minutes == null || minutes < 1 || minutes > maxMinutes)) {
-      return 'Time spent must be between 1 minute and 24 hours.';
-    }
+    if (_badLength) return 'Time spent must be between 1 minute and 24 hours.';
     final place = endProgress;
     if (!_progressChanged || place == null || (place >= 0 && place <= 100)) return null;
     return inPages ? 'The page must be between 0 and the number of pages.' : 'Progress must be between 0 and 100.';

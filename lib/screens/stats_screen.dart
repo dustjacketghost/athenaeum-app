@@ -125,7 +125,7 @@ class _StatsScreenState extends State<StatsScreen>
         CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic);
     _scrollController.addListener(_onScroll);
     PlayerSettings.settingsChanged.addListener(_onSettingsChanged);
-    timelineEdits.addListener(_loadStats);
+    timelineEdits.addListener(_onTimelineEdit);
     _loadStats();
     _loadGoalSettings();
     SharedPreferences.getInstance().then((prefs) {
@@ -181,7 +181,7 @@ class _StatsScreenState extends State<StatsScreen>
   void dispose() {
     _scrollController.removeListener(_onScroll);
     PlayerSettings.settingsChanged.removeListener(_onSettingsChanged);
-    timelineEdits.removeListener(_loadStats);
+    timelineEdits.removeListener(_onTimelineEdit);
     _scrollController.dispose();
     _animController.dispose();
     super.dispose();
@@ -255,6 +255,16 @@ class _StatsScreenState extends State<StatsScreen>
       SharedPreferences.getInstance().then((prefs) => prefs.setString(_kReviewPeriod, span.period.name));
     }
     _loadReview(span);
+  }
+
+  void _onTimelineEdit() {
+    setState(() {
+      _yirGeneration++;
+      _yirKept.clear();
+      _yirLoadedSpan = null;
+      _yirLoading = false;
+    });
+    _loadStats();
   }
 
   Future<void> _loadReview(ReviewSpan span) async {
@@ -513,13 +523,14 @@ class _StatsScreenState extends State<StatsScreen>
     final sessionsData =
         await api.getListeningSessions(page: 0, itemsPerPage: _sessionsPerPage);
     if (!mounted || !isActiveAccount()) return;
+    final answered = sessionsData?['sessions'] is List;
     final sessions = sessionsData?['sessions'] as List<dynamic>? ?? [];
-    if (sessions.isNotEmpty) {
+    if (answered) {
       prefs.setString(sessionsCacheKey, jsonEncode(sessions));
     }
     if (mounted) {
       setState(() {
-        if (sessions.isNotEmpty) _sessions = sessions;
+        if (answered) _sessions = sessions;
         _sessionsPage = 0;
         _hasMoreSessions = sessions.length >= _sessionsPerPage;
         _isLoadingMoreSessions = false;

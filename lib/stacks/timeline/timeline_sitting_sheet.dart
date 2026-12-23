@@ -6,6 +6,7 @@ import '../../widgets/adaptive_modal.dart';
 import '../../widgets/book_detail_sheet.dart' show showBookDetailSheet;
 import '../../widgets/overlay_toast.dart';
 import 'timeline_day_card.dart' show TimelineHighlights;
+import 'timeline_edits.dart';
 import 'timeline_models.dart';
 import 'timeline_session_form.dart';
 import 'timeline_time.dart';
@@ -13,7 +14,7 @@ import 'timeline_widgets.dart';
 
 /// What a sitting was made of, and what can be done about it.
 ///
-/// [onChanged] runs after its sessions changed, [onOnlyBook] narrows the
+/// [timelineEdits] tells when its sessions changed. [onOnlyBook] narrows the
 /// Timeline to its book and is left out where that is already so.
 Future<void> showTimelineSitting(
   BuildContext context, {
@@ -23,7 +24,6 @@ Future<void> showTimelineSitting(
   required TimelineClock clock,
   required String day,
   required String today,
-  required VoidCallback onChanged,
   VoidCallback? onOnlyBook,
 }) => showAppSheet<void>(
   context: context,
@@ -38,7 +38,6 @@ Future<void> showTimelineSitting(
     day: day,
     today: today,
     page: context,
-    onChanged: onChanged,
     onOnlyBook: onOnlyBook,
   ),
 );
@@ -53,7 +52,6 @@ class _SittingSheet extends StatelessWidget {
 
   /// The page the sheet opened from, for what opens once it closed.
   final BuildContext page;
-  final VoidCallback onChanged;
   final VoidCallback? onOnlyBook;
   const _SittingSheet({
     required this.api,
@@ -63,14 +61,13 @@ class _SittingSheet extends StatelessWidget {
     required this.day,
     required this.today,
     required this.page,
-    required this.onChanged,
     required this.onOnlyBook,
   });
 
   /// Closes this sheet and opens the next one from the page behind it.
-  Future<void> _then(BuildContext context, Future<bool> Function(BuildContext page) next) async {
+  Future<void> _then(BuildContext context, Future<void> Function(BuildContext page) next) async {
     Navigator.pop(context);
-    if (page.mounted && await next(page)) onChanged();
+    if (page.mounted) await next(page);
   }
 
   @override
@@ -279,21 +276,19 @@ String timelineStory(TimelineMilestone m) {
   return 'Started ${shortDay(start)}${days == null ? '' : ', ${plural(days, 'day')}'}';
 }
 
-Future<bool> _showMove(
+Future<void> _showMove(
   BuildContext context,
   BookOrbitApiService api,
   TimelineSitting sitting,
   TimelineBook book,
   TimelineClock clock,
-) async =>
-    await showAppSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => _MoveSheet(api: api, sitting: sitting, book: book, clock: clock),
-    ) ??
-    false;
+) => showAppSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  builder: (_) => _MoveSheet(api: api, sitting: sitting, book: book, clock: clock),
+);
 
 class _MoveSheet extends StatefulWidget {
   final BookOrbitApiService api;
@@ -317,7 +312,7 @@ class _MoveSheetState extends State<_MoveSheet> {
   String? _error;
 
   Future<void> _move() async {
-    if (_to == _shown) return Navigator.pop(context, false);
+    if (_to == _shown) return Navigator.pop(context);
     final target = widget.clock.instant(_to);
     // Every part keeps its distance to the first, so the last one decides
     // whether this reaches into the future.
@@ -332,6 +327,7 @@ class _MoveSheetState extends State<_MoveSheet> {
     final failed = await widget.api.stacksMoveSessions(widget.book.id, [
       for (final s in widget.sitting.sessions) s.id,
     ], target);
+    if (failed == null) timelineEdits.value++;
     if (!mounted) return;
     if (failed != null) {
       return setState(() {
@@ -340,7 +336,7 @@ class _MoveSheetState extends State<_MoveSheet> {
       });
     }
     showOverlayToast(context, 'Sitting moved', icon: Icons.check_rounded);
-    Navigator.pop(context, true);
+    Navigator.pop(context);
   }
 
   @override
@@ -379,22 +375,20 @@ class _MoveSheetState extends State<_MoveSheet> {
 Widget _facts(BuildContext context, String text) =>
     Text(text, style: TextStyle(fontSize: 13, height: 1.45, color: Theme.of(context).colorScheme.onSurfaceVariant));
 
-Future<bool> _showDelete(
+Future<void> _showDelete(
   BuildContext context,
   BookOrbitApiService api,
   TimelineSitting sitting,
   TimelineBook book,
   TimelineClock clock,
   String today,
-) async =>
-    await showAppSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => _DeleteSheet(api: api, sitting: sitting, book: book, clock: clock, today: today),
-    ) ??
-    false;
+) => showAppSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  builder: (_) => _DeleteSheet(api: api, sitting: sitting, book: book, clock: clock, today: today),
+);
 
 class _DeleteSheet extends StatefulWidget {
   final BookOrbitApiService api;
@@ -426,6 +420,7 @@ class _DeleteSheetState extends State<_DeleteSheet> {
     final failed = await widget.api.stacksDeleteSessions(widget.book.id, [
       for (final s in widget.sitting.sessions) s.id,
     ]);
+    if (failed == null) timelineEdits.value++;
     if (!mounted) return;
     if (failed != null) {
       return setState(() {
@@ -434,7 +429,7 @@ class _DeleteSheetState extends State<_DeleteSheet> {
       });
     }
     showOverlayToast(context, 'Sitting deleted', icon: Icons.check_rounded);
-    Navigator.pop(context, true);
+    Navigator.pop(context);
   }
 
   @override

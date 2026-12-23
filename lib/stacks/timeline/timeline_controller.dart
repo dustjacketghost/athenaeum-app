@@ -97,6 +97,10 @@ class TimelineController extends ChangeNotifier {
   }
 
   final _asked = <int>{};
+  final _onTheWay = <int>{};
+
+  /// While the calendar is read, its pages can still change places.
+  bool _readingCalendar = false;
   final _failedPages = <int>{};
   int _generation = 0;
   bool _gone = false;
@@ -129,6 +133,7 @@ class TimelineController extends ChangeNotifier {
     _filters = wanted;
     loading = true;
     failed = false;
+    _readingCalendar = true;
     _changed();
     try {
       final (cal, first) = await (
@@ -141,6 +146,7 @@ class TimelineController extends ChangeNotifier {
       fullDays.clear();
       books.clear();
       _asked.clear();
+      _onTheWay.clear();
       _failedPages.clear();
       _keep(first.days, first.books);
       if (_daysOfPage(0).every((d) => days.containsKey(d.day))) _asked.add(0);
@@ -152,7 +158,7 @@ class TimelineController extends ChangeNotifier {
       rows = const [];
       failed = true;
     }
-    loading = false;
+    loading = _readingCalendar = false;
     _changed();
   }
 
@@ -165,24 +171,31 @@ class TimelineController extends ChangeNotifier {
     }
     final generation = ++_generation;
     final shown = [..._asked];
+    // Their answers no longer count.
+    final cutShort = [..._onTheWay];
+    _onTheWay.clear();
+    _readingCalendar = true;
     try {
       final cal = await api.stacksTimelineCalendar(_filters);
       if (generation != _generation) return true;
       _useCalendar(cal);
+      days.removeWhere((day, _) => !has(day));
+      fullDays.removeWhere((day, _) => !has(day));
     } catch (e) {
       debugPrint('[Stacks] timeline refresh: $e');
       if (generation != _generation) return true;
-      loading = false;
+      _asked.removeAll(cutShort);
+      _readingCalendar = false;
       _changed();
       return false;
     }
-    loading = false;
+    _readingCalendar = false;
     _asked.clear();
     _failedPages.clear();
     _changed();
     await Future.wait([
       for (final page in shown) _loadPage(page),
-      for (final day in fullDays.keys.toList()) loadFullDay(day),
+      for (final day in fullDays.keys.toList()) loadFullDay(day, again: true),
     ]);
     return true;
   }
@@ -207,6 +220,7 @@ class TimelineController extends ChangeNotifier {
 
   /// Asks for a day that came into view, with the days around it.
   void need(String day) {
+    if (_readingCalendar) return;
     final page = (_indexOf[day] ?? -pageDays) ~/ pageDays;
     if (page >= 0 && !_failedPages.contains(page)) unawaited(_loadPage(page));
   }
@@ -226,6 +240,7 @@ class TimelineController extends ChangeNotifier {
     final generation = _generation;
     final wanted = {for (final d in _daysOfPage(page)) d.day};
     if (wanted.isEmpty) return;
+    _onTheWay.add(page);
     final last = wanted.last;
     var cursor = page == 0 ? null : _ordered[page * pageDays - 1].day;
     try {
@@ -246,15 +261,17 @@ class TimelineController extends ChangeNotifier {
       _asked.remove(page);
       _failedPages.add(page);
     }
+    _onTheWay.remove(page);
     _changed();
   }
 
-  /// False when the server didn't answer.
-  Future<bool> loadFullDay(String day) async {
+  /// False when the server didn't answer. Reading an open day [again] leaves
+  /// it folded if it was folded meanwhile.
+  Future<bool> loadFullDay(String day, {bool again = false}) async {
     final generation = _generation;
     try {
       final res = await api.stacksTimelineDay(_filters, day);
-      if (generation != _generation) return true;
+      if (generation != _generation || (again && !fullDays.containsKey(day))) return true;
       for (final b in res.books) {
         books[b.id] = b;
       }

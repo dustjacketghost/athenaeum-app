@@ -1066,6 +1066,8 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
       });
   }
 
+  BookRequest? _companionOf(BookRequest r) => _items.where((o) => o.id == r.companionRequestId).firstOrNull;
+
   String? get _myId => context.read<AuthProvider>().userId;
 
   /// Fetches again. [quiet] keeps what's on screen until the answer is in.
@@ -1748,7 +1750,7 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
             fact(l.breqFactRequestedOn,
                 r.createdAt == null ? null : DateFormat.yMMMd().add_jm().format(r.createdAt!)),
             fact(l.breqFactLibrary, r.targetLibraryName),
-            fact(l.narratorLabel, r.narrator),
+            fact(l.narratorLabel, r.narrator ?? _companionOf(r)?.narrator),
             fact(l.seriesLabel, series),
             if (_seriesPopup && r.seriesName != null)
               Align(

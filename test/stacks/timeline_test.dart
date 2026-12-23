@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:absorb/l10n/app_localizations.dart';
@@ -125,6 +126,9 @@ class TimelineServer {
   List<String> features;
   bool down = false;
   int perAnswer = 31;
+
+  /// Requests ending like this wait for their go, once each.
+  final holds = <String, Completer<void>>{};
   final sent = <({String method, String path, Map<String, String> query, Object? body})>[];
   TimelineServer(
     Iterable<Map<String, dynamic>> days, {
@@ -137,7 +141,11 @@ class TimelineServer {
   late final api = BookOrbitApiService(
     baseUrl: 'http://orbit${features.length}.test',
     token: '',
-    httpClient: MockClient((req) async => _answer(req)),
+    httpClient: MockClient((req) async {
+      final held = holds.keys.where(req.url.path.endsWith).firstOrNull;
+      if (held != null) await holds.remove(held)!.future;
+      return _answer(req);
+    }),
   );
 
   List<Map<String, String>> asked(String end) => [
@@ -405,6 +413,7 @@ void main() {
       expect((edit()..start = DateTime(2026, 12, 23, 13)).error, contains('future'));
       expect((edit()..minutes = '0').error, contains('Time spent'));
       expect((edit()..hours = '25').error, contains('Time spent'));
+      expect((edit()..hours = '2400000000').endedAt, isNull);
       expect((edit()..minutes = 'x').error, contains('Time spent'));
       expect((edit()..percent = '101').error, contains('Progress'));
       expect(
@@ -480,6 +489,70 @@ void main() {
       await Future.wait([timeline.load(const TimelineFilters(bookId: 2)), timeline.refresh()]);
       expect(timeline.loading, isFalse);
       expect(timeline.days.keys, ['2026-12-22']);
+      timeline.dispose();
+    });
+
+    test('a page cut short by a refresh that fails can be asked for again', () async {
+      final server = busyServer();
+      final timeline = TimelineController(server.api);
+      await timeline.load();
+      final far = timeline.rows.whereType<TimelineDayRow>().last.day.day;
+      final page = server.holds['/days'] = Completer<void>();
+      timeline.need(far);
+      server.down = true;
+      expect(await timeline.refresh(), isFalse);
+      server.down = false;
+      page.complete();
+      await pumpEventQueue();
+      expect(timeline.days.containsKey(far), isFalse);
+      timeline.need(far);
+      await pumpEventQueue();
+      expect(timeline.days.containsKey(far), isTrue);
+      timeline.dispose();
+    });
+
+    test('nothing is asked by the old calendar while a new filter loads', () async {
+      final server = busyServer();
+      final timeline = TimelineController(server.api);
+      await timeline.load();
+      final calendar = server.holds['/calendar'] = Completer<void>();
+      final loaded = timeline.load(const TimelineFilters(bookId: 1));
+      await pumpEventQueue();
+      final before = server.sent.length;
+      timeline.need(timeline.rows.whereType<TimelineDayRow>().last.day.day);
+      await pumpEventQueue();
+      expect(server.sent.length, before);
+      calendar.complete();
+      await loaded;
+      timeline.dispose();
+    });
+
+    test('a day that emptied loses its cover', () async {
+      final server = busyServer();
+      final timeline = TimelineController(server.api);
+      await timeline.load();
+      final gone = timeline.days.keys.first;
+      server.days.remove(gone);
+      await timeline.refresh();
+      expect(timeline.days.containsKey(gone), isFalse);
+      timeline.dispose();
+    });
+
+    test('a day folded during a refresh stays folded', () async {
+      final server = busyServer();
+      final timeline = TimelineController(server.api);
+      await timeline.load();
+      final day = timeline.days.keys.first;
+      server.full = {day: server.days[day]!};
+      await timeline.loadFullDay(day);
+      expect(timeline.fullDays.containsKey(day), isTrue);
+      final again = server.holds['/days/$day'] = Completer<void>();
+      final refreshed = timeline.refresh();
+      await pumpEventQueue();
+      timeline.foldDay(day);
+      again.complete();
+      await refreshed;
+      expect(timeline.fullDays, isEmpty);
       timeline.dispose();
     });
 
@@ -595,6 +668,46 @@ void main() {
       expect(find.text('29 to 41%'), findsNothing);
       expect(timelineEdits.value, edits + 1);
       await settleToast(tester);
+    });
+
+    testWidgets('a delete that lands after its sheet was closed still counts', (tester) async {
+      final server = busyServer();
+      await show(tester, server, const TimelineScreen());
+      final edits = timelineEdits.value;
+      await tester.tap(find.text('29 to 41%'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      final answer = server.holds['/sessions/delete'] = Completer<void>();
+      server.days['2026-12-22'] = timelineDay('2026-12-22', [(server.days['2026-12-22']!['sittings'] as List).first]);
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pump();
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.text('Delete sitting?'), findsNothing);
+      expect(timelineEdits.value, edits);
+      answer.complete();
+      await tester.pumpAndSettle();
+      expect(timelineEdits.value, edits + 1);
+      expect(find.text('29 to 41%'), findsNothing);
+    });
+
+    testWidgets('trying again in the calendar brings the day', (tester) async {
+      final server = busyServer();
+      await show(tester, server, const TimelineScreen());
+      server.down = true;
+      await tester.tap(find.textContaining('December 2026').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.chevron_left_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('Try again'), findsOneWidget);
+      server.down = false;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('Try again'), findsNothing);
+      expect(find.byType(TimelineSittingRow), findsWidgets);
     });
 
     testWidgets('moving starts from the time it has', (tester) async {
