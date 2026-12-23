@@ -5,7 +5,7 @@ import 'personal_rating.dart';
 import 'personal_rating_card.dart';
 
 /// CAWPILE as the website has it: seven scores from 1 to 10, averaged to one
-/// decimal and banded into 1 to 5 stars.
+/// decimal and halved into 0.5 to 5 stars.
 const cawpileSlots = ['c', 'a', 'w', 'p', 'i', 'l', 'e'];
 const cawpileVariants = ['fiction', 'nonfiction'];
 
@@ -108,15 +108,10 @@ double cawpileScore(Map<String, int> scores) {
   return (sum * 10 / cawpileSlots.length).round() / 10;
 }
 
-/// The stars a score gives, from 1 to 5, with the website's bands.
-int cawpileStars(double score) {
-  final tenths = (score * 10).round();
-  if (tenths >= 90) return 5;
-  if (tenths >= 70) return 4;
-  if (tenths >= 46) return 3;
-  if (tenths >= 23) return 2;
-  return 1;
-}
+/// The stars a score gives, from 0.5 to 5: the score rounded to a whole number,
+/// then halved. The same rule as the website's `cawpileStars`, which the server
+/// saves by; when the two differ, a fresh rating looks changed by hand.
+double cawpileStars(double score) => ((score * 10).round().clamp(10, 100) + 5) ~/ 10 / 2;
 
 /// One decimal, and a plain `10` for a perfect ten.
 String formatCawpileScore(double score) => score >= 10 ? '10' : score.toStringAsFixed(1);
@@ -147,7 +142,7 @@ class CawpileRating {
     );
   }
 
-  int get stars => cawpileStars(score);
+  double get stars => cawpileStars(score);
 
   /// Stars set by hand after scoring keep the scores and win, so the mismatch
   /// is worked out from the stars shown. No stars counts too.

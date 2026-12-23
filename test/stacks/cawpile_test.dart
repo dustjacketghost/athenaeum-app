@@ -54,7 +54,7 @@ class FakeCawpile implements CawpileClient {
     if (fail) throw Exception('nope');
     final score = cawpileScore(scores);
     stored = {'variant': variant, 'scores': scores, 'score': score};
-    stars.stored = cawpileStars(score).toDouble();
+    stars.stored = cawpileStars(score);
     return _book;
   }
 
@@ -111,16 +111,16 @@ Future<void> scoreAll(WidgetTester tester, Map<String, int> scores) async {
 
 void main() {
   group('scores', () {
-    test('average to one decimal and band into stars like the website', () {
+    test('average to one decimal and halve into stars like the website', () {
       expect(cawpileScore(sample), 6.3);
       expect(cawpileStars(6.3), 3);
-      expect(cawpileStars(9.0), 5);
-      expect(cawpileStars(8.9), 4);
-      expect(cawpileStars(7.0), 4);
-      expect(cawpileStars(4.6), 3);
-      expect(cawpileStars(4.5), 2);
-      expect(cawpileStars(2.3), 2);
-      expect(cawpileStars(1.0), 1);
+      expect(cawpileStars(10), 5);
+      expect(cawpileStars(9.0), 4.5);
+      expect(cawpileStars(7.0), 3.5);
+      expect(cawpileStars(5.6), 3);
+      expect(cawpileStars(4.6), 2.5);
+      expect(cawpileStars(4.4), 2);
+      expect(cawpileStars(1.0), 0.5);
       for (final variant in cawpileVariants) {
         for (final slot in cawpileSlots) {
           expect(cawpileSlotNames[variant]![slot], isNotNull);
@@ -177,6 +177,28 @@ void main() {
       expect(rating.shown, 3);
       expect(cawpile.changedByHand, isFalse);
       expect(fake.calls.single, 'save fiction ${jsonEncode(sample)}');
+      rating.dispose();
+    });
+
+    test('a score that gives half stars is not taken for a change by hand', () async {
+      final fake = FakeCawpile(FakeRating('ten'));
+      final (rating, cawpile) = await controllers(fake);
+      const scores = {'c': 4, 'a': 7, 'w': 4, 'p': 4, 'i': 3, 'l': 7, 'e': 3};
+      expect(await cawpile.save('fiction', scores), isTrue);
+      expect(cawpile.saved!.score, 4.6);
+      expect(rating.shown, 2.5);
+      expect(cawpile.changedByHand, isFalse);
+      rating.dispose();
+    });
+
+    test('whole stars saved under the old rule can be matched', () async {
+      const scores = {'c': 4, 'a': 7, 'w': 4, 'p': 4, 'i': 3, 'l': 7, 'e': 3};
+      final fake = FakeCawpile(FakeRating('ten', 3), stored: {'variant': 'fiction', 'scores': scores, 'score': 4.6});
+      final (rating, cawpile) = await controllers(fake);
+      expect(cawpile.changedByHand, isTrue);
+      expect(await cawpile.match(), isTrue);
+      expect(rating.shown, 2.5);
+      expect(cawpile.changedByHand, isFalse);
       rating.dispose();
     });
 
