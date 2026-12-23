@@ -74,6 +74,33 @@ void main() {
     expect(find.byType(MessagePill), findsNothing);
   });
 
+  testWidgets('Undo still counts while the message is leaving', (tester) async {
+    await open(tester);
+    var undone = 0;
+    showOffer(Navigator.of(page), 'Moved your spot', action: 'Undo', onTap: () => undone++);
+    await tester.pump();
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(undone, 1);
+    expect(find.byType(MessagePill), findsNothing);
+  });
+
+  testWidgets('an action waits for a screen reader', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await open(tester);
+    showOffer(Navigator.of(page), 'Moved your spot', action: 'Undo', onTap: () {});
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 30));
+    expect(find.text('Undo'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MessagePill), findsNothing);
+  });
+
   testWidgets('swiping up puts it away without running its action', (tester) async {
     await open(tester);
     var opened = 0;

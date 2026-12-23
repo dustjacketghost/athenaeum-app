@@ -61,15 +61,21 @@ class _TopMessageState extends State<TopMessage> with SingleTickerProviderStateM
       .animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic, reverseCurve: Curves.easeIn));
   Timer? _timer;
   bool _still = false;
+  bool _started = false;
   bool _leaving = false;
+  bool _acted = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _still = PlayerSettings.einkMode || MediaQuery.disableAnimationsOf(context);
-    if (_timer != null) return;
+    if (_started) return;
+    _started = true;
     _still ? _controller.value = 1 : _controller.forward();
-    _timer = Timer(TopMessage.showFor(widget.message, canTap: widget.onTap != null), _leave);
+    final canTap = widget.onTap != null;
+    // A screen reader's user needs as long as it takes to reach the action.
+    if (canTap && MediaQuery.accessibleNavigationOf(context)) return;
+    _timer = Timer(TopMessage.showFor(widget.message, canTap: canTap), _leave);
   }
 
   @override
@@ -92,8 +98,9 @@ class _TopMessageState extends State<TopMessage> with SingleTickerProviderStateM
   void _tapped() {
     final onTap = widget.onTap;
     if (onTap == null) return _leave();
-    if (_leaving) return;
-    _leaving = true;
+    // Still counts while it is on its way out.
+    if (_acted) return;
+    _acted = _leaving = true;
     widget.onDone();
     onTap();
   }
@@ -112,6 +119,7 @@ class _TopMessageState extends State<TopMessage> with SingleTickerProviderStateM
           child: Semantics(
             liveRegion: true,
             button: widget.onTap != null,
+            onDismiss: _leave,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _tapped,
