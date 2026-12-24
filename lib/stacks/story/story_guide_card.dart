@@ -19,6 +19,20 @@ class StoryGuideSource {
   const StoryGuideSource(this.bookId, {this.title, this.linked = false});
 }
 
+/// Why the card couldn't ask about a guide, or null when the server has no
+/// story guides to ask about.
+String? storyGuideLoadError(Object e) {
+  if (e is! StacksApiException) return "Couldn't reach the server.";
+  if (e.status == 404) return null;
+  final body = e.body;
+  if (body is Map && body['errorCode'] == 'API_KEY_ROUTE_FORBIDDEN') {
+    return "This app is signed in with an API key, and those can't use story guides. "
+        'Sign in with your username and password instead.';
+  }
+  final message = (e.message ?? '').trim();
+  return message.isEmpty ? 'The server answered with error ${e.status}.' : message;
+}
+
 /// Dawson's Stacks: a book's story guide on its page. Shows a ready guide to
 /// everyone, and lets someone who may build guides build, follow and steer one.
 class StoryGuideCard extends StatefulWidget {
@@ -39,6 +53,11 @@ class _StoryGuideCardState extends State<StoryGuideCard> {
   StoryGuideStatus? _status;
   StoryGuideAction? _pending;
   String? _error;
+
+  /// Why the first ask failed. Said on the card, since a card that only hides
+  /// reads as a book with no story guide.
+  String? _loadError;
+  bool _loading = false;
   Timer? _poll;
 
   @override
@@ -55,6 +74,7 @@ class _StoryGuideCardState extends State<StoryGuideCard> {
       setState(() {
         _source = null;
         _status = null;
+        _loadError = null;
       });
       _load();
     }
@@ -66,10 +86,16 @@ class _StoryGuideCardState extends State<StoryGuideCard> {
     super.dispose();
   }
 
+  void _retryLoad() {
+    setState(() => _loading = true);
+    _load();
+  }
+
   Future<void> _load() async {
+    final bookId = widget.bookId;
     try {
-      final own = StoryGuideStatus.fromJson(await widget.client.guideStatus(widget.bookId));
-      var source = StoryGuideSource(widget.bookId);
+      final own = StoryGuideStatus.fromJson(await widget.client.guideStatus(bookId));
+      var source = StoryGuideSource(bookId);
       var status = own;
       if (own.fileId == null) {
         final linked = await _linkedEbook();
@@ -78,15 +104,22 @@ class _StoryGuideCardState extends State<StoryGuideCard> {
           status = StoryGuideStatus.fromJson(await widget.client.guideStatus(linked.bookId));
         }
       }
-      if (!mounted) return;
+      if (!mounted || bookId != widget.bookId) return;
       setState(() {
         _source = source;
         _status = status.fileId == null ? null : status;
         _error = null;
+        _loadError = null;
+        _loading = false;
       });
       _schedule();
     } catch (e) {
-      debugPrint('[Stacks] story guide status failed for ${widget.bookId}: $e');
+      debugPrint('[Stacks] story guide status failed for $bookId: $e');
+      if (!mounted || bookId != widget.bookId) return;
+      setState(() {
+        _loadError = storyGuideLoadError(e);
+        _loading = false;
+      });
     }
   }
 
@@ -241,7 +274,8 @@ class _StoryGuideCardState extends State<StoryGuideCard> {
   @override
   Widget build(BuildContext context) {
     final presentation = storyGuidePresentation(_status);
-    if (presentation.isEmpty) return const SizedBox.shrink();
+    final loadError = _loadError;
+    if (presentation.isEmpty && loadError == null) return const SizedBox.shrink();
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final source = _source;
@@ -284,6 +318,19 @@ class _StoryGuideCardState extends State<StoryGuideCard> {
               source.title == null ? 'From your ebook edition' : 'From your ebook edition of ${source.title}',
               style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
+          ),
+        if (loadError != null)
+          Padding(
+            padding: const EdgeInsets.only(right: 8, top: 4),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(loadError, style: tt.bodyMedium?.copyWith(height: 1.4)),
+              const SizedBox(height: 10),
+              FilledButton.tonal(
+                key: const ValueKey('story-guide-retry'),
+                onPressed: _loading ? null : _retryLoad,
+                child: const Text('Try again'),
+              ),
+            ]),
           ),
         for (final row in presentation.rows) Padding(padding: const EdgeInsets.only(right: 8, top: 4), child: _row(row, cs, tt)),
         if (_error != null)

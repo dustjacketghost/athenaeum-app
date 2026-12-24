@@ -25,6 +25,8 @@ class _SignedIn extends AuthProvider {
   ApiService? get apiService => api;
   @override
   bool get isBookOrbit => true;
+  @override
+  bool get bookOrbitMayScanScenes => true;
 }
 
 class _Online extends LibraryProvider {
@@ -118,6 +120,7 @@ final _answers = <String, Object>{
     },
     'job': null,
   },
+  '/api/v1/books/42/scene-skip': {'state': 'none', 'fileId': 11, 'matchesRule': true},
 };
 
 Future<void> openBook(WidgetTester tester,
@@ -206,6 +209,9 @@ void main() {
     expect(reading, findsOneWidget);
     expect(tester.getTopLeft(reading).dy, greaterThan(tester.getTopLeft(guide).dy));
     expect(tester.getTopLeft(guide).dy, greaterThan(tester.getTopLeft(recap).dy));
+    final scenes = find.byKey(const ValueKey('scene-scan-card'));
+    expect(tester.getTopLeft(scenes).dy, greaterThan(tester.getTopLeft(guide).dy));
+    expect(tester.getTopLeft(reading).dy, greaterThan(tester.getTopLeft(scenes).dy));
     expect(find.text('High Water'), findsNothing);
 
     await tester.ensureVisible(find.byKey(const ValueKey('book-tab-chapters')));
@@ -225,6 +231,7 @@ void main() {
     await settle(tester);
     expect(find.text('Lantern House'), findsOneWidget);
     expect(find.text('High Water'), findsNothing);
+    expect(scenes, findsNothing);
 
     await close(tester);
     BookPageLayoutPrefs.reset();
@@ -256,6 +263,10 @@ void main() {
     final recap = find.textContaining('Saltmarsh Tales').last;
     expect(top(recap), greaterThan(top(toolbar)));
     expect(top(find.byKey(const ValueKey('book-tab-overview'))), greaterThan(top(recap)));
+    // Scene skip sits right under the story guide on Overview, not on Details.
+    final scenes = find.byKey(const ValueKey('scene-scan-card'));
+    expect(top(scenes), greaterThan(top(find.text('Story guide'))));
+    expect(top(find.text('YOUR READING')), greaterThan(top(scenes)));
 
     await tester.tap(find.byKey(const ValueKey('book-tab-chapters')));
     await settle(tester);
@@ -269,6 +280,7 @@ void main() {
     await settle(tester);
     await tester.ensureVisible(find.text('Lantern House', skipOffstage: false));
     expect(find.text('Lantern House'), findsOneWidget);
+    expect(scenes, findsNothing);
 
     await close(tester);
   });
