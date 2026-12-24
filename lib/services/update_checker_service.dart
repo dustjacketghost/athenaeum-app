@@ -13,6 +13,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'audio_player_service.dart';
 import 'update_policy.dart';
+import '../stacks/updates/update_download.dart';
 import '../utils/app_platform.dart';
 
 class UpdateInfo {
@@ -284,13 +285,15 @@ class UpdateInstallResult {
 /// On Windows the release's installer is run without its wizard and the app
 /// closes so it can be replaced; the installer opens it again when done.
 class UpdateInstaller {
-  static http.Client? _activeClient;
+  static UpdateDownload? _active;
 
   static Future<UpdateInstallResult> downloadAndInstall(
     UpdateInfo info, {
     required void Function(int received, int total) onProgress,
   }) async {
-    if (AppPlatform.isWindows) return _installOnWindows(info, onProgress);
+    _active?.cancel();
+    final download = _active = UpdateDownload();
+    if (AppPlatform.isWindows) return _installOnWindows(info, download, onProgress);
     if (!AppPlatform.isAndroid) {
       return const UpdateInstallResult(UpdateInstallStatus.launchFailed, 'Not supported here');
     }
@@ -302,8 +305,8 @@ class UpdateInstaller {
 
     final File file;
     try {
-      file = await _download(info, onProgress);
-    } on _CancelledException {
+      file = await _download(info, download, onProgress);
+    } on UpdateDownloadCancelled {
       return const UpdateInstallResult(UpdateInstallStatus.cancelled);
     } catch (e) {
       debugPrint('[UpdateInstaller] Download failed: $e');
@@ -320,6 +323,7 @@ class UpdateInstaller {
 
   static Future<UpdateInstallResult> _installOnWindows(
     UpdateInfo info,
+    UpdateDownload download,
     void Function(int, int) onProgress,
   ) async {
     // The file gets run, so it has to be one of this repo's release files
@@ -331,7 +335,7 @@ class UpdateInstaller {
     final File file;
     try {
       await _clearOldInstallers();
-      file = await _download(info, onProgress);
+      file = await _download(info, download, onProgress);
       final problem = await _mismatch(file, info);
       if (problem != null) {
         debugPrint('[UpdateInstaller] $problem');
@@ -340,7 +344,8 @@ class UpdateInstaller {
         } catch (_) {}
         return UpdateInstallResult(UpdateInstallStatus.downloadFailed, problem);
       }
-    } on _CancelledException {
+      if (download.cancelled) return const UpdateInstallResult(UpdateInstallStatus.cancelled);
+    } on UpdateDownloadCancelled {
       return const UpdateInstallResult(UpdateInstallStatus.cancelled);
     } catch (e) {
       debugPrint('[UpdateInstaller] Download failed: $e');
@@ -354,6 +359,7 @@ class UpdateInstaller {
     } catch (e) {
       debugPrint('[UpdateInstaller] Pause before update failed: $e');
     }
+    if (download.cancelled) return const UpdateInstallResult(UpdateInstallStatus.cancelled);
 
     try {
       // /SILENT shows only the installer's progress window. /relaunch=1 is
@@ -414,52 +420,19 @@ class UpdateInstaller {
 
   /// Cancel an in-flight download started by [downloadAndInstall].
   static void cancel() {
-    _activeClient?.close();
-    _activeClient = null;
+    _active?.cancel();
+    _active = null;
   }
 
   static Future<File> _download(
     UpdateInfo info,
+    UpdateDownload download,
     void Function(int, int) onProgress,
   ) async {
     final dir = await getTemporaryDirectory();
-    final filename = Uri.parse(info.downloadUrl).pathSegments.last;
-    final file = File('${dir.path}/$filename');
-    if (await file.exists()) await file.delete();
-
-    final client = http.Client();
-    _activeClient = client;
-    try {
-      final request = http.Request('GET', Uri.parse(info.downloadUrl));
-      final response = await client.send(request);
-      if (response.statusCode != 200) {
-        throw HttpException('HTTP ${response.statusCode}');
-      }
-      final total = response.contentLength ?? 0;
-      var received = 0;
-      final sink = file.openWrite();
-      try {
-        await for (final chunk in response.stream) {
-          if (_activeClient != client) {
-            await sink.close();
-            throw const _CancelledException();
-          }
-          sink.add(chunk);
-          received += chunk.length;
-          onProgress(received, total);
-        }
-        await sink.flush();
-      } finally {
-        await sink.close();
-      }
-      return file;
-    } finally {
-      if (_activeClient == client) _activeClient = null;
-      client.close();
-    }
+    final url = Uri.parse(info.downloadUrl);
+    final file = File('${dir.path}/${url.pathSegments.last}');
+    await download.fetch(url, file, onProgress);
+    return file;
   }
-}
-
-class _CancelledException implements Exception {
-  const _CancelledException();
 }
