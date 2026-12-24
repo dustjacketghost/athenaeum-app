@@ -8,6 +8,7 @@ import 'scoped_prefs.dart';
 import '../stacks/releases/background_check_default.dart';
 import '../utils/app_platform.dart';
 import '../widgets/card_button_config.dart';
+import '../widgets/reduce_motion.dart';
 
 typedef QueueModeSnapshot = ({
   String bookMode,
@@ -279,6 +280,12 @@ class PlayerSettings {
   static Future<void> setAutoSeriesDownloadDefault(bool value) =>
       _set('autoSeriesDownloadDefault', value);
 
+  /// The same for podcasts: playing an episode switches its show on.
+  static Future<bool> getAutoShowDownloadDefault() =>
+      _get('autoShowDownloadDefault', false);
+  static Future<void> setAutoShowDownloadDefault(bool value) =>
+      _set('autoShowDownloadDefault', value);
+
   /// Bookmark sort: 'newest' (default) or 'position'
   static Future<String> getBookmarkSort() => _get('bookmarkSort', 'newest');
   static Future<void> setBookmarkSort(String value) =>
@@ -323,7 +330,8 @@ class PlayerSettings {
   /// Live transcript overlay: line font size and how many lines may wrap.
   static Future<double> getLyricsFontSize() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getDouble('lyricsFontSize') ?? 16;
+    final size = prefs.get('lyricsFontSize');
+    return size is num ? size.toDouble() : 16;
   }
   static Future<void> setLyricsFontSize(double value) async {
     final prefs = await SharedPreferences.getInstance();
@@ -472,24 +480,16 @@ class PlayerSettings {
   static Future<void> setMaterialExpressive(bool value) =>
       _set('materialExpressive', value, notify: true);
 
-  /// The look is one of four: Classic (glow pages), Expressive (Tonal pages),
-  /// Flat, and E-ink over any of them. The page style is kept in step with
-  /// the Expressive switch here, so settings saved before there was one
-  /// choice, or brought over from another device, land on one of them.
+  /// The button style and the background (Glow, Tonal or Plain) are picked
+  /// apart, so any pair is kept. Settings saved with both Plain and Tonal on,
+  /// or brought over from another device, land on Plain, which is what shows.
   static Future<void> settleLook() async {
     if (AppPlatform.isTv) return;
-    final expressive = await getMaterialExpressive();
     final tonal = await getTonalBackground();
     final flat = await getFlatBackground();
-    if (expressive && (!tonal || flat)) {
-      await setTonalBackground(true);
-      await setFlatBackground(false);
-    }
-    // Tonal strength stands in for Soft and True cover in the Expressive look.
-    if (expressive && !await getTrueCoverColors()) await setTrueCoverColors(true);
-    if (!expressive && tonal) {
-      await setTonalBackground(false);
-    }
+    if (tonal && flat) await setTonalBackground(false);
+    // Tonal strength stands in for Soft and True cover on the Tonal background.
+    if (tonal && !flat && !await getTrueCoverColors()) await setTrueCoverColors(true);
   }
 
   // Background new-episode notification checks, in minutes (0 = off).
@@ -1570,10 +1570,18 @@ class PlayerSettings {
     await _set('haptics', value);
   }
 
-  static Future<bool> getSnappyTransitions() =>
-      _get('snappyTransitions', false);
-  static Future<void> setSnappyTransitions(bool value) =>
-      _set('snappyTransitions', value);
+  /// The Animations setting. Older builds kept an on/off switch under
+  /// 'snappyTransitions', which still gets written so they read Off right.
+  static Future<MotionLevel> getMotionLevel() async {
+    final saved = await _get('motionLevel', '');
+    if (saved.isNotEmpty) return MotionLevel.fromName(saved);
+    return await _get('snappyTransitions', false) ? MotionLevel.off : MotionLevel.normal;
+  }
+
+  static Future<void> setMotionLevel(MotionLevel level) async {
+    await _set('motionLevel', level.name);
+    await _set('snappyTransitions', level == MotionLevel.off);
+  }
 
   static Future<bool> getClassicWording() => _get('classicWording', true);
   static Future<void> setClassicWording(bool value) =>
@@ -1762,9 +1770,41 @@ class PlayerSettings {
     return result;
   }
 
+  /// The saved order with the buttons this device does not show still in
+  /// their places, for a backup or a sync that another device will read.
+  static Future<List<String>> getCardButtonOrderForBackup() async {
+    final stored = await ScopedPrefs.getStringList('card_button_order');
+    return (stored.isEmpty ? defaultButtonOrder : stored)
+        .where((id) => everyCardButtonId.contains(id) || id == '_more')
+        .toList();
+  }
+
   static Future<void> setCardButtonOrder(List<String> order) async {
-    await ScopedPrefs.setStringList('card_button_order', order);
+    final before = await ScopedPrefs.getStringList('card_button_order');
+    await ScopedPrefs.setStringList('card_button_order', keepMissingButtons(before, order));
     _notify();
+  }
+
+  /// [order] with the buttons it leaves out put back where [before] had
+  /// them. A device only lists the buttons it shows, so an order saved on a
+  /// computer, which has no Cast or Car mode, would otherwise send those to
+  /// the end of the row on a phone.
+  @visibleForTesting
+  static List<String> keepMissingButtons(List<String> before, List<String> order) {
+    final result = [...order];
+    final have = result.toSet();
+    String? previous;
+    for (final id in before) {
+      if (have.contains(id)) {
+        previous = id;
+        continue;
+      }
+      if (!everyCardButtonId.contains(id)) continue;
+      result.insert(previous == null ? 0 : result.indexOf(previous) + 1, id);
+      have.add(id);
+      previous = id;
+    }
+    return result;
   }
 
   // ── Card button layout ──

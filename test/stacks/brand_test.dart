@@ -119,7 +119,7 @@ void main() {
   test("Settings leaves out Absorb's bug tracker, Discord, email and wording switch", () {
     const keep = SettingsTile(icon: Icons.attach_file_rounded, title: 'Send logs');
     const keepSwitch = SettingsSwitchTile(title: 'Lock rotation', value: true, onChanged: null);
-    final kept = stacksWithoutAbsorbSupport(const [
+    final kept = stacksWithoutAbsorbSupport(l, const [
       keep,
       SettingsTile(icon: Icons.bug_report_outlined, title: 'Bugs'),
       SettingsTile(icon: Icons.discord, title: 'Join Discord'),

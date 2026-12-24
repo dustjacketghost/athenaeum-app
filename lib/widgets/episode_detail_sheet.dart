@@ -1,11 +1,7 @@
 import 'dart:math' as math;
 import 'dart:async';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
-    show ImageRenderMethodForWeb;
 import '../l10n/app_localizations.dart';
 import '../services/wording.dart';
 import '../providers/library_provider.dart';
@@ -20,6 +16,10 @@ import 'overlay_toast.dart';
 import 'absorb_placement.dart';
 import 'playlist_picker_sheet.dart';
 import 'action_pill.dart';
+import 'main_action_button.dart';
+import 'grow_in.dart';
+import 'absorbing_shared.dart' show AbsorbingWave;
+import 'absorb_wave_icon.dart';
 import 'book_detail_sheet.dart' show showItemFullCover;
 import '../utils/phone_sideways.dart';
 import 'adaptive_modal.dart';
@@ -31,6 +31,8 @@ import '../screens/app_shell.dart';
 import 'episode_list_sheet.dart';
 import '../utils/duration_format.dart';
 import '../utils/app_platform.dart';
+import 'podcast_sheet_look.dart';
+import 'tonal_book_theme.dart';
 
 class EpisodeDetailSheet extends StatefulWidget {
   static final Set<String> _openEpisodeKeys = <String>{};
@@ -81,12 +83,12 @@ class EpisodeDetailSheet extends StatefulWidget {
       coverOf: podcastItem['id'] as String?,
       initialChildSize: 0.75,
       maxChildSize: 0.95,
-      builder: (_, scrollController) => EpisodeDetailSheet._(
+      builder: (_, scrollController) => TonalBookTheme(child: EpisodeDetailSheet._(
         podcastItem: podcastItem,
         episode: episode,
         scrollController: scrollController,
         sourcePlaylistId: sourcePlaylistId,
-      ),
+      )),
     ).whenComplete(() => _openEpisodeKeys.remove(openKey));
   }
 
@@ -102,13 +104,13 @@ class EpisodeDetailSheet extends StatefulWidget {
       useSafeArea: true,
       initialChildSize: 0.55,
       maxChildSize: 0.92,
-      builder: (_, scrollController) => EpisodeDetailSheet._(
+      builder: (_, scrollController) => TonalBookTheme(child: EpisodeDetailSheet._(
         podcastItem: podcastItem,
         episode: episode,
         scrollController: scrollController,
         sourcePlaylistId: sourcePlaylistId,
         quick: true,
-      ),
+      )),
     );
   }
 
@@ -389,6 +391,16 @@ class _EpisodeDetailSheetState extends State<EpisodeDetailSheet> {
     return auth.apiService?.getCoverUrl(_itemId, width: 800);
   }
 
+  bool _tinted = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_tinted) return;
+    _tinted = true;
+    tintPodcastSheet(context, _coverUrl, context.read<LibraryProvider>().mediaHeaders);
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -467,21 +479,6 @@ class _EpisodeDetailSheetState extends State<EpisodeDetailSheet> {
 
             const SizedBox(height: 12),
 
-            // Progress bar
-            if (progress > 0) ...[
-              ClipRRect(borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(
-                  value: progress.clamp(0.0, 1.0), minHeight: 4,
-                  backgroundColor: cs.onSurface.withValues(alpha: 0.1),
-                  valueColor: AlwaysStoppedAnimation(
-                    isFinished ? cs.primary.withValues(alpha: 0.4) : cs.primary),
-                )),
-              const SizedBox(height: 4),
-              Text(l.percentComplete((progress * 100).toStringAsFixed(1)), textAlign: TextAlign.center,
-                style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
-              const SizedBox(height: 12),
-            ],
-
             // Play button (full width, matching book detail)
             _playButton(cs, tt, l, progress, isFinished),
             const SizedBox(height: 12),
@@ -531,7 +528,7 @@ class _EpisodeDetailSheetState extends State<EpisodeDetailSheet> {
                 child: Row(children: [
                   Text(l.chaptersCount(_chapters.length), style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
                   const Spacer(), Icon(_chaptersExpanded ? Icons.expand_less : Icons.expand_more, color: cs.onSurface.withValues(alpha: 0.3), size: 20)])),
-              if (_chaptersExpanded) ...[const SizedBox(height: 8),
+              GrowIn(show: _chaptersExpanded, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const SizedBox(height: 8),
                 ..._chapters.asMap().entries.map((e) {
                   final ch = e.value as Map<String, dynamic>;
                   return Padding(padding: const EdgeInsets.symmetric(vertical: 3),
@@ -540,7 +537,7 @@ class _EpisodeDetailSheetState extends State<EpisodeDetailSheet> {
                       Expanded(child: Text(ch['title'] as String? ?? l.chapterNumber(e.key + 1), maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.bodySmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.6)))),
                       Text(formatHm(((ch['end'] as num?)?.toDouble() ?? 0) - ((ch['start'] as num?)?.toDouble() ?? 0)), style: tt.labelSmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.3))),
                     ]));
-                })]],
+                })]))],
 
             // Description
             if (_rawDescription.isNotEmpty)
@@ -579,7 +576,7 @@ class _EpisodeDetailSheetState extends State<EpisodeDetailSheet> {
         borderRadius: sheetCorners(context),
       ),
       child: Stack(children: [
-        ..._bgLayers(context, coverUrl, lib),
+        ...podcastSheetBackground(context, coverUrl, lib.mediaHeaders),
         if (beside == null)
           list
         else
@@ -591,50 +588,35 @@ class _EpisodeDetailSheetState extends State<EpisodeDetailSheet> {
     );
   }
 
-  List<Widget> _bgLayers(BuildContext context, String? coverUrl, LibraryProvider lib) {
-    return [
-      // Blurred cover background
-      if (coverUrl != null)
-        Positioned.fill(
-          child: RepaintBoundary(
-            child: CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
-              imageUrl: coverUrl, fit: BoxFit.cover,
-              httpHeaders: lib.mediaHeaders,
-              imageBuilder: (_, p) => ImageFiltered(
-                imageFilter: ImageFilter.blur(sigmaX: 50, sigmaY: 50, tileMode: TileMode.decal),
-                child: Image(image: p, fit: BoxFit.cover)),
-              placeholder: (_, __) => const SizedBox(),
-              errorWidget: (_, __, ___) => const SizedBox(),
-            ),
-          ),
-        ),
-      // Gradient overlay
-      Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-        begin: Alignment.topCenter, end: Alignment.bottomCenter,
-        colors: [
-          sheetFill(context, Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.6), keep: 0.4),
-          sheetFill(context, Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.85), keep: 0.4),
-          sheetFill(context, Theme.of(context).scaffoldBackgroundColor, keep: 0.4),
-        ],
-      )))),
-    ];
+  Widget _playButton(ColorScheme cs, TextTheme tt, AppLocalizations l, double progress, bool isFinished) {
+    return ListenableBuilder(
+      listenable: AudioPlayerService(),
+      builder: (context, _) {
+        final player = AudioPlayerService();
+        final playing = player.currentItemId == _itemId && player.currentEpisodeId == _episodeId && player.isPlaying;
+        final w = Wording.of(context);
+        return MainActionButton(
+          icon: playing
+              ? AbsorbingWave(color: cs.onPrimary)
+              : isFinished
+                  ? AbsorbReplayIcon(size: 24, color: cs.onPrimary)
+                  : Icon(Icons.waves_rounded, size: 24, color: cs.onPrimary),
+          label: playing ? w.absorbing : isFinished ? w.absorbAgain : w.absorb,
+          color: cs.primary,
+          onColor: cs.onPrimary,
+          progress: progress > 0 && !isFinished ? progress : null,
+          onTap: playing ? _showPlayer : _play,
+        );
+      },
+    );
   }
 
-  Widget _playButton(ColorScheme cs, TextTheme tt, AppLocalizations l, double progress, bool isFinished) {
-    return SizedBox(height: 52, child: FilledButton.icon(
-      onPressed: _play,
-      icon: Icon(
-        progress > 0 && !isFinished ? Icons.play_arrow_rounded : Icons.podcasts_rounded,
-        size: 24,
-      ),
-      label: Text(
-        progress > 0 && !isFinished ? l.episodeDetailResume : l.episodeDetailPlayEpisode,
-        style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600, color: cs.onPrimary),
-      ),
-      style: FilledButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-    ));
+  /// Already playing, the button goes to its card as a book's does.
+  void _showPlayer() {
+    if (FlipToPlayer.begin(context, _itemId, episodeId: _episodeId) == null) {
+      Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
+    }
+    AppShell.goToAbsorbingGlobal();
   }
 
   /// Download, Fully Absorb and More as a row of tiles, as a book's
@@ -679,7 +661,7 @@ class _EpisodeDetailSheetState extends State<EpisodeDetailSheet> {
             id: 'finish',
             icon: isFinished ? Icons.check_circle_rounded : Icons.check_circle_outline_rounded,
             label: isFinished ? Wording.of(context).fullyAbsorbed : Wording.of(context).fullyAbsorbAction,
-            tint: isFinished ? Colors.green : null,
+            tint: isFinished ? dlGreen : null,
             onTap: _toggleFinished,
           ),
           ActionPillData(
@@ -903,7 +885,7 @@ class _EpisodeDetailSheetState extends State<EpisodeDetailSheet> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 16),
+              if (!ModalSurface.isDesktopOf(ctx)) Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2)))),
               ActionPillGrid(items: _episodeActionItems(lib, dlKey, progress, isFinished,
                 dismiss: () => Navigator.pop(ctx))),
