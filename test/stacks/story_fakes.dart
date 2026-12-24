@@ -13,6 +13,7 @@ class FakeStoryClient implements StoryClient {
   Object? writeError;
   final Map<int, Map<String, dynamic>> writtenRecaps = {};
   int? contentError;
+  Object? statusError;
 
   FakeStoryClient({
     this.books = const {},
@@ -30,6 +31,7 @@ class FakeStoryClient implements StoryClient {
   @override
   Future<Map<String, dynamic>> guideStatus(int bookId) async {
     calls.add('status $bookId');
+    if (statusError case final e?) throw e;
     return statuses[bookId] ?? noFile;
   }
 

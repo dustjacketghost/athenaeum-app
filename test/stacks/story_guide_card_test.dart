@@ -1,3 +1,4 @@
+import 'package:absorb/services/api_service.dart';
 import 'package:absorb/stacks/story/story_guide_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +42,35 @@ void main() {
     await tester.pumpWidget(host(StoryGuideCard(client: client, bookId: 5)));
     await tester.pumpAndSettle();
     expect(find.text('Story guide'), findsNothing);
+  });
+
+  testWidgets('says why it could not load, and tries again', (tester) async {
+    final client = FakeStoryClient(statuses: {5: status(guide: readyGuide)})
+      ..statusError = const StacksApiException(500, 'Internal server error', null);
+    await tester.pumpWidget(host(StoryGuideCard(client: client, bookId: 5)));
+    await tester.pumpAndSettle();
+    expect(find.text('Story guide'), findsOneWidget);
+    expect(find.text('Internal server error'), findsOneWidget);
+
+    client.statusError = null;
+    await tester.tap(find.byKey(const ValueKey('story-guide-retry')));
+    await tester.pumpAndSettle();
+    expect(find.text('Internal server error'), findsNothing);
+    expect(find.text('Ready · whole book'), findsOneWidget);
+  });
+
+  testWidgets('stays hidden on a server without story guides', (tester) async {
+    final client = FakeStoryClient()..statusError = const StacksApiException(404, 'Cannot GET', null);
+    await tester.pumpWidget(host(StoryGuideCard(client: client, bookId: 5)));
+    await tester.pumpAndSettle();
+    expect(find.text('Story guide'), findsNothing);
+  });
+
+  test('names an API key sign-in, a dropped connection and a bare error', () {
+    expect(storyGuideLoadError(const StacksApiException(403, 'API keys cannot use this route', {'errorCode': 'API_KEY_ROUTE_FORBIDDEN'})),
+        contains('signed in with an API key'));
+    expect(storyGuideLoadError(Exception('timeout')), "Couldn't reach the server.");
+    expect(storyGuideLoadError(const StacksApiException(502, null, null)), 'The server answered with error 502.');
   });
 
   testWidgets('builds after the person confirms', (tester) async {
