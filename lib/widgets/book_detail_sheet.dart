@@ -2039,7 +2039,6 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           _factRow(cs, tt, fact)
         else if (fact == audioFacts.first)
           _factRow(cs, tt, fact, label: audioFacts.map((f) => f.label).join('  \u00b7  ')),
-      ...sceneScan,
     ];
     final backdrop = PlayerSettings.einkMode || _coverUrl == null
         ? null
@@ -2115,11 +2114,12 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           actions((download) => BookToolbar(items: [?readItem, ...actionItems(download)])),
         ],
         recap: recap,
-        // Hads' order: Your Reading comes after the story guide.
+        // Hads' order: Your Reading comes after the story guide and Scene skip.
         overview: [
           ...about,
           if (topics.isNotEmpty) ...[const SizedBox(height: 16), ...topics],
           ...guide,
+          ...sceneScan,
           ...activity,
           ...note,
           // Sites with no rating have no place in the ratings strip.
@@ -2191,11 +2191,12 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           const SizedBox(height: 12),
           options,
         ],
-        // Hads' order: Your Reading comes after the recap and story guide.
+        // Hads' order: Your Reading comes after the recap, story guide and Scene skip.
         overview: [
           ...about,
           if (topics.isNotEmpty) ...[const SizedBox(height: 16), ...topics],
           ...story,
+          ...sceneScan,
           ...activity,
           ...note,
           if (webRow != null) ...[

@@ -1,5 +1,5 @@
 /// Athenaeum: scanning a book for scenes by hand, from the book page's
-/// Details tab or the Now Playing card, as the website's book page does.
+/// Overview tab or the Now Playing card, as the website's book page does.
 /// A scan asked for here runs even when the book is outside the scan rule.
 library;
 
@@ -202,7 +202,7 @@ class _SceneScanDialogState extends State<SceneScanDialog> {
   }
 }
 
-/// The Scene skip card on the book page's Details tab: what the kept scan
+/// The Scene skip card on the book page's Overview tab: what the kept scan
 /// found, or how far a running one has got, with a button to scan.
 class SceneScanCard extends StatefulWidget {
   final SceneSkipClient client;
