@@ -146,6 +146,33 @@ void main() {
     expect(await file.readAsBytes(), bytes);
   });
 
+  test('keeps going when the server sends only part of what is left', () async {
+    answers = [
+      quietAfter(1000),
+      (r, from) async {
+        r.response
+          ..statusCode = 206
+          ..contentLength = 1000
+          ..headers.set('content-range', 'bytes 1000-1999/${bytes.length}')
+          ..add(bytes.sublist(1000, 2000));
+        await r.response.close();
+      },
+      all,
+    ];
+    await download().fetch(url(), file, (_, __) {});
+    expect(ranges, [null, 'bytes=1000-', 'bytes=2000-']);
+    expect(await file.readAsBytes(), bytes);
+  });
+
+  test('cancelled before it starts, it asks for nothing and leaves the file alone', () async {
+    await file.writeAsString('newer try');
+    answers = [all];
+    final d = download()..cancel();
+    await expectLater(d.fetch(url(), file, (_, __) {}), throwsA(isA<UpdateDownloadCancelled>()));
+    expect(ranges, isEmpty);
+    expect(await file.readAsString(), 'newer try');
+  });
+
   test('cancel ends a quiet download at once', () async {
     answers = [quietAfter(1000)];
     final d = UpdateDownload();

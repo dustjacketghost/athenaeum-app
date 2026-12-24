@@ -37,10 +37,12 @@ class UpdateDownload {
   }
 
   Future<void> fetch(Uri url, File file, void Function(int received, int total) onProgress) async {
+    if (cancelled) throw const UpdateDownloadCancelled();
     if (await file.exists()) await file.delete();
     var emptyTries = 0;
     while (true) {
       final had = await _length(file);
+      if (cancelled) throw const UpdateDownloadCancelled();
       Object problem;
       try {
         await _connect(url, file, had, onProgress);
@@ -74,7 +76,8 @@ class UpdateDownload {
       final response = await client.send(request).timeout(connectWithin);
 
       final status = response.statusCode;
-      final resumed = status == 206 && (response.headers['content-range'] ?? '').startsWith('bytes $had-');
+      final range = RegExp(r'^bytes (\d+)-\d+/(\d+)$').firstMatch(response.headers['content-range'] ?? '');
+      final resumed = status == 206 && range?.group(1) == '$had';
       if (status == 416 || (status == 206 && !resumed)) {
         await file.delete();
         throw http.ClientException('Could not carry on from $had bytes', url);
@@ -84,7 +87,7 @@ class UpdateDownload {
 
       var received = resumed ? had : 0;
       final length = response.contentLength;
-      final total = length == null ? 0 : received + length;
+      final total = resumed ? int.parse(range!.group(2)!) : length ?? 0;
       final sink = file.openWrite(mode: resumed ? FileMode.append : FileMode.write);
       final done = Completer<void>();
       final chunks = response.stream

@@ -344,6 +344,7 @@ class UpdateInstaller {
         } catch (_) {}
         return UpdateInstallResult(UpdateInstallStatus.downloadFailed, problem);
       }
+      if (download.cancelled) return const UpdateInstallResult(UpdateInstallStatus.cancelled);
     } on UpdateDownloadCancelled {
       return const UpdateInstallResult(UpdateInstallStatus.cancelled);
     } catch (e) {
@@ -358,6 +359,7 @@ class UpdateInstaller {
     } catch (e) {
       debugPrint('[UpdateInstaller] Pause before update failed: $e');
     }
+    if (download.cancelled) return const UpdateInstallResult(UpdateInstallStatus.cancelled);
 
     try {
       // /SILENT shows only the installer's progress window. /relaunch=1 is
