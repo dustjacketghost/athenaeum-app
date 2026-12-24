@@ -173,6 +173,18 @@ void main() {
     expect(await file.readAsString(), 'newer try');
   });
 
+  test('gives up at once when the file cannot be saved', () async {
+    answers = [all];
+    final nowhere = File('${dir.path}/gone/app.apk');
+    await expectLater(download().fetch(url(), nowhere, (_, __) {}), throwsA(isA<FileSystemException>()));
+    expect(ranges, hasLength(1));
+  });
+
+  test('waits longer after each empty try, up to 8 seconds', () {
+    final wait = UpdateDownload().waitBeforeRetry;
+    expect([for (var i = 0; i < 6; i++) wait(i).inSeconds], [1, 2, 4, 8, 8, 8]);
+  });
+
   test('cancel ends a quiet download at once', () async {
     answers = [quietAfter(1000)];
     final d = UpdateDownload();

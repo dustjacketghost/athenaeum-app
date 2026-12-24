@@ -269,6 +269,26 @@ void main() {
     expect(find.byType(ServerNotificationsScreen), findsOneWidget);
   });
 
+  testWidgets('a download that ends under another box closes only its own', (tester) async {
+    final done = Completer<UpdateInstallResult>();
+    UpdateBox.newest = (i) async => i;
+    UpdateBox.install = (i, {required onProgress}) => done.future;
+    await notice.found(_info(100376));
+    await _show(tester, const ServerNotificationsScreen());
+    await tester.tap(find.text('Update ready'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final context = tester.element(find.byType(UpdateBox));
+    unawaited(showDialog<void>(context: context, builder: (_) => const AlertDialog(title: Text('Rate it?'))));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    done.complete(const UpdateInstallResult(UpdateInstallStatus.ok));
+    await tester.pumpAndSettle();
+    expect(find.byType(UpdateBox), findsNothing);
+    expect(find.text('Rate it?'), findsOneWidget);
+    expect(find.byType(ServerNotificationsScreen), findsOneWidget);
+  });
+
   testWidgets('the update sits on top of the notification page until swiped away', (tester) async {
     await notice.found(_info(100376));
     await _show(tester, const ServerNotificationsScreen());
