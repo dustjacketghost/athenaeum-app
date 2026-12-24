@@ -61,6 +61,7 @@ class UpdateBox extends StatefulWidget {
 class _UpdateBoxState extends State<UpdateBox> {
   late bool _downloading = widget.startNow;
   double? _progress;
+  bool _closed = false;
 
   @override
   void initState() {
@@ -75,17 +76,31 @@ class _UpdateBoxState extends State<UpdateBox> {
 
   Future<void> _run() async {
     final info = await UpdateBox.newest(widget.info);
-    if (!mounted) return;
-    if (!info.isDirectDownload) return Navigator.pop(context, _Outcome(info, null));
+    if (!mounted || _closed) return;
+    if (!info.isDirectDownload) return _close(_Outcome(info, null));
     final result = await UpdateBox.install(info, onProgress: (received, total) {
       if (mounted) setState(() => _progress = total > 0 ? received / total : null);
     });
-    if (mounted) Navigator.pop(context, _Outcome(info, result));
+    _close(_Outcome(info, result));
   }
 
   void _cancel() {
     UpdateInstaller.cancel();
-    Navigator.pop(context);
+    _close();
+  }
+
+  /// Closes this box and nothing else. Cancel also ends the download, which
+  /// asks to close while the box is still fading out, and a second pop would
+  /// take the page underneath with it.
+  void _close([_Outcome? outcome]) {
+    if (!mounted || _closed) return;
+    _closed = true;
+    final route = ModalRoute.of(context);
+    if (route == null || route.isCurrent) {
+      Navigator.pop(context, outcome);
+    } else if (route.isActive) {
+      Navigator.of(context).removeRoute(route, outcome);
+    }
   }
 
   @override
@@ -124,7 +139,7 @@ class _UpdateBoxState extends State<UpdateBox> {
                 _soft(cs, l.cancel, _cancel)
               else
                 Row(children: [
-                  Expanded(child: _soft(cs, l.later, () => Navigator.pop(context))),
+                  Expanded(child: _soft(cs, l.later, _close)),
                   const SizedBox(width: 10),
                   Expanded(
                     child: FilledButton(style: _shape, onPressed: _start, child: const Text('Install')),

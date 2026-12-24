@@ -252,6 +252,23 @@ void main() {
     expect(notice.info, isNotNull);
   });
 
+  testWidgets('cancel leaves the page underneath when the download ends while the box fades', (tester) async {
+    final done = Completer<UpdateInstallResult>();
+    UpdateBox.newest = (i) async => i;
+    UpdateBox.install = (i, {required onProgress}) => done.future;
+    await notice.found(_info(100376));
+    await _show(tester, const ServerNotificationsScreen());
+    await tester.tap(find.text('Update ready'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Cancel'));
+    await tester.pump(const Duration(milliseconds: 16));
+    done.complete(const UpdateInstallResult(UpdateInstallStatus.cancelled));
+    await tester.pumpAndSettle();
+    expect(find.byType(UpdateBox), findsNothing);
+    expect(find.byType(ServerNotificationsScreen), findsOneWidget);
+  });
+
   testWidgets('the update sits on top of the notification page until swiped away', (tester) async {
     await notice.found(_info(100376));
     await _show(tester, const ServerNotificationsScreen());
