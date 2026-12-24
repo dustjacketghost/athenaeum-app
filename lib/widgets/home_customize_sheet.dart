@@ -9,6 +9,7 @@ import '../stacks/home/dashboard_view.dart' show stacksHomeScope;
 import '../stacks/home/home_menu_customize.dart';
 import '../stacks/home/home_menu_prefs.dart';
 import '../stacks/home/widget_customize.dart';
+import '../utils/app_platform.dart';
 import '../utils/haptics.dart';
 
 class HomeCustomizeSheet extends StatefulWidget {
@@ -284,6 +285,7 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
             : _stacksTab == 2
             ? HomeMenuCustomizeList(draft: _stacksMenu, scrollController: widget.scrollController)
             : ReorderableListView.builder(
+          buildDefaultDragHandles: AppPlatform.reorderByHold,
           scrollController: widget.scrollController,
           padding: EdgeInsets.only(top: 8, bottom: MediaQuery.of(context).padding.bottom + 8),
           itemCount: _sections.length,

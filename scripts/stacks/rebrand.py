@@ -66,6 +66,7 @@ VOCAB = [
     ("Mark as Fully Absorbed?", "Mark as finished?"),
     ("Fully Absorb Series?", "Mark series finished?"),
     ("Fully Absorbed", "Finished"),
+    ("Fully Absorb All", "Mark All Finished"),
     ("Fully Absorb", "Mark Finished"),
     ("Absorb Again", "Play Again"),
     ("Absorb Next", "Play Next"),

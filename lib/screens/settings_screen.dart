@@ -28,6 +28,7 @@ import '../services/user_account_service.dart';
 import '../services/log_service.dart';
 import '../services/scoped_prefs.dart';
 import '../services/socket_service.dart';
+import '../services/start_at_login.dart';
 import '../screens/login_screen.dart';
 import '../screens/app_shell.dart';
 import '../build_info.dart';
@@ -63,7 +64,7 @@ import '../screens/change_password_screen.dart';
 import '../screens/auth_sessions_screen.dart';
 import '../screens/read_along_settings_screen.dart';
 import '../screens/transcription_settings_screen.dart';
-import '../main.dart' show applyThemeMode, applyTrustAllCerts, applyFlatBackground, applyTonalBackground, applyTonalStrength, applyColorSource, applyManualSeed, applyGradientIntensity, applyUseColorEverywhere, applyTrueCoverColors, applyEinkModeTheme, applyOrientationLock, localeNotifier, flatNotifier, snappyTransitionsNotifier;
+import '../main.dart' show applyThemeMode, applyTrustAllCerts, applyFlatBackground, applyTonalBackground, applyTonalStrength, applyColorSource, applyManualSeed, applyGradientIntensity, applyUseColorEverywhere, applyTrueCoverColors, applyEinkModeTheme, applyOrientationLock, localeNotifier, flatNotifier, tonalNotifier, einkModeNotifier;
 import '../services/wording.dart';
 import '../services/native_tab_bar.dart';
 import '../services/chromecast_service.dart';
@@ -73,7 +74,9 @@ import '../utils/tonal_scheme.dart';
 import '../utils/wallpaper_color.dart';
 import '../utils/share_origin.dart';
 import '../widgets/settings_search.dart';
+import '../widgets/reduce_motion.dart';
 import '../widgets/settings_tiles.dart';
+import '../widgets/grow_in.dart';
 import '../services/frame_watch.dart';
 import 'settings_search_index.dart';
 import '../widgets/absorb_page_header.dart';
@@ -396,10 +399,14 @@ class SettingsScreenState extends State<SettingsScreen> {
   bool _fullScreenPlayer = false;
   bool _lockPortrait = false;
   bool _autoSeriesDownloadDefault = false;
+  bool _autoShowDownloadDefault = false;
   // card button layout is now managed in the edit sheet (more menu)
-  bool _snappyTransitions = false;
+  MotionLevel _motionLevel = MotionLevel.normal;
   bool _haptics = true;
   bool _classicWording = false;
+  bool _startAtLogin = false;
+  bool _startAtLoginBusy = false;
+  AppLifecycleListener? _startAtLoginWatch;
   bool _rectangleCovers = false;
   bool _showSubtitles = false;
   String _coverSize = 'medium';
@@ -422,6 +429,7 @@ class SettingsScreenState extends State<SettingsScreen> {
   double _progressTextScale = 1.0;
   String _themeMode = 'dark';
   bool _flatBackground = false;
+  bool _tonalBackground = false;
   double _tonalStrength = tonalStrengthDefault;
   bool _einkMode = false;
   String _colorSource = 'dynamic';
@@ -522,6 +530,31 @@ class SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
+  Future<void> _readStartAtLogin() async {
+    if (_startAtLoginBusy) return;
+    final on = await StartAtLogin.isOn();
+    if (mounted && !_startAtLoginBusy && on != _startAtLogin) setState(() => _startAtLogin = on);
+  }
+
+  Future<void> _setStartAtLogin(bool on) async {
+    if (_startAtLoginBusy) return;
+    final before = _startAtLogin;
+    setState(() {
+      _startAtLoginBusy = true;
+      _startAtLogin = on;
+    });
+    final now = await StartAtLogin.set(on);
+    if (!mounted) return;
+    setState(() {
+      _startAtLoginBusy = false;
+      _startAtLogin = now ?? before;
+    });
+    if (now != on) {
+      showOverlayToast(context, AppLocalizations.of(context)!.startWithWindowsFailed,
+          icon: Icons.error_outline_rounded);
+    }
+  }
+
   Future<void> _setAchievementsOn(bool on) async {
     final api = context.read<AuthProvider>().apiService;
     if (api == null) return;
@@ -604,6 +637,8 @@ class SettingsScreenState extends State<SettingsScreen> {
   String _appVersion = '';
   // The section whose page is open, for the desktop sidebar's highlight.
   String? _expandedSection;
+  Route<void>? _sectionRoute;
+  NavigatorState? _sectionNavigator;
   final Map<String, GlobalKey> _sectionKeys = {};
   final TextEditingController _settingsSearchController = TextEditingController();
   String _settingsQuery = '';
@@ -657,6 +692,11 @@ class SettingsScreenState extends State<SettingsScreen> {
     AppIconService.load();
     _localServerController = TextEditingController();
     _loadSettings();
+    if (StartAtLogin.supported) {
+      _readStartAtLogin();
+      // It can also be switched off in Windows while the app is open.
+      _startAtLoginWatch = AppLifecycleListener(onResume: _readStartAtLogin);
+    }
     WhatsNewPrompt.isEnabled().then((on) {
       if (mounted) setState(() => _whatsNewOn = on);
     });
@@ -669,6 +709,30 @@ class SettingsScreenState extends State<SettingsScreen> {
     _refreshSyncStatus();
     SocketService().addItemsChangedListener(_onServerItemsChanged);
     PlayerSettings.settingsChanged.addListener(_onExternalSettingsChange);
+    // A sync or a restore changes the saved settings under this page.
+    _prefsReloaded = context.read<LibraryProvider>().prefsReloaded..addListener(_loadSettings);
+    _lookNotifiers.addListener(_onLookNotifiers);
+    expressiveNotifier.addListener(_onExpressiveNotifier);
+  }
+
+  // The look can change with this page open: the E-ink shortcut, a restore or
+  // a settings sync. The theme's own switches are what is on.
+  static final Listenable _lookNotifiers = Listenable.merge([einkModeNotifier, flatNotifier, tonalNotifier]);
+
+  void _onLookNotifiers() {
+    if (!mounted) return;
+    setState(() {
+      _einkMode = einkModeNotifier.value;
+      _flatBackground = flatNotifier.value;
+      _tonalBackground = tonalNotifier.value;
+    });
+  }
+
+  // E-ink turns the shapes off and a TV always has them, so neither says
+  // which button style is picked.
+  void _onExpressiveNotifier() {
+    if (!mounted || PlayerSettings.einkMode || AppPlatform.isTv) return;
+    setState(() => _materialExpressive = expressiveNotifier.value);
   }
 
   // Keep the Server Admin badge current: scans flag items missing/invalid
@@ -716,10 +780,23 @@ class SettingsScreenState extends State<SettingsScreen> {
 
   @override
   void dispose() {
+    // A section's page is drawn from this screen, so it can't outlive it.
+    // The app builds a new shell when the account changes.
+    final route = _sectionRoute;
+    final navigator = _sectionNavigator;
+    if (route != null && navigator != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (route.isActive && navigator.mounted) navigator.removeRoute(route);
+      });
+    }
     SocketService().removeItemsChangedListener(_onServerItemsChanged);
     _issueBadgeDebounce?.cancel();
     PlayerSettings.settingsChanged.removeListener(_onExternalSettingsChange);
+    _prefsReloaded?.removeListener(_loadSettings);
+    _lookNotifiers.removeListener(_onLookNotifiers);
+    expressiveNotifier.removeListener(_onExpressiveNotifier);
     _localServerController.dispose();
+    _startAtLoginWatch?.dispose();
     _settingsSearchController.dispose();
     _settingsScrollController.dispose();
     _rev.dispose();
@@ -734,6 +811,8 @@ class SettingsScreenState extends State<SettingsScreen> {
     });
     _openSection(entry.sectionId, highlight: entry.title);
   }
+
+  Listenable? _prefsReloaded;
 
   void _onExternalSettingsChange() async {
     final bookMode = await PlayerSettings.getBookQueueMode();
@@ -830,7 +909,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: tt.titleSmall),
+          Text(label, style: settingsRowTitleStyle(context)),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
@@ -1416,7 +1495,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       PlayerSettings.getLoggingEnabled(),                     // 20
       PlayerSettings.getFullScreenPlayer(),                   // 21
       PlayerSettings.getThemeMode(),                          // 22
-      PlayerSettings.getSnappyTransitions(),                  // 23
+      PlayerSettings.getMotionLevel(),                        // 23
       DownloadService().downloadLocationLabel,                // 24
       DownloadService().totalDownloadSize,                    // 25
       DownloadService.getDeviceStorage(),                     // 26
@@ -1503,7 +1582,7 @@ class SettingsScreenState extends State<SettingsScreen> {
     final logging = results[20] as bool;
     final fullScreen = results[21] as bool;
     final theme = results[22] as String;
-    final snappyTrans = results[23] as bool;
+    final motionLevel = results[23] as MotionLevel;
     final dlLabel = results[24] as String;
     final dlSize = results[25] as int;
     final deviceStorage = results[26] as Map<String, int>?;
@@ -1538,6 +1617,7 @@ class SettingsScreenState extends State<SettingsScreen> {
     final sleepRewind = await PlayerSettings.getSleepRewindSeconds();
     final lockPortrait = await PlayerSettings.getLockPortrait();
     final autoSeriesDownload = await PlayerSettings.getAutoSeriesDownloadDefault();
+    final autoShowDownload = await PlayerSettings.getAutoShowDownloadDefault();
     final longSkipButtons = await PlayerSettings.getLongSkipButtons();
     final longFwd = await PlayerSettings.getLongForwardSkip();
     final longBack = await PlayerSettings.getLongBackSkip();
@@ -1546,6 +1626,7 @@ class SettingsScreenState extends State<SettingsScreen> {
     final statsTabShown = await PlayerSettings.getStatsTabShown();
     final liquidGlassNav = await PlayerSettings.getLiquidGlassNav();
     final materialExpressive = await PlayerSettings.getMaterialExpressive();
+    final tonalBackground = await PlayerSettings.getTonalBackground();
     final castThroughPhone = await PlayerSettings.getCastThroughPhone();
     final liquidGlassSupported = await NativeTabBar.isSupported();
     final episodeNotifMinutes = await PlayerSettings.getEpisodeNotifIntervalMinutes();
@@ -1571,6 +1652,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       _sleepRewindSeconds = sleepRewind;
       _lockPortrait = lockPortrait;
       _autoSeriesDownloadDefault = autoSeriesDownload;
+      _autoShowDownloadDefault = autoShowDownload;
       _rmabBaseUrl = rmabBaseUrl;
       _rmabApiToken = rmabApiToken;
       _rewindSettings = s;
@@ -1611,12 +1693,13 @@ class SettingsScreenState extends State<SettingsScreen> {
       _showGoodreadsButton = showGoodreads;
       _loggingEnabled = logging;
       _fullScreenPlayer = fullScreen;
-      _snappyTransitions = snappyTrans;
+      _motionLevel = motionLevel;
       _haptics = PlayerSettings.haptics;
       _classicWording = classicWording;
       _mp3IndexSeeking = mp3IndexSeek;
       _themeMode = theme == 'oled' ? 'dark' : theme;
       _flatBackground = flatBackground;
+      _tonalBackground = tonalBackground;
       _tonalStrength = tonalStrength.clamp(0.0, 1.0);
       _manualSeedWallpaper = manualSeedWallpaper && wallpaperColor != null;
       _wallpaperColor = wallpaperColor;
@@ -1994,7 +2077,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                     sources.isEmpty
                         ? l.autoDownloadEnabledFor
                         : '${l.autoDownloadEnabledFor} (${sources.length})',
-                    style: tt.bodyMedium?.copyWith(color: cs.onSurface)),
+                    style: settingsRowTitleStyle(context)),
                 if (sources.isNotEmpty)
                   AnimatedRotation(
                     turns: _autoDownloadSourcesExpanded ? 0.5 : 0,
@@ -2537,8 +2620,8 @@ class SettingsScreenState extends State<SettingsScreen> {
                   icon: Icons.palette_outlined,
                   title: l.sectionAppearance,
                   summary: _einkMode
-                      ? l.lookEink
-                      : '${_lookName(l, _look)}, ${switch (_themeMode) { 'light' => l.themeLight, 'system' => l.themeAuto, _ => l.themeDark }}, ${_appColorName(l)}',
+                      ? l.einkModeLabel
+                      : '${_backgroundName(l, _background)}, ${switch (_themeMode) { 'light' => l.themeLight, 'system' => l.themeAuto, _ => l.themeDark }}, ${_appColorName(l)}',
                   onTap: () => _openSection('Appearance'),
                 ),
                 const SizedBox(height: 16),
@@ -2677,6 +2760,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                           leading: Icon(Icons.coffee_rounded,
                               color: Colors.amber.shade600),
                           title: Text(l.supportTheDev),
+                          titleTextStyle: settingsRowTitleStyle(context),
                           subtitle: Text(l.buyMeACoffee,
                               style: tt.bodySmall
                                   ?.copyWith(color: cs.onSurfaceVariant)),
@@ -2706,6 +2790,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                     child: ListTile(
                       leading: Icon(Icons.cloud_sync_rounded, color: cs.onSurfaceVariant),
                       title: Text(l.backupAndSync),
+                      titleTextStyle: settingsRowTitleStyle(context),
                       subtitle: Text(_backupSyncStatus(l),
                         style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                       trailing: Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
@@ -2736,6 +2821,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                     child: ListTile(
                       leading: Icon(Icons.bookmarks_rounded, color: cs.onSurfaceVariant),
                       title: Text(l.allBookmarks),
+                      titleTextStyle: settingsRowTitleStyle(context),
                       subtitle: Text(l.allBookmarksSubtitle,
                         style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                       trailing: Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
@@ -2792,7 +2878,8 @@ class SettingsScreenState extends State<SettingsScreen> {
             SliverToBoxAdapter(
               child: SettingsSearchResults(
                 results: filterSettingEntries(
-                    settingsSearchEntries(context), _settingsQuery),
+                    settingsSearchEntries(context, expressive: _materialExpressive, background: _background, eink: _einkMode, ownColor: _colorSource == 'manual', podcasts: lib.hasPodcastLibrary),
+                    _settingsQuery),
                 onOpen: _openSearchResult,
               ),
             ),
@@ -2972,47 +3059,50 @@ class SettingsScreenState extends State<SettingsScreen> {
     _expandedSection = id;
     FrameWatch.opening(id);
     final body = GlobalKey();
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(
-          builder: (_) => _switchTheme(
-            context,
-            SettingsPage(
-              title: title,
-              // The preview is the phone's card, which the desktop layout
-              // never shows.
-              pinned: switch (id) {
-                'Appearance' when !isDesktopWorkspace(context) =>
-                  const AbsorbingCardPreview(),
-                _ => null,
-              },
-              pinnedHeight: AbsorbingCardPreview.height,
-              child: ListenableBuilder(
-                listenable: _rev,
-                builder: (pageContext, _) => RestOnceOpen(key: body, children: groups(pageContext)),
+    final navigator = Navigator.of(context);
+    final route = MaterialPageRoute<void>(
+      builder: (_) => !mounted
+          ? const SizedBox.shrink()
+          : _switchTheme(
+              context,
+              SettingsPage(
+                title: title,
+                // The preview is the phone's card, which the desktop layout
+                // never shows.
+                pinned: switch (id) {
+                  'Appearance' when !isDesktopWorkspace(context) =>
+                    const AbsorbingCardPreview(),
+                  _ => null,
+                },
+                pinnedHeight: AbsorbingCardPreview.height,
+                child: ListenableBuilder(
+                  listenable: _rev,
+                  builder: (pageContext, _) => RestOnceOpen(key: body, children: groups(pageContext)),
+                ),
               ),
             ),
-          ),
-        ))
-        .then((_) {
-          if (_expandedSection == id) _expandedSection = null;
-        });
+    );
+    _sectionRoute = route;
+    _sectionNavigator = navigator;
+    navigator.push(route).then((_) {
+      if (_expandedSection == id) _expandedSection = null;
+      if (identical(_sectionRoute, route)) _sectionRoute = null;
+    });
     if (highlight == null) return;
-    Future.delayed(const Duration(milliseconds: 450), () async {
-      // The page builds its lower settings once it has slid in.
-      final opening = body.currentContext == null ? null : ModalRoute.of(body.currentContext!)?.animation;
-      if (opening != null && !opening.isCompleted) {
-        final done = Completer<void>();
-        void onStatus(AnimationStatus status) {
-          if (status.isCompleted && !done.isCompleted) done.complete();
-        }
-        opening.addStatusListener(onStatus);
-        await done.future.timeout(const Duration(seconds: 2), onTimeout: () {});
-        opening.removeStatusListener(onStatus);
+    unawaited(() async {
+      // The page builds its lower settings a group at a time once it has
+      // slid in, and the one to find can be the last of them.
+      BuildContext? page;
+      for (var i = 0; i < 30 && page == null; i++) {
+        await WidgetsBinding.instance.endOfFrame;
+        page = body.currentContext;
       }
+      if (page == null || !page.mounted) return;
+      await RestOnceOpen.allIn(page);
       await WidgetsBinding.instance.endOfFrame;
       final ctx = body.currentContext;
       if (ctx != null && ctx.mounted) highlightSettingInSection(sectionContext: ctx, title: highlight);
-    });
+    }());
   }
 
   /// The three color choices as one pick: the playing book's cover toned
@@ -3032,71 +3122,64 @@ class SettingsScreenState extends State<SettingsScreen> {
     applyTrueCoverColors(choice == 'true');
   }
 
-  /// The app's style: gray pages with a glow of color, every surface a shade
-  /// of the color, or flat with no color at all.
+  /// The background: gray pages with a glow of color ('glow'), every surface
+  /// a shade of the color ('tonal'), or plain with no color at all ('flat').
+  /// Plain wins when both are stored, as it does in the theme.
+  String get _background => _flatBackground ? 'flat' : _tonalBackground ? 'tonal' : 'glow';
+
+  /// The Tonal background in use, which E-ink lies over.
+  bool get _tonalShown => !_einkMode && _background == 'tonal';
 
   void _setAppStyle(String choice) {
     final flat = choice == 'flat';
     final tonal = choice == 'tonal';
     setState(() {
       _flatBackground = flat;
+      _tonalBackground = tonal;
     });
     PlayerSettings.setFlatBackground(flat);
     PlayerSettings.setTonalBackground(tonal);
     applyFlatBackground(flat);
     applyTonalBackground(tonal);
+    // Tonal strength stands in for Soft and True cover on the Tonal background.
+    if (tonal && _appColor == 'soft') _setAppColor('true');
   }
 
-  String get _look => _einkMode
-      ? 'eink'
-      : _materialExpressive
-          ? 'expressive'
-          : _flatBackground
-              ? 'flat'
-              : 'classic';
-
-  List<String> get _looks => [
-        'classic',
-        'expressive',
-        'flat',
-        if (!AppPlatform.lacksPhonePlugins || _einkMode) 'eink',
-      ];
-
-  String _lookName(AppLocalizations l, String look) => switch (look) {
-        'expressive' => l.lookExpressive,
-        'flat' => l.lookFlat,
-        'eink' => l.lookEink,
-        _ => l.lookClassic,
+  String _backgroundName(AppLocalizations l, String background) => switch (background) {
+        'tonal' => l.appStyleTonal,
+        'flat' => l.backgroundPlain,
+        _ => l.appStyleGlow,
       };
 
-  Future<void> _setLook(String look) async {
-    final l = AppLocalizations.of(context)!;
-    if (look == 'eink') {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(l.einkModeLabel),
-          content: Text(l.einkModeIntroBody),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.einkModeIntroConfirm)),
-          ],
-        ),
-      );
-      if (ok != true || !mounted) return;
-      _setEink(true);
-      return;
-    }
-    if (_einkMode) _setEink(false);
-    final expressive = look == 'expressive';
-    setState(() => _materialExpressive = expressive);
-    PlayerSettings.setMaterialExpressive(expressive);
-    expressiveNotifier.value = AppPlatform.isTv || expressive;
-    _setAppStyle(expressive ? 'tonal' : look == 'flat' ? 'flat' : 'glow');
-    if (expressive && _appColor == 'soft') _setAppColor('true');
+  /// Whether E-ink is offered here: a phone, or E-ink already on.
+  bool get _einkOffered => !AppPlatform.lacksPhonePlugins || _einkMode;
+
+  /// The button style only: rounder shapes that squish, or the standard ones.
+  void _setExpressiveShapes(bool on) {
+    setState(() => _materialExpressive = on);
+    PlayerSettings.setMaterialExpressive(on);
+    setExpressiveLook(AppPlatform.isTv || on);
   }
 
-  /// E-ink lies over the look under it, which comes back when it is off.
+  Future<void> _askEink() async {
+    final l = AppLocalizations.of(context)!;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.einkModeLabel),
+        content: Text(l.einkModeIntroBody),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.einkModeIntroConfirm)),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    _setEink(true);
+  }
+
+  /// E-ink lies over the shapes and background, which come back as they were
+  /// when it is off.
   void _setEink(bool on) {
     setState(() => _einkMode = on);
     PlayerSettings.setEinkMode(on);
@@ -3106,7 +3189,7 @@ class SettingsScreenState extends State<SettingsScreen> {
 
   String _appColorName(AppLocalizations l) => switch (_appColor) {
         'mine' => l.appColorMine,
-        _ when _look == 'expressive' => l.appColorCover,
+        _ when _tonalShown => l.appColorCover,
         'true' => l.appColorTrueCover,
         _ => l.appColorSoftCover,
       };
@@ -3118,14 +3201,14 @@ class SettingsScreenState extends State<SettingsScreen> {
     return [
       SettingsGroup(
         label: l.settingsGroupApp,
-        children: stacksWithoutAbsorbSupport([
+        children: stacksWithoutAbsorbSupport(l, [
           InkWell(
             onTap: _loaded ? () => _pickLanguage() : null,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
               child: Row(
                 children: [
-                  Expanded(child: Text(l.languageLabel, style: tt.titleSmall)),
+                  Expanded(child: Text(l.languageLabel, style: settingsRowTitleStyle(context))),
                   Text(
                     _languageDisplayName(_language, l),
                     style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
@@ -3145,7 +3228,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                 child: Row(
                   children: [
-                    Expanded(child: Text(l.boLibraryVisibilityTitle, style: tt.titleSmall)),
+                    Expanded(child: Text(l.boLibraryVisibilityTitle, style: settingsRowTitleStyle(context))),
                     Icon(Icons.chevron_right_rounded,
                         color: cs.onSurfaceVariant.withValues(alpha: 0.5)),
                   ],
@@ -3160,7 +3243,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                 child: Row(
                   children: [
-                    Expanded(child: Text(l.appIconLabel, style: tt.titleSmall)),
+                    Expanded(child: Text(l.appIconLabel, style: settingsRowTitleStyle(context))),
                     ValueListenableBuilder<String>(
                       valueListenable: AppIconService.current,
                       builder: (context, id, _) => Row(children: [
@@ -3182,7 +3265,7 @@ class SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l.startScreenLabel, style: tt.titleSmall),
+                Text(l.startScreenLabel, style: settingsRowTitleStyle(context)),
                 const SizedBox(height: 4),
                 Text(
                   l.startScreenSubtitle,
@@ -3214,15 +3297,45 @@ class SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
           ),
-          SettingsSwitchTile(
-            title: l.disablePageFade,
-            subtitle: _snappyTransitions ? l.disablePageFadeOnSubtitle : l.disablePageFadeOffSubtitle,
-            value: _snappyTransitions,
-            onChanged: _loaded ? (v) {
-              setState(() => _snappyTransitions = v);
-              PlayerSettings.setSnappyTransitions(v);
-              snappyTransitionsNotifier.value = v;
-            } : null,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l.animationsLabel, style: settingsRowTitleStyle(context)),
+                const SizedBox(height: 4),
+                Text(
+                  switch (_motionLevel) {
+                    MotionLevel.normal => l.animationsDefaultSubtitle,
+                    MotionLevel.faster => l.animationsFasterSubtitle,
+                    MotionLevel.off => l.animationsOffSubtitle,
+                  },
+                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<MotionLevel>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(value: MotionLevel.normal, label: FittedBox(fit: BoxFit.scaleDown, child: Text(l.animationsDefault, maxLines: 1))),
+                      ButtonSegment(value: MotionLevel.faster, label: FittedBox(fit: BoxFit.scaleDown, child: Text(l.animationsFaster, maxLines: 1))),
+                      ButtonSegment(value: MotionLevel.off, label: FittedBox(fit: BoxFit.scaleDown, child: Text(l.animationsOff, maxLines: 1))),
+                    ],
+                    selected: {_motionLevel},
+                    onSelectionChanged: _loaded ? (selected) {
+                      final level = selected.first;
+                      setState(() => _motionLevel = level);
+                      PlayerSettings.setMotionLevel(level);
+                      motionLevelNotifier.value = level;
+                    } : null,
+                    style: const ButtonStyle(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           if (!AppPlatform.lacksPhonePlugins)
             SettingsSwitchTile(
@@ -3235,11 +3348,18 @@ class SettingsScreenState extends State<SettingsScreen> {
                 if (v) Haptics.light();
               } : null,
             ),
+          if (StartAtLogin.supported)
+            SettingsSwitchTile(
+              title: l.startWithWindowsLabel,
+              subtitle: l.startWithWindowsSubtitle,
+              value: _startAtLogin,
+              onChanged: _startAtLoginBusy ? null : _setStartAtLogin,
+            ),
           SettingsSwitchTile(
-            title: 'Classic wording',
+            title: l.settingsClassicWording,
             subtitle: _classicWording
-                  ? 'Using "Play", "Now Playing", "Finished"'
-                  : 'Using "Absorb", "Absorbing", "Fully Absorbed"',
+                  ? l.settingsClassicWordingOnSubtitle
+                  : l.settingsClassicWordingOffSubtitle,
             value: _classicWording,
             onChanged: _loaded ? (v) {
               setState(() => _classicWording = v);
@@ -3259,10 +3379,10 @@ class SettingsScreenState extends State<SettingsScreen> {
           if (!AppPlatform.lacksPhonePlugins &&
               !(AppPlatform.isIOS && MediaQuery.sizeOf(context).shortestSide >= 600)) ...[
             SettingsSwitchTile(
-              title: 'Lock rotation',
+              title: l.settingsLockRotation,
               subtitle: _lockPortrait
-                    ? 'Screen stays in portrait'
-                    : 'Screen can rotate with the device',
+                    ? l.settingsLockRotationOnSubtitle
+                    : l.settingsLockRotationOffSubtitle,
               value: _lockPortrait,
               onChanged: _loaded ? (v) {
                 setState(() => _lockPortrait = v);
@@ -3284,31 +3404,80 @@ class SettingsScreenState extends State<SettingsScreen> {
       SettingsGroup(
         label: l.settingsGroupLook,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(width: double.infinity, child: SegmentedButton<String>(
-                showSelectedIcon: false,
-                segments: [
-                  for (final look in _looks)
-                    ButtonSegment(value: look, label: FittedBox(fit: BoxFit.scaleDown, child: Text(_lookName(l, look), maxLines: 1))),
-                ],
-                selected: {_look},
-                onSelectionChanged: _loaded ? (s) => _setLook(s.first) : null,
-                style: const ButtonStyle(visualDensity: VisualDensity.compact),
-              )),
-              const SizedBox(height: 6),
-              Text(
-                switch (_look) {
-                  'expressive' => l.lookExpressiveDescription,
-                  'flat' => l.flatBackgroundSubtitle,
-                  'eink' => l.einkModeSubtitle,
-                  _ => l.lookClassicDescription,
-                },
-                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+          // A TV always has these shapes, so a switch there would do nothing.
+          if (!AppPlatform.isTv)
+            GrowIn(
+              show: !_einkMode,
+              child: SettingsSwitchTile(
+                title: l.expressiveShapesLabel,
+                subtitle: _materialExpressive ? l.expressiveShapesOnSubtitle : l.expressiveShapesOffSubtitle,
+                value: _materialExpressive,
+                onChanged: _loaded && !_einkMode ? _setExpressiveShapes : null,
               ),
-            ]),
+            ),
+          GrowIn(
+            show: !_einkMode,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(l.backgroundLabel, style: settingsRowTitleStyle(context)),
+                const SizedBox(height: 12),
+                SizedBox(width: double.infinity, child: SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final background in const ['glow', 'tonal', 'flat'])
+                      ButtonSegment(value: background, label: FittedBox(fit: BoxFit.scaleDown, child: Text(_backgroundName(l, background), maxLines: 1))),
+                  ],
+                  selected: {_background},
+                  onSelectionChanged: _loaded && !_einkMode ? (s) => _setAppStyle(s.first) : null,
+                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                )),
+                const SizedBox(height: 6),
+                Text(
+                  switch (_background) {
+                    'tonal' => l.appStyleTonalDescription,
+                    'flat' => l.flatBackgroundSubtitle,
+                    _ => l.appStyleGlowDescription,
+                  },
+                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                ),
+              ]),
+            ),
           ),
+            GrowIn(
+              show: _tonalShown,
+              child: SettingsSliderTile(
+                title: l.tonalStrengthLabel,
+                value: '${(_tonalStrength * 100).round()}%',
+                slider: Slider(
+                  value: _tonalStrength,
+                  onChanged: _loaded ? (v) {
+                    setState(() => _tonalStrength = v);
+                    applyTonalStrength(v);
+                  } : null,
+                  onChangeEnd: (v) => PlayerSettings.setTonalStrength(v),
+                ),
+              ),
+            ),
+            GrowIn(
+              show: !_einkMode && _background == 'glow',
+              child: SettingsSliderTile(
+                title: l.glowStrengthLabel,
+                value: _gradientIntensity <= 0
+                    ? l.off
+                    : '${(_gradientIntensity.clamp(0.0, 0.45) / 0.45 * 100).round()}%',
+                slider: Slider(
+                  value: _gradientIntensity.clamp(0.0, 0.45),
+                  min: 0.0,
+                  max: 0.45,
+                  onChanged: _loaded ? (v) {
+                    setState(() => _gradientIntensity = v);
+                    applyGradientIntensity(v);
+                  } : null,
+                  onChangeEnd: (v) => PlayerSettings.setGradientIntensity(v),
+                ),
+              ),
+            ),
           if (_liquidGlassSupported)
             SettingsSwitchTile(
               title: l.liquidGlassNavLabel,
@@ -3324,7 +3493,7 @@ class SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l.themeLabel, style: tt.titleSmall),
+                Text(l.themeLabel, style: settingsRowTitleStyle(context)),
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
@@ -3350,6 +3519,16 @@ class SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
           ),
+          // Off a phone it is only here to be turned off, then it goes.
+          GrowIn(
+            show: _einkOffered,
+            child: SettingsSwitchTile(
+              title: l.einkModeLabel,
+              subtitle: l.einkModeSubtitle,
+              value: _einkMode,
+              onChanged: _loaded ? (v) => v ? _askEink() : _setEink(false) : null,
+            ),
+          ),
           if ((AppPlatform.isWindows || AppPlatform.isWeb) &&
               WindowBackdrop.supported)
             Padding(
@@ -3359,7 +3538,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   Text(
                     AppPlatform.isWeb ? l.popupLook : l.windowBackground,
-                    style: tt.titleSmall,
+                    style: settingsRowTitleStyle(context),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -3407,16 +3586,16 @@ class SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l.appColorLabel, style: tt.titleSmall),
+                Text(l.appColorLabel, style: settingsRowTitleStyle(context)),
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
                   child: SegmentedButton<String>(
                     showSelectedIcon: false,
-                    // In the Expressive look Tonal strength says how much of
+                    // On the Tonal background Tonal strength says how much of
                     // the cover's color is kept, so there is just the cover.
                     segments: [
-                      if (_look == 'expressive')
+                      if (_tonalShown)
                         ButtonSegment(value: 'true', label: FittedBox(fit: BoxFit.scaleDown, child: Text(l.appColorCover, maxLines: 1)))
                       else ...[
                         ButtonSegment(value: 'soft', label: FittedBox(fit: BoxFit.scaleDown, child: Text(l.appColorSoftCover, maxLines: 1))),
@@ -3424,7 +3603,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                       ],
                       ButtonSegment(value: 'mine', label: FittedBox(fit: BoxFit.scaleDown, child: Text(l.appColorMine, maxLines: 1))),
                     ],
-                    selected: {_look == 'expressive' && _appColor == 'soft' ? 'true' : _appColor},
+                    selected: {_tonalShown && _appColor == 'soft' ? 'true' : _appColor},
                     onSelectionChanged: _loaded ? (selected) => _setAppColor(selected.first) : null,
                     style: const ButtonStyle(
                       visualDensity: VisualDensity.compact,
@@ -3435,7 +3614,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                 Text(
                   switch (_appColor) {
                     'mine' => l.appColorMineDescription,
-                    _ when _look == 'expressive' => l.appColorCoverDescription,
+                    _ when _tonalShown => l.appColorCoverDescription,
                     'true' => l.appColorTrueCoverDescription,
                     _ => l.appColorSoftCoverDescription,
                   },
@@ -3461,46 +3640,15 @@ class SettingsScreenState extends State<SettingsScreen> {
             ),
         ],
       ),
-      if (_look != 'eink')
-        SettingsGroup(
-          label: _lookName(l, _look),
-          children: [
-            if (_look == 'expressive') ...[
-            SettingsSliderTile(
-              title: l.tonalStrengthLabel,
-              value: '${(_tonalStrength * 100).round()}%',
-              slider: Slider(
-                value: _tonalStrength,
-                onChanged: _loaded ? (v) {
-                  setState(() => _tonalStrength = v);
-                  applyTonalStrength(v);
-                } : null,
-                onChangeEnd: (v) => PlayerSettings.setTonalStrength(v),
-              ),
-            ),
-            ] else ...[
-              if (_look == 'classic')
-            SettingsSliderTile(
-              title: l.glowStrengthLabel,
-              value: _gradientIntensity <= 0
-                  ? l.off
-                  : '${(_gradientIntensity.clamp(0.0, 0.45) / 0.45 * 100).round()}%',
-              slider: Slider(
-                value: _gradientIntensity.clamp(0.0, 0.45),
-                min: 0.0,
-                max: 0.45,
-                onChanged: _loaded ? (v) {
-                  setState(() => _gradientIntensity = v);
-                  applyGradientIntensity(v);
-                } : null,
-                onChangeEnd: (v) => PlayerSettings.setGradientIntensity(v),
-              ),
-            ),
-          // The workspace player has its own backdrop and no card behind it.
-          if (!isDesktopWorkspace(context)) Padding(
+      SettingsGroup(
+        label: l.settingsGroupPlayerCard,
+        children: [
+          // The workspace player has its own backdrop and no card behind it,
+          // and on the Tonal background the card is always Tonal, but on a TV.
+          if (!isDesktopWorkspace(context)) GrowIn(show: !_einkMode && (_background != 'tonal' || AppPlatform.isTv), child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(l.bookCardsBackground, style: tt.titleSmall),
+              Text(l.bookCardsBackground, style: settingsRowTitleStyle(context)),
               const SizedBox(height: 4),
               Text(l.bookCardsBackgroundSubtitle, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
               const SizedBox(height: 12),
@@ -3514,13 +3662,13 @@ class SettingsScreenState extends State<SettingsScreen> {
                     : null,
               ),
             ]),
-          ),
-          Padding(
+          )),
+          GrowIn(show: !_einkMode, child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l.cardButtonFill, style: tt.titleSmall),
+                Text(l.cardButtonFill, style: settingsRowTitleStyle(context)),
                 const SizedBox(height: 4),
                 Text(
                   l.cardButtonFillSubtitle,
@@ -3549,17 +3697,11 @@ class SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
             ),
-          ),
-            ],
-          ],
-        ),
-      SettingsGroup(
-        label: l.settingsGroupPlayerCard,
-        children: [
+          )),
           if (!isDesktopWorkspace(context)) Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(l.cardSwipeStyle, style: tt.bodyMedium?.copyWith(color: cs.onSurface)),
+              Text(l.cardSwipeStyle, style: settingsRowTitleStyle(context)),
               const SizedBox(height: 8),
               SizedBox(width: double.infinity, child: SegmentedButton<String>(
                 showSelectedIcon: false,
@@ -3586,7 +3728,7 @@ class SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l.cardButtonShape, style: tt.titleSmall),
+                Text(l.cardButtonShape, style: settingsRowTitleStyle(context)),
                 const SizedBox(height: 4),
                 Text(
                   l.cardButtonShapeSubtitle,
@@ -3650,15 +3792,6 @@ class SettingsScreenState extends State<SettingsScreen> {
             )),
           ),
           SettingsSwitchTile(
-            title: l.coverPlayPause,
-            subtitle: _coverPlayButton ? l.coverPlayPauseOnSubtitle : l.coverPlayPauseOffSubtitle,
-            value: _coverPlayButton,
-            onChanged: _loaded ? (v) {
-              setState(() => _coverPlayButton = v);
-              PlayerSettings.setCoverPlayButton(v);
-            } : null,
-          ),
-          SettingsSwitchTile(
             title: l.bookBarChapterMarks,
             subtitle: l.bookBarChapterMarksSubtitle,
             value: _bookBarChapterMarks,
@@ -3708,7 +3841,7 @@ class SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l.coverSize, style: tt.titleSmall),
+                Text(l.coverSize, style: settingsRowTitleStyle(context)),
                 const SizedBox(height: 4),
                 Text(
                   l.coverSizeSubtitle,
@@ -3752,7 +3885,7 @@ class SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l.progressTextSize, style: tt.titleSmall),
+                Text(l.progressTextSize, style: settingsRowTitleStyle(context)),
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
@@ -3839,7 +3972,7 @@ class SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l.statsGoalTitle, style: tt.titleSmall),
+                Text(l.statsGoalTitle, style: settingsRowTitleStyle(context)),
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
@@ -3886,7 +4019,7 @@ class SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l.statsBookChallengeTitle, style: tt.titleSmall),
+                Text(l.statsBookChallengeTitle, style: settingsRowTitleStyle(context)),
                 _statsStepperRow(cs, tt, l.statsBookChallengeDesc,
                     _statsBookGoal == 0 ? l.statsGoalOff : l.statsBooksShort(_statsBookGoal),
                     onTapValue: _editStatsBookTarget,
@@ -3915,7 +4048,7 @@ class SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l.statsChartTitle, style: tt.titleSmall),
+                Text(l.statsChartTitle, style: settingsRowTitleStyle(context)),
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
@@ -3987,7 +4120,7 @@ class SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l.statsSectionsTitle, style: tt.titleSmall),
+                Text(l.statsSectionsTitle, style: settingsRowTitleStyle(context)),
                 const SizedBox(height: 4),
                 Text(
                   l.dragToReorderTapEye,
@@ -4026,6 +4159,15 @@ class SettingsScreenState extends State<SettingsScreen> {
               PlayerSettings.setFullScreenPlayer(v);
             } : null,
           ),
+          SettingsSwitchTile(
+            title: l.coverPlayPause,
+            subtitle: _coverPlayButton ? l.coverPlayPauseOnSubtitle : l.coverPlayPauseOffSubtitle,
+            value: _coverPlayButton,
+            onChanged: _loaded ? (v) {
+              setState(() => _coverPlayButton = v);
+              PlayerSettings.setCoverPlayButton(v);
+            } : null,
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
             child: Column(
@@ -4033,9 +4175,7 @@ class SettingsScreenState extends State<SettingsScreen> {
               children: [
                 Text(
                   l.cardScrubbers,
-                  style: tt.bodyMedium?.copyWith(
-                    color: cs.onSurface,
-                  ),
+                  style: settingsRowTitleStyle(context),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -4081,6 +4221,8 @@ class SettingsScreenState extends State<SettingsScreen> {
               PlayerSettings.setKeepScreenOnInPlayer(v);
             } : null,
           ),
+          // Media Controls is hidden on desktop, and the bottom bar reads this.
+          if (desktop) _chapterProgressTile(context),
         ],
       ),
       SettingsGroup(
@@ -4094,18 +4236,14 @@ class SettingsScreenState extends State<SettingsScreen> {
               // show it locked on rather than a toggle that snaps back.
               final effectiveMerge =
                   _mergeAbsorbingLibraries || _podcastTabEnabled;
-              return SwitchListTile.adaptive(
-                title: Row(children: [
-                  Flexible(child: Text(w.mergeLibraries)),
-                  _infoIcon(w.mergeLibrariesInfoTitle, w.mergeLibrariesInfoContent),
-                ]),
-                subtitle: Text(
-                  _podcastTabEnabled
-                      ? l.settingsMergeImpliedByPodcastTab
-                      : effectiveMerge
-                          ? w.mergeLibrariesOnSubtitle
-                          : w.mergeLibrariesOffSubtitle,
-                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+              return SettingsSwitchTile(
+                title: w.mergeLibraries,
+                onInfo: () => _showInfo(w.mergeLibrariesInfoTitle, w.mergeLibrariesInfoContent),
+                subtitle: _podcastTabEnabled
+                    ? l.settingsMergeImpliedByPodcastTab
+                    : effectiveMerge
+                        ? w.mergeLibrariesOnSubtitle
+                        : w.mergeLibrariesOffSubtitle,
                 value: effectiveMerge,
                 onChanged: (_loaded && !_podcastTabEnabled) ? (v) async {
                   setState(() => _mergeAbsorbingLibraries = v);
@@ -4119,7 +4257,7 @@ class SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Text(l.queueMode, style: tt.bodyMedium?.copyWith(color: cs.onSurface)),
+                Text(l.queueMode, style: settingsRowTitleStyle(context)),
                 const SizedBox(width: 4),
                 GestureDetector(
                   onTap: () => showDialog(
@@ -4214,62 +4352,61 @@ class SettingsScreenState extends State<SettingsScreen> {
                   )),
                 ],
               ],
-              if (_bookQueueMode != 'off' || _podcastQueueMode != 'off') ...[
-                const SizedBox(height: 4),
-                SwitchListTile.adaptive(
-                  title: Text(l.autoDownloadQueue),
-                  subtitle: Text(
-                    _queueAutoDownload
-                        ? l.autoDownloadQueueOnSubtitle(_rollingDownloadCount)
-                        : l.autoDownloadQueueOffSubtitle,
-                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                  value: _queueAutoDownload,
-                  onChanged: _loaded ? (v) async {
-                    setState(() => _queueAutoDownload = v);
-                    await PlayerSettings.setQueueAutoDownload(v);
-                    unawaited(lib.syncQueueAutoDownloads());
-                  } : null,
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ],
             ]),
           ),
+          if (_bookQueueMode != 'off' || _podcastQueueMode != 'off')
+            SettingsSwitchTile(
+              title: l.autoDownloadQueue,
+              subtitle: _queueAutoDownload
+                  ? l.autoDownloadQueueOnSubtitle(_rollingDownloadCount)
+                  : l.autoDownloadQueueOffSubtitle,
+              value: _queueAutoDownload,
+              onChanged: _loaded ? (v) async {
+                setState(() => _queueAutoDownload = v);
+                await PlayerSettings.setQueueAutoDownload(v);
+                unawaited(lib.syncQueueAutoDownloads());
+              } : null,
+            ),
         ],
       ),
     ];
   }
 
-  List<Widget> _mediaControlsGroups(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+  Widget _chapterProgressTile(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     // On a computer this switch is about the player along the bottom.
     final bottomPlayer = isDesktopWorkspace(context);
+    return SettingsSwitchTile(
+      title: bottomPlayer
+          ? l.chapterProgressInNowPlayingBar
+          : AppPlatform.isIOS
+              ? l.chapterProgressInNotificationIos
+              : l.chapterProgressInNotification,
+      subtitle: bottomPlayer
+          ? (_notifChapterProgress
+              ? l.chapterProgressInNowPlayingBarOnSubtitle
+              : l.chapterProgressInNowPlayingBarOffSubtitle)
+          : _notifChapterProgress
+            ? (AppPlatform.isIOS
+                ? l.chapterProgressOnSubtitleIos
+                : l.chapterProgressOnSubtitle)
+            : l.chapterProgressOffSubtitle,
+      value: _notifChapterProgress,
+      onChanged: _loaded ? (v) {
+        setState(() => _notifChapterProgress = v);
+        PlayerSettings.setNotificationChapterProgress(v);
+      } : null,
+    );
+  }
+
+  List<Widget> _mediaControlsGroups(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final l = AppLocalizations.of(context)!;
     return [
       SettingsGroup(
         label: l.settingsGroupLockScreen,
         children: [
-          SettingsSwitchTile(
-            title: bottomPlayer
-                ? l.chapterProgressInNowPlayingBar
-                : AppPlatform.isIOS
-                    ? l.chapterProgressInNotificationIos
-                    : l.chapterProgressInNotification,
-            subtitle: bottomPlayer
-                ? (_notifChapterProgress
-                    ? l.chapterProgressInNowPlayingBarOnSubtitle
-                    : l.chapterProgressInNowPlayingBarOffSubtitle)
-                : _notifChapterProgress
-                  ? (AppPlatform.isIOS
-                      ? l.chapterProgressOnSubtitleIos
-                      : l.chapterProgressOnSubtitle)
-                  : l.chapterProgressOffSubtitle,
-            value: _notifChapterProgress,
-            onChanged: _loaded ? (v) {
-              setState(() => _notifChapterProgress = v);
-              PlayerSettings.setNotificationChapterProgress(v);
-            } : null,
-          ),
+          _chapterProgressTile(context),
           SettingsTile(
             title: l.nowPlayingText,
             subtitle: l.nowPlayingTextSubtitle,
@@ -4295,10 +4432,10 @@ class SettingsScreenState extends State<SettingsScreen> {
           // player's two extra slots. iOS uses CarPlay's own buttons.
           if (AppPlatform.isAndroid) ...[
             SettingsSwitchTile(
-              title: 'Duck brief interruptions',
+              title: l.settingsDuckInterruptions,
               subtitle: _duckBriefInterruptions
-                    ? 'Notifications and prompts lower the volume instead of pausing'
-                    : 'Notifications and prompts pause playback',
+                    ? l.settingsDuckInterruptionsOnSubtitle
+                    : l.settingsDuckInterruptionsOffSubtitle,
               value: _duckBriefInterruptions,
               onChanged: _loaded ? (v) {
                 setState(() => _duckBriefInterruptions = v);
@@ -4864,7 +5001,7 @@ class SettingsScreenState extends State<SettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 12),
-                Text(l.downloadOverWifiOnly, style: tt.bodyMedium?.copyWith(color: cs.onSurface)),
+                Text(l.downloadOverWifiOnly, style: settingsRowTitleStyle(context)),
                 const SizedBox(height: 8),
                 SizedBox(width: double.infinity, child: SegmentedButton<bool>(
                   showSelectedIcon: false,
@@ -4888,7 +5025,7 @@ class SettingsScreenState extends State<SettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 12),
-                Text(l.concurrentDownloads, style: tt.bodyMedium?.copyWith(color: cs.onSurface)),
+                Text(l.concurrentDownloads, style: settingsRowTitleStyle(context)),
                 const SizedBox(height: 8),
                 SizedBox(width: double.infinity, child: SegmentedButton<int>(
                   showSelectedIcon: false,
@@ -4938,23 +5075,35 @@ class SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
           SettingsSwitchTile(
-            title: 'Auto-download series',
+            title: l.settingsAutoDownloadSeries,
             subtitle: _autoSeriesDownloadDefault
-                  ? 'Starting a book in a series keeps the next books downloaded'
-                  : 'Turn on series downloads yourself from the series menu',
+                  ? l.settingsAutoDownloadSeriesOnSubtitle
+                  : l.settingsAutoDownloadSeriesOffSubtitle,
             value: _autoSeriesDownloadDefault,
             onChanged: _loaded ? (v) {
               setState(() => _autoSeriesDownloadDefault = v);
               PlayerSettings.setAutoSeriesDownloadDefault(v);
             } : null,
           ),
+          if (lib.hasPodcastLibrary)
+            SettingsSwitchTile(
+              title: l.settingsAutoDownloadShows,
+              subtitle: _autoShowDownloadDefault
+                  ? l.settingsAutoDownloadShowsOnSubtitle
+                  : l.settingsAutoDownloadShowsOffSubtitle,
+              value: _autoShowDownloadDefault,
+              onChanged: _loaded ? (v) {
+                setState(() => _autoShowDownloadDefault = v);
+                PlayerSettings.setAutoShowDownloadDefault(v);
+              } : null,
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: [
-                  Text(l.keepNext, style: tt.bodyMedium?.copyWith(color: cs.onSurface)),
+                  Text(l.keepNext, style: settingsRowTitleStyle(context)),
                   _infoIcon(l.keepNextInfoTitle, l.keepNextInfoContent),
                 ]),
                 const SizedBox(height: 8),
@@ -5009,29 +5158,21 @@ class SettingsScreenState extends State<SettingsScreen> {
         label: l.settingsGroupStorage,
         children: [
           if (!AppPlatform.isIOS && _canPickDownloadLocation)
-          ListTile(
-            leading: Icon(Icons.folder_outlined, color: cs.onSurfaceVariant),
-            title: Text(l.downloadLocation),
-            subtitle: Text(
-              _downloadLocationLabel,
-              style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+          SettingsTile(
+            icon: Icons.folder_outlined,
+            title: l.downloadLocation,
+            subtitle: _downloadLocationLabel,
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _pickDownloadLocation(context, cs, tt),
           ),
           if (_totalDownloadSizeBytes > 0 || _deviceTotalBytes > 0) ...[
-            ListTile(
-              leading: Icon(Icons.data_usage_rounded, color: cs.onSurfaceVariant),
-              title: Text(l.storageUsed),
-              subtitle: Text(
-                [
-                  if (_totalDownloadSizeBytes > 0) l.storageUsedByDownloads(_formatBytes(_totalDownloadSizeBytes)),
-                  if (_deviceTotalBytes > 0) l.storageFreeOfTotal(_formatBytes(_deviceAvailableBytes), _formatBytes(_deviceTotalBytes)),
-                ].join('\n'),
-                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-              isThreeLine: _totalDownloadSizeBytes > 0 && _deviceTotalBytes > 0,
+            SettingsTile(
+              icon: Icons.data_usage_rounded,
+              title: l.storageUsed,
+              subtitle: [
+                if (_totalDownloadSizeBytes > 0) l.storageUsedByDownloads(_formatBytes(_totalDownloadSizeBytes)),
+                if (_deviceTotalBytes > 0) l.storageFreeOfTotal(_formatBytes(_deviceAvailableBytes), _formatBytes(_deviceTotalBytes)),
+              ].join('\n'),
             ),
           ],
           SettingsTile(
@@ -5049,7 +5190,7 @@ class SettingsScreenState extends State<SettingsScreen> {
               children: [
                 const SizedBox(height: 12),
                 Row(children: [
-                  Text(l.streamingCache, style: tt.bodyMedium?.copyWith(color: cs.onSurface)),
+                  Text(l.streamingCache, style: settingsRowTitleStyle(context)),
                   _infoIcon(l.streamingCacheInfoTitle, l.streamingCacheInfoContent),
                 ]),
                 const SizedBox(height: 4),
@@ -5140,10 +5281,9 @@ class SettingsScreenState extends State<SettingsScreen> {
               orElse: () => podcastLibs.first,
             )['name'] as String? ?? '';
             return Column(children: [
-              SwitchListTile.adaptive(
-                title: Text(l.settingsPodcastTab),
-                subtitle: Text(l.settingsPodcastTabDesc,
-                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+              SettingsSwitchTile(
+                title: l.settingsPodcastTab,
+                subtitle: l.settingsPodcastTabDesc,
                 value: _podcastTabEnabled,
                 onChanged: _loaded ? (v) async {
                   var libId = _podcastTabLibraryId;
@@ -5159,10 +5299,9 @@ class SettingsScreenState extends State<SettingsScreen> {
                 } : null,
               ),
               if (_podcastTabEnabled && podcastLibs.length > 1)
-                ListTile(
-                  title: Text(l.settingsPodcastTabLibrary),
-                  subtitle: Text(currentName,
-                      style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                SettingsTile(
+                  title: l.settingsPodcastTabLibrary,
+                  subtitle: currentName,
                   trailing: Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
                   onTap: () => _pickPodcastTabLibrary(podcastLibs),
                 ),
@@ -5235,11 +5374,10 @@ class SettingsScreenState extends State<SettingsScreen> {
               final name = library['name'] as String? ?? l.libraryFallback;
               final mediaType = library['mediaType'] as String? ?? 'book';
               final isSelected = id == lib.selectedLibraryId;
-              return ListTile(
-                leading: Icon(
-                  mediaType == 'podcast' ? Icons.podcasts_rounded : Icons.auto_stories_rounded,
-                  color: isSelected ? cs.primary : cs.onSurfaceVariant),
-                title: Text(name),
+              return SettingsTile(
+                icon: mediaType == 'podcast' ? Icons.podcasts_rounded : Icons.auto_stories_rounded,
+                iconColor: isSelected ? cs.primary : null,
+                title: name,
                 trailing: isSelected ? Icon(Icons.check_circle_rounded, color: cs.primary) : null,
                 onTap: () { if (!isSelected) lib.selectLibrary(id); },
               );
@@ -5258,7 +5396,7 @@ class SettingsScreenState extends State<SettingsScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                 child: Row(children: [
-                  Expanded(child: Text(l.coverShapeLabel)),
+                  Expanded(child: Text(l.coverShapeLabel, style: settingsRowTitleStyle(context))),
                   Text(_coverShapeValueLabel(l, _curLibCoverShape),
                       style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
                   Icon(Icons.chevron_right_rounded,
@@ -5271,7 +5409,7 @@ class SettingsScreenState extends State<SettingsScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                 child: Row(children: [
-                  Expanded(child: Text(l.subtitleVisibilityLabel)),
+                  Expanded(child: Text(l.subtitleVisibilityLabel, style: settingsRowTitleStyle(context))),
                   Text(_subtitleVisibilityValueLabel(l, _curLibSubtitles),
                       style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
                   Icon(Icons.chevron_right_rounded,
@@ -5436,7 +5574,6 @@ class SettingsScreenState extends State<SettingsScreen> {
 
   List<Widget> _issuesGroups(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
     final l = AppLocalizations.of(context)!;
     final auth = context.watch<AuthProvider>();
     return [
@@ -5457,11 +5594,10 @@ class SettingsScreenState extends State<SettingsScreen> {
               WelcomeSheet.showIfNeeded(context);
             },
           ),
-          SwitchListTile.adaptive(
-            secondary: Icon(Icons.new_releases_outlined, color: cs.onSurfaceVariant),
-            title: Text(l.settingsWhatsNew),
-            subtitle: Text(l.settingsWhatsNewSubtitle,
-                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+          SettingsSwitchTile(
+            icon: Icons.new_releases_outlined,
+            title: l.settingsWhatsNew,
+            subtitle: l.settingsWhatsNewSubtitle,
             value: _whatsNewOn,
             onChanged: (v) {
               setState(() => _whatsNewOn = v);
@@ -5472,7 +5608,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       ),
       SettingsGroup(
         label: l.settingsGroupContact,
-        children: stacksWithoutAbsorbSupport([
+        children: stacksWithoutAbsorbSupport(l, [
           SettingsTile(
             icon: Icons.bug_report_outlined,
             title: l.bugsAndFeatureRequests,
@@ -5581,7 +5717,6 @@ class SettingsScreenState extends State<SettingsScreen> {
 
   List<Widget> _advancedGroups(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
     final l = AppLocalizations.of(context)!;
     final auth = context.watch<AuthProvider>();
     return [
@@ -5630,11 +5765,11 @@ class SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             if (auth.useLocalServer) ...[
-              ListTile(
-                leading: Icon(Icons.check_circle_rounded, color: Colors.greenAccent.shade400),
-                title: Text(l.localServerOnConnectedSubtitle),
-                subtitle: Text(_localServerUrl,
-                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+              SettingsTile(
+                icon: Icons.check_circle_rounded,
+                iconColor: Colors.greenAccent.shade400,
+                title: l.localServerOnConnectedSubtitle,
+                subtitle: _localServerUrl,
               ),
             ],
           ],
@@ -5657,12 +5792,14 @@ class SettingsScreenState extends State<SettingsScreen> {
       SettingsGroup(
         label: l.settingsGroupApp,
         children: [
-          SettingsTile(
-            title: l.navHoldSettingTitle,
-            subtitle: l.navHoldSettingSubtitle,
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: _showNavHoldDialog,
-          ),
+          // The workspace has no bottom tabs to hold.
+          if (!isDesktopWorkspace(context))
+            SettingsTile(
+              title: l.navHoldSettingTitle,
+              subtitle: l.navHoldSettingSubtitle,
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _showNavHoldDialog,
+            ),
           if (AppPlatform.isAndroid) ...[
             SettingsSwitchTile(
               title: l.mp3IndexSeeking,

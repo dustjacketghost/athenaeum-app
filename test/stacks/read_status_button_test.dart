@@ -466,6 +466,7 @@ void main() {
   });
 
   testWidgets('Finished asks first, then marks the book finished', (tester) async {
+    ProgressSyncService().forgetSeenWrites();
     ReadStatusMemory.remember('7', 'reading');
     await tester.pumpWidget(app(FakeAuth(server.api), lib, button()));
     await tester.pumpAndSettle();
@@ -491,6 +492,7 @@ void main() {
   });
 
   testWidgets('leaving Finished from the player marks it not finished first', (tester) async {
+    ProgressSyncService().forgetSeenWrites();
     lib.markFinishedLocally('7', skipRefresh: true, skipAutoAdvance: true);
     await tester.pumpWidget(app(FakeAuth(server.api), lib, button()));
     await tester.pumpAndSettle();

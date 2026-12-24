@@ -20,6 +20,8 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
 
 2026-12-21: now includes Absorb 1.15.1 Beta 11 (pre-release `v1.15.1-319`, `55d6a181`). Absorb's own fix for Stats on newer BookOrbit servers came in beside the app's; Hads chose to combine them: Stats keeps the app's website-matching numbers, and "where the time went" now covers every year with Absorb's device groups (Absorb's `_myReadingStats` stays in the file, unused, to keep later merges simple).
 
+2026-12-24: now includes Absorb 1.16.0 (stable release `v1.16.0`, `12021f85`), which takes in Beta 12 and Beta 13. Absorb now paints its own shape-changing play and pause icon on the big play buttons; the app keeps the icons Hads chose there (`lib/stacks/player/play_icon.dart`, switched by `PlayPauseGlyph.chosenIcons` in `lib/widgets/expressive.dart`). Absorb's new Dock tab and select-several actions belong to its Book Dock library, which this app replaced with its own Book Dock page, so they don't show.
+
 - **Top bar.** The tabs' title rows end in the notification bell on every tab
   but the player's (Library, Stats and Settings as well as Home, 2026-12-22;
   phones only outside Home). The library button on Library is an icon without the

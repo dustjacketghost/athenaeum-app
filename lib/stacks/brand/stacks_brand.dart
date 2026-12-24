@@ -14,21 +14,20 @@ const stacksAppName = 'Athenaeum';
 /// Discord and contact email, which would send this app's problems to
 /// Absorb's developer, and the "Classic wording" switch (the wording is
 /// always the plain one, see rebrand.py).
-const _absorbWordingSwitch = 'Classic wording';
 final _absorbSupportIcons = {Icons.bug_report_outlined, Icons.discord, Icons.email_outlined};
 
 /// [tiles] without Absorb's bug tracker, Discord, contact email and wording
 /// switch.
-List<Widget> stacksWithoutAbsorbSupport(List<Widget> tiles) => [
+List<Widget> stacksWithoutAbsorbSupport(AppLocalizations l, List<Widget> tiles) => [
       for (final t in tiles)
-        if (!(t is SettingsSwitchTile && t.title == _absorbWordingSwitch) &&
+        if (!(t is SettingsSwitchTile && t.title == l.settingsClassicWording) &&
             !(t is SettingsTile && _absorbSupportIcons.contains(t.icon)))
           t,
     ];
 
 /// The same entries left out of the settings search.
 List<SettingSearchEntry> stacksWithoutAbsorbSearch(AppLocalizations l, List<SettingSearchEntry> entries) {
-  final hidden = {_absorbWordingSwitch, l.bugsAndFeatureRequests, l.joinDiscord, l.contact};
+  final hidden = {l.settingsClassicWording, l.bugsAndFeatureRequests, l.joinDiscord, l.contact};
   return [for (final e in entries) if (!hidden.contains(e.title)) e];
 }
 

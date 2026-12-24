@@ -1458,6 +1458,84 @@ abstract class AppLocalizations {
   /// **'Use Add to Absorbing on a book or episode to put it here. Items play in this order.'**
   String get desktopAbsorbingQueueHint;
 
+  /// No description provided for @desktopUnknownAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown author'**
+  String get desktopUnknownAuthor;
+
+  /// No description provided for @desktopMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get desktopMute;
+
+  /// No description provided for @desktopUnmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get desktopUnmute;
+
+  /// No description provided for @desktopVolumePercent.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume {percent} percent'**
+  String desktopVolumePercent(int percent);
+
+  /// No description provided for @desktopReplaceCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace covers'**
+  String get desktopReplaceCovers;
+
+  /// No description provided for @desktopReplaceDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace details'**
+  String get desktopReplaceDetails;
+
+  /// No description provided for @workspaceAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get workspaceAccount;
+
+  /// No description provided for @workspaceDeselect.
+  ///
+  /// In en, this message translates to:
+  /// **'Deselect'**
+  String get workspaceDeselect;
+
+  /// No description provided for @workspaceSmallerCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Smaller covers'**
+  String get workspaceSmallerCovers;
+
+  /// No description provided for @workspaceBiggerCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Bigger covers'**
+  String get workspaceBiggerCovers;
+
+  /// No description provided for @workspaceKeepSidebarOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep sidebar expanded'**
+  String get workspaceKeepSidebarOpen;
+
+  /// No description provided for @workspaceUnpinSidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin sidebar'**
+  String get workspaceUnpinSidebar;
+
+  /// No description provided for @workspaceSmartScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Scope'**
+  String get workspaceSmartScope;
+
   /// No description provided for @absorbingDone.
   ///
   /// In en, this message translates to:
@@ -2460,6 +2538,18 @@ abstract class AppLocalizations {
   /// **'Library'**
   String get appShellLibraryTab;
 
+  /// No description provided for @appShellDockTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Dock'**
+  String get appShellDockTab;
+
+  /// No description provided for @lpFinishedOnAnotherDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished on another device'**
+  String get lpFinishedOnAnotherDevice;
+
   /// No description provided for @appShellAbsorbingTab.
   ///
   /// In en, this message translates to:
@@ -3030,23 +3120,47 @@ abstract class AppLocalizations {
   /// **'Stats'**
   String get startScreenStats;
 
-  /// No description provided for @disablePageFade.
+  /// No description provided for @animationsLabel.
   ///
   /// In en, this message translates to:
-  /// **'Disable page slide'**
-  String get disablePageFade;
+  /// **'Animations'**
+  String get animationsLabel;
 
-  /// No description provided for @disablePageFadeOnSubtitle.
+  /// No description provided for @animationsDefault.
   ///
   /// In en, this message translates to:
-  /// **'Pages switch instantly'**
-  String get disablePageFadeOnSubtitle;
+  /// **'Default'**
+  String get animationsDefault;
 
-  /// No description provided for @disablePageFadeOffSubtitle.
+  /// No description provided for @animationsFaster.
   ///
   /// In en, this message translates to:
-  /// **'Pages slide over when switching tabs'**
-  String get disablePageFadeOffSubtitle;
+  /// **'Faster'**
+  String get animationsFaster;
+
+  /// No description provided for @animationsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get animationsOff;
+
+  /// No description provided for @animationsDefaultSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pages slide and cards grow and flip'**
+  String get animationsDefaultSubtitle;
+
+  /// No description provided for @animationsFasterSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The same moves in about half the time'**
+  String get animationsFasterSubtitle;
+
+  /// No description provided for @animationsOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything opens and switches instantly'**
+  String get animationsOffSubtitle;
 
   /// No description provided for @hapticFeedback.
   ///
@@ -4122,6 +4236,48 @@ abstract class AppLocalizations {
   /// **'Add to library'**
   String get bookDockAddToLibrary;
 
+  /// No description provided for @bookDockBulkFiled.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Added 1 file to {library}} other{Added {count} files to {library}}}'**
+  String bookDockBulkFiled(int count, String library);
+
+  /// No description provided for @bookDockBulkFiledSome.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {added} of {total} to {library}'**
+  String bookDockBulkFiledSome(int added, int total, String library);
+
+  /// No description provided for @bookDockBulkUsedFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Used the found details on {used} of {total}'**
+  String bookDockBulkUsedFound(int used, int total);
+
+  /// No description provided for @bookDockBulkLookingUp.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Looking up details for 1 file} other{Looking up details for {count} files}}'**
+  String bookDockBulkLookingUp(int count);
+
+  /// No description provided for @bookDockBulkRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This deletes 1 file from the server.} other{This deletes {count} files from the server.}}'**
+  String bookDockBulkRemoveBody(int count);
+
+  /// No description provided for @bookDockBulkRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Removed 1 file from Book Dock} other{Removed {count} files from Book Dock}}'**
+  String bookDockBulkRemoved(int count);
+
+  /// No description provided for @bookDockBulkRemovedSome.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed {removed} of {total} from Book Dock'**
+  String bookDockBulkRemovedSome(int removed, int total);
+
   /// No description provided for @bookDockUseFound.
   ///
   /// In en, this message translates to:
@@ -5159,6 +5315,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Top book'**
   String get yirTopBook;
+
+  /// No description provided for @yirBooksListened.
+  ///
+  /// In en, this message translates to:
+  /// **'Books listened'**
+  String get yirBooksListened;
+
+  /// No description provided for @yirTopNarrator.
+  ///
+  /// In en, this message translates to:
+  /// **'Top narrator'**
+  String get yirTopNarrator;
+
+  /// No description provided for @yirLongestFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest finished'**
+  String get yirLongestFinished;
 
   /// No description provided for @yirShare.
   ///
@@ -6419,6 +6593,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} ch left'**
   String chaptersLeftCount(int count);
+
+  /// No description provided for @chaptersShortCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} ch'**
+  String chaptersShortCount(int count);
 
   /// No description provided for @sectionDownloadsAndStorage.
   ///
@@ -8352,6 +8532,12 @@ abstract class AppLocalizations {
   /// **'Fully Absorb'**
   String get fullyAbsorbAction;
 
+  /// No description provided for @fullyAbsorbAllAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Fully Absorb All'**
+  String get fullyAbsorbAllAction;
+
   /// No description provided for @removeFromAbsorbing.
   ///
   /// In en, this message translates to:
@@ -10068,6 +10254,24 @@ abstract class AppLocalizations {
   /// **'Keyboard shortcuts'**
   String get keyboardShortcuts;
 
+  /// No description provided for @startWithWindowsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with Windows'**
+  String get startWithWindowsLabel;
+
+  /// No description provided for @startWithWindowsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the app when you sign in to this computer'**
+  String get startWithWindowsSubtitle;
+
+  /// No description provided for @startWithWindowsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not change this in Windows'**
+  String get startWithWindowsFailed;
+
   /// No description provided for @shortcutPlayPause.
   ///
   /// In en, this message translates to:
@@ -10899,6 +11103,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hidden'**
   String get cardLayoutHidden;
+
+  /// No description provided for @roundNameWake.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen on'**
+  String get roundNameWake;
+
+  /// No description provided for @roundNameFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get roundNameFind;
+
+  /// No description provided for @roundNameTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcript'**
+  String get roundNameTranscript;
+
+  /// No description provided for @cardLayoutLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {count} buttons on the card'**
+  String cardLayoutLimit(int count);
+
+  /// No description provided for @cardLayoutLimitBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {count} buttons in the bar, counting More'**
+  String cardLayoutLimitBar(int count);
 
   /// No description provided for @speed.
   ///
@@ -15194,7 +15428,7 @@ abstract class AppLocalizations {
   /// No description provided for @tipsSheetCoverPlayPauseDesc.
   ///
   /// In en, this message translates to:
-  /// **'Turn on Cover play/pause in Settings under Absorbing Cards, then tap the cover on any card to play or pause. The controls below lose their play button to make room.'**
+  /// **'Turn on Cover play/pause in Settings under Playback, then tap the cover on any card to play or pause. The controls below lose their play button to make room.'**
   String get tipsSheetCoverPlayPauseDesc;
 
   /// No description provided for @tipsSheetFullScreenPlayerTitle.
@@ -15638,7 +15872,7 @@ abstract class AppLocalizations {
   /// No description provided for @tipsSheetAppLookDesc.
   ///
   /// In en, this message translates to:
-  /// **'In Settings under Appearance, let the app take its color from the book you\'re playing. The Tonal style carries that color through every page.'**
+  /// **'In Settings under Appearance, let the app take its color from the book you\'re playing. The Tonal background carries that color through every page.'**
   String get tipsSheetAppLookDesc;
 
   /// No description provided for @tipsSectionListening.
@@ -15892,6 +16126,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Invalid username or password'**
   String get authInvalidUsernameOrPassword;
+
+  /// No description provided for @authTooManyTries.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many sign-in tries. Wait a few minutes and try again.'**
+  String get authTooManyTries;
 
   /// No description provided for @authInvalidApiKey.
   ///
@@ -18743,6 +18983,12 @@ abstract class AppLocalizations {
   /// **'Chapters'**
   String get readerChapters;
 
+  /// No description provided for @readerAudioChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio chapters'**
+  String get readerAudioChapters;
+
   /// No description provided for @readerSettings.
   ///
   /// In en, this message translates to:
@@ -19444,6 +19690,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'From your server'**
   String get readerServerFonts;
+
+  /// No description provided for @readerFontNewerVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'A newer version is out: {name}'**
+  String readerFontNewerVersion(String name);
+
+  /// No description provided for @readerFontGetNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Get the newer version'**
+  String get readerFontGetNewer;
 
   /// No description provided for @readerFontTooLarge.
   ///
@@ -20603,6 +20861,96 @@ abstract class AppLocalizations {
   /// **'Replace'**
   String get syncSettingsDownloadWarnConfirm;
 
+  /// No description provided for @syncFirstTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your server already has settings'**
+  String get syncFirstTitle;
+
+  /// No description provided for @syncFirstBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Another device has synced settings for this account. Download them to this device, or replace them with the settings on this device? Replacing changes them on every synced device.'**
+  String get syncFirstBody;
+
+  /// No description provided for @syncFirstDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get syncFirstDownload;
+
+  /// No description provided for @syncFirstUseDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this device'**
+  String get syncFirstUseDevice;
+
+  /// No description provided for @syncHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier settings'**
+  String get syncHistoryTitle;
+
+  /// No description provided for @syncHistoryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This device keeps its settings from before a sync changed them, so you can go back. Lists, notes and highlights are not included.'**
+  String get syncHistoryBody;
+
+  /// No description provided for @syncHistoryKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Copies to keep'**
+  String get syncHistoryKeep;
+
+  /// No description provided for @syncHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing kept yet'**
+  String get syncHistoryEmpty;
+
+  /// No description provided for @syncHistoryBeforeSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Before a sync'**
+  String get syncHistoryBeforeSync;
+
+  /// No description provided for @syncHistoryBeforeDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Before a download'**
+  String get syncHistoryBeforeDownload;
+
+  /// No description provided for @syncHistoryBeforeGoBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Before going back'**
+  String get syncHistoryBeforeGoBack;
+
+  /// No description provided for @syncHistoryGoBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back'**
+  String get syncHistoryGoBack;
+
+  /// No description provided for @syncHistoryGoBackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back to these settings?'**
+  String get syncHistoryGoBackTitle;
+
+  /// No description provided for @syncHistoryGoBackBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This device goes back to its settings from {when}. Your other devices get them on their next sync.'**
+  String syncHistoryGoBackBody(String when);
+
+  /// No description provided for @syncHistoryRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings restored'**
+  String get syncHistoryRestored;
+
   /// No description provided for @readerCopied.
   ///
   /// In en, this message translates to:
@@ -21760,6 +22108,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Right to left (manga)'**
   String get comicRightToLeft;
+
+  /// Short name under the reading direction button in the comic reader's bottom panel
+  ///
+  /// In en, this message translates to:
+  /// **'Direction'**
+  String get readerDirection;
 
   /// No description provided for @comicNeedsConnection.
   ///
@@ -26615,6 +26969,12 @@ abstract class AppLocalizations {
   /// **'Type your password to sign the TV in. It goes straight to the TV and isn\'t kept on this phone.'**
   String get signInTvPasswordNote;
 
+  /// No description provided for @signInTvSameKeyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The TV signs in with the same key as this phone.'**
+  String get signInTvSameKeyNote;
+
   /// No description provided for @signInTvButton.
   ///
   /// In en, this message translates to:
@@ -26830,6 +27190,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Read'**
   String get tvRead;
+
+  /// No description provided for @tvOpenInReader.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in reader'**
+  String get tvOpenInReader;
 
   /// No description provided for @tvRefreshed.
   ///
@@ -27197,47 +27563,125 @@ abstract class AppLocalizations {
   /// **'Player card'**
   String get settingsGroupPlayerCard;
 
-  /// No description provided for @lookLabel.
+  /// No description provided for @settingsClassicWording.
   ///
   /// In en, this message translates to:
-  /// **'Look'**
-  String get lookLabel;
+  /// **'Classic wording'**
+  String get settingsClassicWording;
 
-  /// No description provided for @lookClassic.
+  /// No description provided for @settingsClassicWordingOnSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Classic'**
-  String get lookClassic;
+  /// **'Using \"Play\", \"Now Playing\", \"Finished\"'**
+  String get settingsClassicWordingOnSubtitle;
 
-  /// No description provided for @lookExpressive.
+  /// No description provided for @settingsClassicWordingOffSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Expressive'**
-  String get lookExpressive;
+  /// **'Using \"Absorb\", \"Absorbing\", \"Fully Absorbed\"'**
+  String get settingsClassicWordingOffSubtitle;
 
-  /// No description provided for @lookFlat.
+  /// No description provided for @settingsLockRotation.
   ///
   /// In en, this message translates to:
-  /// **'Flat'**
-  String get lookFlat;
+  /// **'Lock rotation'**
+  String get settingsLockRotation;
 
-  /// No description provided for @lookEink.
+  /// No description provided for @settingsLockRotationOnSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'E-ink'**
-  String get lookEink;
+  /// **'Screen stays in portrait'**
+  String get settingsLockRotationOnSubtitle;
 
-  /// No description provided for @lookClassicDescription.
+  /// No description provided for @settingsLockRotationOffSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Gray pages with a soft glow of color at the top, and the card background you pick'**
-  String get lookClassicDescription;
+  /// **'Screen can rotate with the device'**
+  String get settingsLockRotationOffSubtitle;
 
-  /// No description provided for @lookExpressiveDescription.
+  /// No description provided for @settingsDuckInterruptions.
   ///
   /// In en, this message translates to:
-  /// **'Rounder shapes that squish when pressed, with pages and cards in the color of the book or the app'**
-  String get lookExpressiveDescription;
+  /// **'Duck brief interruptions'**
+  String get settingsDuckInterruptions;
+
+  /// No description provided for @settingsDuckInterruptionsOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications and prompts lower the volume instead of pausing'**
+  String get settingsDuckInterruptionsOnSubtitle;
+
+  /// No description provided for @settingsDuckInterruptionsOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications and prompts pause playback'**
+  String get settingsDuckInterruptionsOffSubtitle;
+
+  /// No description provided for @settingsAutoDownloadSeries.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-download series'**
+  String get settingsAutoDownloadSeries;
+
+  /// No description provided for @settingsAutoDownloadSeriesOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting a book in a series keeps the next books downloaded'**
+  String get settingsAutoDownloadSeriesOnSubtitle;
+
+  /// No description provided for @settingsAutoDownloadSeriesOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on series downloads yourself from the series menu'**
+  String get settingsAutoDownloadSeriesOffSubtitle;
+
+  /// No description provided for @settingsAutoDownloadShows.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-download podcasts'**
+  String get settingsAutoDownloadShows;
+
+  /// No description provided for @settingsAutoDownloadShowsOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting an episode keeps that podcast\'s next episodes downloaded'**
+  String get settingsAutoDownloadShowsOnSubtitle;
+
+  /// No description provided for @settingsAutoDownloadShowsOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on downloads yourself from each podcast\'s episode list'**
+  String get settingsAutoDownloadShowsOffSubtitle;
+
+  /// No description provided for @backgroundLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get backgroundLabel;
+
+  /// No description provided for @expressiveShapesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Expressive shapes'**
+  String get expressiveShapesLabel;
+
+  /// No description provided for @expressiveShapesOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rounder shapes that squish when pressed'**
+  String get expressiveShapesOnSubtitle;
+
+  /// No description provided for @expressiveShapesOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard buttons and shapes'**
+  String get expressiveShapesOffSubtitle;
+
+  /// No description provided for @backgroundPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain'**
+  String get backgroundPlain;
 
   /// No description provided for @glowStrengthLabel.
   ///

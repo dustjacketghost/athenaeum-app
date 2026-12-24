@@ -37,6 +37,7 @@ import '../stacks/series/series_books.dart';
 import '../stacks/series/series_books_sheet.dart';
 import '../stacks/releases/release_follow_button.dart';
 import 'action_pill.dart';
+import 'main_action_button.dart';
 import '../utils/phone_sideways.dart';
 import 'adaptive_modal.dart';
 import 'books_sheet_shared.dart';
@@ -49,6 +50,7 @@ import '../stacks/status/cover_status_badge.dart' show rememberUnfinished;
 import '../stacks/explicit/explicit_title.dart';
 import '../utils/local_path.dart';
 import '../utils/haptics.dart';
+import 'reduce_motion.dart';
 
 /// Show a bottom sheet with all books in a series, sorted by sequence.
 /// Can be called from any screen.
@@ -370,7 +372,7 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
     final id = _jumpTargetId;
     if (id == null) return;
     Haptics.selection();
-    final instant = PlayerSettings.einkMode;
+    final instant = PlayerSettings.einkMode || MediaQuery.disableAnimationsOf(context);
 
     // Grouped list: the book is inside a folded sub-series until it is opened.
     if (_collapseSeries && !_gridView) {
@@ -405,7 +407,7 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
     await Scrollable.ensureVisible(
       target,
       alignment: 0.05,
-      duration: instant ? Duration.zero : const Duration(milliseconds: 300),
+      duration: instant ? Duration.zero : paced(const Duration(milliseconds: 300)),
       curve: Curves.easeOutCubic,
     );
   }
@@ -1102,7 +1104,7 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
           animation: flyIn ? route!.animation! : kAlwaysCompleteAnimation,
           child: ColoredBox(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            child: SizedBox.expand(child: _coverImage(lib, id)),
+            child: SizedBox.expand(child: _coverImage(lib, id, w)),
           ),
           builder: (context, image) {
             final out = flyIn ? ((route!.shown - 0.06) * 4).clamp(0.0, 1.0) : 1.0;
@@ -1159,22 +1161,30 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
     return url;
   }
 
-  Widget _coverImage(LibraryProvider lib, String bookId) {
+  Widget _coverImage(LibraryProvider lib, String bookId, double shownWidth) {
     final url = _stripUrl(lib, bookId);
     if (url == null || url.isEmpty) return const ColoredBox(color: Colors.black26);
     // Decoded as the tile this opened from does, so the ones on it are there
     // from the first frame.
     final tile = BookDetailsCardScope.maybeOf(context)?.route.origin?.widget;
     final decodeWidth = (tile?.pile ?? 0) > 0 ? tile!.decodeWidth : coverGridDecodeWidth(context);
-    if (isLocalFilePath(url)) return Image.file(File(url), fit: BoxFit.cover, cacheWidth: decodeWidth);
-    return CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
-      imageUrl: url,
-      httpHeaders: lib.mediaHeaders,
-      memCacheWidth: decodeWidth,
-      fadeInDuration: const Duration(milliseconds: 180),
-      fit: BoxFit.cover,
-      errorWidget: (_, __, ___) => const ColoredBox(color: Colors.black26),
-    );
+    Widget image(int? width) {
+      if (isLocalFilePath(url)) return Image.file(File(url), fit: BoxFit.cover, cacheWidth: width);
+      return CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
+        imageUrl: url,
+        httpHeaders: lib.mediaHeaders,
+        memCacheWidth: width,
+        fadeInDuration: const Duration(milliseconds: 180),
+        fit: BoxFit.cover,
+        errorWidget: (_, __, ___) => const ColoredBox(color: Colors.black26),
+      );
+    }
+
+    // A small tile's picture is too coarse for the size shown here, so the
+    // sharp one comes in over it.
+    final sharpWidth = coverTileDecodeWidth(context, shownWidth);
+    if (decodeWidth == null || decodeWidth >= sharpWidth) return image(decodeWidth);
+    return Stack(fit: StackFit.expand, children: [image(decodeWidth), image(sharpWidth)]);
   }
 
   Widget _stat(String value, String label, ColorScheme cs, TextTheme tt) => Expanded(
@@ -1196,52 +1206,27 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
     final meta = media['metadata'] as Map<String, dynamic>? ?? {};
     final title = meta['title'] as String? ?? '';
     final seq = _getSequenceString(book) ?? '';
-    return ExpressiveSquish(child: SizedBox(
-      height: 44,
-      width: double.infinity,
-      child: Material(
-        color: accent,
-        borderRadius: BorderRadius.circular(expressiveNotifier.value ? 22 : 14),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
+    final id = book['id'] as String? ?? '';
+    final player = AudioPlayerService();
+    return ListenableBuilder(
+      listenable: player,
+      builder: (context, _) {
+        final playing = id.isNotEmpty && player.currentItemId == id && player.isPlaying;
+        final lead = playing ? Wording.of(context).absorbing : l.seriesUpNext;
+        return MainActionButton(
+          icon: _starting || playing
+              ? AbsorbingWave(color: onAccent)
+              : Icon(Icons.waves_rounded, size: 24, color: onAccent),
+          label: '$lead${seq.isNotEmpty ? '  #$seq' : ''}  ·  $title',
+          color: accent,
+          onColor: onAccent,
+          progress: progress > 0 ? progress : null,
+          percentLabel: '$percent%',
+          fromStart: true,
           onTap: _starting ? null : () => _playBook(book),
-          child: Stack(children: [
-            if (progress > 0)
-              Positioned.fill(
-                child: ButtonProgressFill(value: progress, color: onAccent.withValues(alpha: 0.22)),
-              ),
-            Positioned.fill(
-              child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: _starting
-                      ? AbsorbingWave(color: onAccent)
-                      : Icon(Icons.play_arrow_rounded, size: 22, color: onAccent),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '${l.seriesUpNext}${seq.isNotEmpty ? '  #$seq' : ''}  ·  $title',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w600, color: onAccent),
-                  ),
-                ),
-                if (progress > 0) ...[
-                  const SizedBox(width: 8),
-                  Text('$percent%',
-                      style: tt.labelMedium?.copyWith(fontWeight: FontWeight.w700, color: onAccent.withValues(alpha: 0.85))),
-                ],
-              ]),
-              ),
-            ),
-          ]),
-        ),
-      ),
-    ));
+        );
+      },
+    );
   }
 
   /// Starts [book] straight from the sheet, the way the book sheet's Absorb
@@ -1357,9 +1342,12 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
                     label: downloaded > 0 ? l.downloadRemainingCount((_totalBooks > 0 ? _totalBooks : _books.length) - downloaded) : l.downloadAll,
                     onTap: _downloadAll),
                 ActionPillData(
-                  icon: allDone ? Icons.remove_done_rounded : Icons.done_all_rounded,
+                  icon: allDone ? Icons.check_circle_rounded : Icons.done_all_rounded,
+                  tint: allDone
+                      ? (Theme.of(context).brightness == Brightness.dark ? Colors.greenAccent : Colors.green.shade700)
+                      : null,
                   id: 'finish',
-                  label: allDone ? l.markAllNotFinished : l.markAllFinished,
+                  label: allDone ? Wording.of(context).fullyAbsorbed : Wording.of(context).fullyAbsorbAll,
                   onTap: () async {
                     if (allDone) {
                       final confirmed = await showDialog<bool>(

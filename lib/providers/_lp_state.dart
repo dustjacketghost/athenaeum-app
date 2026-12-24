@@ -99,6 +99,7 @@ mixin _StateMixin on ChangeNotifier {
   Timer? _serverPingTimer;
   Timer? _healthCheckTimer;
   Timer? _bookOrbitPollTimer;
+  String? _bookOrbitPollSeen;
   Timer? _localProbeTimer;
   int _localProbeFailures = 0;
   DateTime? _localLastReachableAt;
@@ -115,6 +116,10 @@ mixin _StateMixin on ChangeNotifier {
   Map<String, Map<String, dynamic>> _progressMap = {};
   final Map<String, double> _localProgressOverrides = {};
   final Set<String> _resetItems = {};
+
+  /// Marked finished on this device since the app started, by reaching the
+  /// end or by hand.
+  final Set<String> _finishedHere = {};
 
   Set<String> _manualAbsorbAdds = {};
   Set<String> _finishedManualAbsorbAdds = {};
@@ -185,6 +190,10 @@ mixin _StateMixin on ChangeNotifier {
       return null;
     }
   }
+
+  /// Whether this account can see any podcast library at all.
+  bool get hasPodcastLibrary => _libraries.any((l) =>
+      l is Map && (l['mediaType'] as String? ?? 'book') == 'podcast');
 
   bool get isPodcastLibrary {
     final lib = selectedLibrary;
@@ -319,7 +328,11 @@ mixin _StateMixin on ChangeNotifier {
   // watching the tick.
   void registerUpdatedAt(String id, int ts) {
     final cur = _itemUpdatedAt[id];
-    if (cur == null || ts > cur) _itemUpdatedAt[id] = ts;
+    if (cur == null || ts > cur) {
+      _itemUpdatedAt[id] = ts;
+      // The home screen widget shows the playing book's cover.
+      if (cur != null && AudioPlayerService().currentItemId == id) HomeWidgetService().republishToWatch();
+    }
     if (DownloadService().isDownloaded(id)) unawaited(_refreshSavedCover(id, ts));
   }
 
@@ -332,6 +345,7 @@ mixin _StateMixin on ChangeNotifier {
     if (!await DownloadService().refreshCoverIfStale(api, id, ts)) return;
     AndroidAutoService.notifyItemUpdated(id, DateTime.now().millisecondsSinceEpoch);
     AudioPlayerService().refreshArtwork(id);
+    HomeWidgetService().republishToWatch();
   }
   /// Per-item "last changed on the server" tick, bumped on every socket
   /// item_updated. Widgets watch this to re-fetch when an item changes (e.g. an

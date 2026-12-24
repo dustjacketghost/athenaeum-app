@@ -5253,6 +5253,9 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         }) as Map<String, dynamic>;
         final rev = (saved['revision'] as num?)?.toInt();
         if (rev != null) _revisions[_key(bookId)] = rev;
+        // A progress list cached before this save would hand the old
+        // position back to the next refresh.
+        _recent.remove(_key('progress'));
         if (checkStatus) _stacksPositionSaved(bookId, statusAccount);
         return 200;
       } on _BoHttpError catch (e) {
@@ -5509,12 +5512,14 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   @override
   Future<bool> updateEbookProgress(String itemId, {required String ebookLocation, required double ebookProgress}) async {
     lastEbookProgressStatus = null;
+    lastEbookProgressRefused = false;
     try {
       await _saveEbookProgress(itemId, ebookLocation, ebookProgress);
       lastEbookProgressStatus = 200;
       return true;
     } on _BoHttpError catch (e) {
       lastEbookProgressStatus = e.status;
+      lastEbookProgressRefused = e.status == 404;
       debugPrint('[BookOrbit] updateEbookProgress error: $e');
       return false;
     } catch (e) {
