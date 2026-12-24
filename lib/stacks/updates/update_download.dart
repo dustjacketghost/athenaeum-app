@@ -86,14 +86,29 @@ class UpdateDownload {
       final length = response.contentLength;
       final total = length == null ? 0 : received + length;
       final sink = file.openWrite(mode: resumed ? FileMode.append : FileMode.write);
+      final done = Completer<void>();
+      final chunks = response.stream
+          .timeout(quietAfter)
+          .listen(
+            (chunk) {
+              sink.add(chunk);
+              received += chunk.length;
+              onProgress(received, total);
+            },
+            onError: (Object e, StackTrace s) {
+              if (!done.isCompleted) done.completeError(e, s);
+            },
+            onDone: () {
+              if (!done.isCompleted) done.complete();
+            },
+          );
       try {
-        await for (final chunk in response.stream.timeout(quietAfter)) {
-          sink.add(chunk);
-          received += chunk.length;
-          onProgress(received, total);
-        }
+        await done.future;
         await sink.flush();
       } finally {
+        // Not awaited, and no cancelOnError, which would wait for it too: a dead
+        // connection may never finish hanging up.
+        chunks.cancel().ignore();
         await sink.close();
       }
       if (total > 0 && received != total) throw http.ClientException('Got $received of $total bytes', url);
