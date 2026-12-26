@@ -36,12 +36,12 @@ extension StacksUnavailableBooksApi on BookOrbitApiService {
   void stacksForgetBooks(Iterable<int> ids) {
     for (final id in ids) {
       final k = _key('$id');
-      _details.remove(k);
-      _detailAt.remove(k);
-      _manifests.remove(k);
-      _manifestAt.remove(k);
+      BookOrbitApiService._details.remove(k);
+      BookOrbitApiService._detailAt.remove(k);
+      BookOrbitApiService._manifests.remove(k);
+      BookOrbitApiService._manifestAt.remove(k);
       SocketService().emitLocalItemRemoved({'id': '$id'});
     }
-    _recent.removeWhere((key, _) => key.startsWith('personalized:'));
+    BookOrbitApiService._recent.removeWhere((key, _) => key.startsWith('personalized:'));
   }
 }
