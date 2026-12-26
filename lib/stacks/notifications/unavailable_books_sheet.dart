@@ -1,12 +1,10 @@
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
-    show ImageRenderMethodForWeb;
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../services/api_service.dart';
 import '../../widgets/adaptive_modal.dart';
 import '../../widgets/overlay_toast.dart';
+import '../small_cover.dart';
 import 'unavailable_books.dart';
 
 /// Athenaeum: the books a "Book unavailable" notification is about, whether
@@ -185,7 +183,7 @@ class _UnavailableBooksSheetState extends State<UnavailableBooksSheet> {
       shrinkWrap: true,
       padding: EdgeInsets.zero,
       itemCount: widget.books.length,
-      separatorBuilder: (_, _) => Divider(height: 1, indent: 76, color: cs.outlineVariant.withValues(alpha: 0.35)),
+      separatorBuilder: (_, _) => Divider(height: 1, indent: 82, color: cs.outlineVariant.withValues(alpha: 0.35)),
       itemBuilder: (context, i) => _row(cs, tt, widget.books[i].id, found[widget.books[i].id]),
     );
   }
@@ -207,7 +205,7 @@ class _UnavailableBooksSheetState extends State<UnavailableBooksSheet> {
         padding: const EdgeInsetsDirectional.only(start: 20, end: 8, top: 10, bottom: 10),
         child: Row(
           children: [
-            _Cover(
+            SmallCover(
               url: book == null ? null : widget.api.getCoverUrl('$id', width: 200),
               headers: widget.api.mediaHeaders,
             ),
@@ -245,39 +243,6 @@ class _UnavailableBooksSheetState extends State<UnavailableBooksSheet> {
               ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Cover extends StatelessWidget {
-  final String? url;
-  final Map<String, String> headers;
-  const _Cover({required this.url, required this.headers});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final url = this.url;
-    final blank = ColoredBox(
-      color: cs.surfaceContainerHighest,
-      child: Icon(Icons.menu_book_rounded, size: 18, color: cs.onSurfaceVariant.withValues(alpha: 0.4)),
-    );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(5),
-      child: SizedBox(
-        width: 40,
-        height: 58,
-        child: url == null
-            ? blank
-            : CachedNetworkImage(
-                imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
-                imageUrl: url,
-                httpHeaders: headers,
-                fit: BoxFit.cover,
-                placeholder: (_, _) => blank,
-                errorWidget: (_, _, _) => blank,
-              ),
       ),
     );
   }
