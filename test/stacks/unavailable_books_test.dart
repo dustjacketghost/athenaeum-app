@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:absorb/l10n/app_localizations.dart';
@@ -19,12 +20,16 @@ class _Server {
   final looked = <String?>[];
   bool down = false;
   bool downAfterRemoving = false;
+  Completer<void>? hold;
   _Server(List<Map<String, dynamic>> books) : books = {for (final b in books) b['id'] as int: b};
 
   late final api = BookOrbitApiService(
     baseUrl: 'http://orbit.test',
     token: '',
-    httpClient: MockClient((req) async => _answer(req)),
+    httpClient: MockClient((req) async {
+      await hold?.future;
+      return _answer(req);
+    }),
   );
 
   http.Response _json(Object body) =>
@@ -205,7 +210,11 @@ void main() {
     expect(forgotten, isEmpty);
 
     server.down = false;
+    final answer = server.hold = Completer<void>();
     await tester.tap(find.text('Retry'));
+    await _settle(tester);
+    expect(find.text('Paper Harbor'), findsNothing);
+    answer.complete();
     await _settle(tester);
     expect(find.text('No longer in your library'), findsOneWidget);
     expect(forgotten, ['1']);

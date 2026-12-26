@@ -65,7 +65,7 @@ class _UnavailableBooksSheetState extends State<UnavailableBooksSheet> {
     if (!mounted) return;
     setState(() {
       _failed = found == null;
-      if (found != null) _found = {for (final b in found) b.id: b};
+      _found = found == null ? null : {for (final b in found) b.id: b};
     });
   }
 
@@ -122,7 +122,7 @@ class _UnavailableBooksSheetState extends State<UnavailableBooksSheet> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final removable = _failed ? const <int>[] : _removable;
+    final removable = _removable;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
