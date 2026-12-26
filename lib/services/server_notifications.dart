@@ -3,6 +3,8 @@
 /// shared types (packages/types/src/notification.ts).
 library;
 
+import '../stacks/notifications/unavailable_books.dart';
+
 enum NotificationSeverity { success, warning, error }
 
 const _s = NotificationSeverity.success;
@@ -89,7 +91,7 @@ String resolveNotificationLevel(Object? raw) {
 }
 
 /// Where a notification's link goes, among the places Absorb can open.
-enum NotificationLinkKind { book, requests, achievements, bookDock }
+enum NotificationLinkKind { book, requests, achievements, bookDock, unavailableBooks }
 
 class NotificationLink {
   final NotificationLinkKind kind;
@@ -149,7 +151,11 @@ class ServerNotification {
 
   NotificationLink? get link =>
       NotificationLink.parse(actionUrl) ??
-      (type == 'achievement_unlocked' ? const NotificationLink(NotificationLinkKind.achievements) : null);
+      (type == 'achievement_unlocked' ? const NotificationLink(NotificationLinkKind.achievements) : null) ??
+      (unavailableBooks.isNotEmpty ? const NotificationLink(NotificationLinkKind.unavailableBooks) : null);
+
+  /// Athenaeum: the books this one says are gone from disk.
+  List<UnavailableBookRef> get unavailableBooks => unavailableBookRefs(type, meta);
 
   /// The time it last happened.
   DateTime? get when => updatedAt ?? createdAt;
