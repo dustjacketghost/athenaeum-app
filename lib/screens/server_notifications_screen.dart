@@ -15,6 +15,7 @@ import '../services/server_notifications.dart';
 import '../stacks/book_dock/book_dock_screen.dart';
 import '../stacks/notifications/achievement_notes.dart';
 import '../stacks/notifications/notification_inbox.dart';
+import '../stacks/notifications/unavailable_books_sheet.dart';
 import '../stacks/site_icons.dart';
 import '../stacks/updates/update_notice.dart';
 import '../widgets/book_detail_sheet.dart' show showBookDetailSheet;
@@ -164,6 +165,12 @@ class _ServerNotificationsScreenState extends State<ServerNotificationsScreen> {
         AchievementsScreen.open(context, focusKey: achievementKeyOf(n));
       case NotificationLinkKind.bookDock:
         BookDockScreen.open(context);
+      case NotificationLinkKind.unavailableBooks:
+        if (api is! BookOrbitApiService) return;
+        await UnavailableBooksSheet.show(context,
+            api: api,
+            books: n.unavailableBooks,
+            onOpenBook: (id) => showBookDetailSheet(context, '$id'));
       case null:
         break;
     }
