@@ -41,6 +41,9 @@ class _UnavailableBooksSheetState extends State<UnavailableBooksSheet> {
   bool _failed = false;
   bool _removing = false;
 
+  /// Asked to go, until a lookup says which of them went.
+  final _asked = <int>{};
+
   List<int> get _ids => [for (final b in widget.books) b.id];
 
   List<int> get _removable => [
@@ -57,6 +60,10 @@ class _UnavailableBooksSheetState extends State<UnavailableBooksSheet> {
   Future<void> _load() async {
     if (_failed) setState(() => _failed = false);
     final found = await widget.api.stacksUnavailableBooks(_ids);
+    if (found != null && _asked.isNotEmpty) {
+      widget.api.stacksForgetBooks(_asked.difference({for (final b in found) b.id}));
+      _asked.clear();
+    }
     if (!mounted) return;
     setState(() {
       _failed = found == null;
@@ -93,16 +100,12 @@ class _UnavailableBooksSheetState extends State<UnavailableBooksSheet> {
     if (ok != true || !mounted) return;
     setState(() => _removing = true);
     final result = await widget.api.stacksRemoveUnavailableBooks(ids);
-    final found = result == null ? null : await widget.api.stacksUnavailableBooks(_ids);
-    if (found != null) {
-      final left = {for (final b in found) b.id};
-      widget.api.stacksForgetBooks(ids.where((id) => !left.contains(id)));
+    if (result != null) {
+      _asked.addAll(ids);
+      await _load();
     }
     if (!mounted) return;
-    setState(() {
-      _removing = false;
-      if (found != null) _found = {for (final b in found) b.id: b};
-    });
+    setState(() => _removing = false);
     String books(int n) => n == 1 ? '1 book' : '$n books';
     if (result == null) {
       showOverlayToast(context, 'Could not remove. Try again.', icon: Icons.error_outline_rounded);
@@ -121,7 +124,7 @@ class _UnavailableBooksSheetState extends State<UnavailableBooksSheet> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final removable = _removable;
+    final removable = _failed ? const <int>[] : _removable;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

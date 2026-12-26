@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:absorb/l10n/app_localizations.dart';
 import 'package:absorb/services/api_service.dart';
 import 'package:absorb/services/server_notifications.dart';
+import 'package:absorb/services/socket_service.dart';
 import 'package:absorb/stacks/notifications/unavailable_books.dart';
 import 'package:absorb/stacks/notifications/unavailable_books_sheet.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ class _Server {
   final removed = <List<dynamic>>[];
   final looked = <String?>[];
   bool down = false;
+  bool downAfterRemoving = false;
   _Server(List<Map<String, dynamic>> books) : books = {for (final b in books) b['id'] as int: b};
 
   late final api = BookOrbitApiService(
@@ -45,6 +47,7 @@ class _Server {
         removed.add(ids);
         final gone = ids.where((id) => !onDisk.contains(id)).toList();
         gone.forEach(books.remove);
+        if (downAfterRemoving) down = true;
         return _json({'cleaned': gone.length, 'stillOnDisk': ids.length - gone.length});
     }
     return http.Response('{}', 404);
@@ -183,6 +186,29 @@ void main() {
       [1, 2],
     ]);
     expect(find.text('1 book found on disk again, so kept.'), findsOneWidget);
+    await _toastGone(tester);
+  });
+
+  testWidgets('does not offer a removed book when the next look fails', (tester) async {
+    final forgotten = <String>[];
+    void listen(Map<String, dynamic> item) => forgotten.add('${item['id']}');
+    SocketService().addItemRemovedListener(listen);
+    addTearDown(() => SocketService().removeItemRemovedListener(listen));
+    final server = _Server([_book(1, 'Paper Harbor'), _book(2, 'Midnight Post')])..downAfterRemoving = true;
+    await _show(tester, server);
+    await tester.tap(find.byTooltip('Remove from library').first);
+    await _settle(tester);
+    await tester.tap(find.text('Remove'));
+    await _settle(tester);
+    expect(find.text('These books did not load.'), findsOneWidget);
+    expect(find.text('Paper Harbor'), findsNothing);
+    expect(forgotten, isEmpty);
+
+    server.down = false;
+    await tester.tap(find.text('Retry'));
+    await _settle(tester);
+    expect(find.text('No longer in your library'), findsOneWidget);
+    expect(forgotten, ['1']);
     await _toastGone(tester);
   });
 
