@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import '../../services/book_requests.dart';
 import '../../widgets/overlay_toast.dart';
 import '../account/request_languages.dart';
+import '../releases/release_store_badges.dart';
 import 'request_language_filter.dart';
+import 'request_sources.dart';
 
 /// Athenaeum: shows which ISBNs a request search result's sources gave, as the
 /// website's Book Requests search does with its ISBN chip and sources table.
@@ -19,12 +21,16 @@ class RequestIsbnSource {
   final String year;
   final String language;
 
+  /// The book's page on the source's site, or null when it has none.
+  final String? url;
+
   const RequestIsbnSource({
     required this.provider,
     required this.title,
     required this.isbn,
     required this.year,
     required this.language,
+    this.url,
   });
 }
 
@@ -36,6 +42,7 @@ List<RequestIsbnSource> requestIsbnSources(BookRequestWork work) => [
           isbn: canonicalRequestIsbn(r.isbn10, r.isbn13),
           year: r.year,
           language: r.language,
+          url: requestSourceUrl(r),
         ),
     ];
 
@@ -113,12 +120,14 @@ Future<void> showRequestIsbnSheet(
 }
 
 /// Every source of a search result with its ISBN, year and language. The
-/// ISBN a request sends is ticked; tapping an ISBN copies it.
+/// ISBN a request sends is ticked. Tapping a source opens its book page, and
+/// tapping an ISBN copies it.
 class RequestIsbnSheet extends StatelessWidget {
   final BookRequestWork work;
   final String Function(String provider) providerLabel;
+  final void Function(String url) onOpen;
 
-  const RequestIsbnSheet({super.key, required this.work, required this.providerLabel});
+  const RequestIsbnSheet({super.key, required this.work, required this.providerLabel, this.onOpen = openStorePage});
 
   @override
   Widget build(BuildContext context) {
@@ -152,23 +161,40 @@ class RequestIsbnSheet extends StatelessWidget {
     ].join(' · ');
     final isbn = s.isbn;
     final used = isbn != null && isbn == sent;
+    final url = s.url;
+    final label = providerLabel(s.provider);
+    final source = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (url == null)
+        Text(label, style: tt.labelLarge)
+      else
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(child: Text(label, style: tt.labelLarge?.copyWith(color: cs.primary))),
+          const SizedBox(width: 5),
+          Icon(Icons.open_in_new_rounded, size: 14, color: cs.primary),
+        ]),
+      if (s.title.isNotEmpty && s.title != work.title)
+        Text(s.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+      if (details.isNotEmpty) Text(details, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+    ]);
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: isbn == null ? null : () => _copy(context, isbn),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(children: [
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(providerLabel(s.provider), style: tt.labelLarge),
-              if (s.title.isNotEmpty && s.title != work.title)
-                Text(s.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-              if (details.isNotEmpty)
-                Text(details, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-            ]),
+            child: Semantics(
+              link: url != null,
+              hint: url == null ? null : 'Opens the book page',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: url == null ? null : () => onOpen(url),
+                child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: source),
+              ),
+            ),
           ),
           const SizedBox(width: 12),
           if (used) ...[
