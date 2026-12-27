@@ -303,8 +303,8 @@ class _ChapterEditBodyState extends State<ChapterEditBody>
       widget.itemId,
       kind,
       baseRevision: bo.revision,
-      onProgress: (done, total) {
-        if (mounted && total > 0) setState(() => _busyProgress = done / total);
+      onProgress: (progress) {
+        if (mounted) setState(() => _busyProgress = progress);
       },
       stillWanted: () => mounted,
     );
@@ -1264,6 +1264,13 @@ class _ChapterEditBodyState extends State<ChapterEditBody>
                       Text(_busyText!, textAlign: TextAlign.center),
                       const SizedBox(height: 16),
                       LinearProgressIndicator(value: _busyProgress),
+                      if (_busyProgress != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          '${(_busyProgress! * 100).round()}%',
+                          style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+                        ),
+                      ],
                     ]),
                   ),
                 ),

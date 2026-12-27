@@ -166,6 +166,10 @@ class BoChapterJob {
   final String status;
   final int filesWritten;
   final int filesTotal;
+
+  /// How much of the audio a running write has copied, 0 to 100. Null while it
+  /// waits its turn, and on servers that only count files.
+  final int? percent;
   final Map<String, dynamic>? result;
   final String? errorCode;
 
@@ -175,12 +179,21 @@ class BoChapterJob {
     required this.status,
     this.filesWritten = 0,
     this.filesTotal = 0,
+    this.percent,
     this.result,
     this.errorCode,
   });
 
   bool get finished => status == 'success' || status == 'failed';
   bool get succeeded => status == 'success';
+
+  /// What a progress bar shows, 0 to 1. Null (a moving bar) while there is
+  /// nothing to measure: waiting, or finishing once everything is copied.
+  double? get progress {
+    final copied = percent;
+    if (copied != null) return copied >= 100 ? null : copied / 100;
+    return filesWritten > 0 && filesWritten < filesTotal ? filesWritten / filesTotal : null;
+  }
 
   static BoChapterJob? fromJson(Object? raw) {
     if (raw is! Map || raw['id'] is! String) return null;
@@ -190,6 +203,7 @@ class BoChapterJob {
       status: '${raw['status'] ?? 'queued'}',
       filesWritten: (raw['filesWritten'] as num?)?.toInt() ?? 0,
       filesTotal: (raw['filesTotal'] as num?)?.toInt() ?? 0,
+      percent: (raw['percent'] as num?)?.toInt(),
       result: (raw['result'] as Map?)?.cast<String, dynamic>(),
       errorCode: raw['errorCode'] as String?,
     );
