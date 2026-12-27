@@ -63,6 +63,7 @@ class _StoreBadge extends StatelessWidget {
       child: Semantics(
         link: linked,
         label: linked ? 'Open on ${link.label}' : link.label,
+        onTap: linked ? () => onOpen(link.url) : null,
         excludeSemantics: true,
         child: Material(
           color: color.withValues(alpha: 0.12),

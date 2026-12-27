@@ -58,7 +58,10 @@ void main() {
     await tester.tap(find.byTooltip('somewhere'));
     await tester.tap(find.byTooltip('audible'));
     expect(opened, ['https://www.audible.com/pd/B0ABC']);
-    expect(find.bySemanticsLabel('Open on audible'), findsOneWidget);
-    expect(find.bySemanticsLabel('somewhere'), findsOneWidget);
+
+    // Screen readers can open a linked logo too.
+    tester.semantics.tap(find.semantics.byLabel('Open on audible'));
+    expect(opened, hasLength(2));
+    expect(find.semantics.byLabel('somewhere'), isSemantics(hasTapAction: false, isLink: false));
   });
 }
