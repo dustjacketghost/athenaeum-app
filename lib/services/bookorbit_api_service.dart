@@ -4711,12 +4711,12 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   /// Runs `write` (the saved list into the audio files), `revert` (back to
   /// the files' own chapters) or `read` (the files' chapters, nothing saved)
   /// in BookOrbit's background queue and waits for it. [onProgress] hears
-  /// files done of files to do.
+  /// how far it is, 0 to 1, or null while that is unknown.
   Future<({BoChapterJob? value, BoChapterFailure? failure, String? message})> runChapterJob(
     String bookId,
     String kind, {
     required String baseRevision,
-    void Function(int done, int total)? onProgress,
+    void Function(double? progress)? onProgress,
     bool Function()? stillWanted,
     Duration pollEvery = const Duration(seconds: 2),
     Duration giveUpAfter = const Duration(minutes: 20),
@@ -4732,7 +4732,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
         debugPrint('[BookOrbit] chapters: $kind for $bookId still running after ${giveUpAfter.inMinutes} minutes');
         return (value: res.value, failure: BoChapterFailure.failed, message: null);
       }
-      onProgress?.call(res.value!.filesWritten, res.value!.filesTotal);
+      onProgress?.call(res.value!.progress);
       await Future.delayed(pollEvery);
       // BookOrbit carries on without anyone watching.
       if (stillWanted != null && !stillWanted()) return res;

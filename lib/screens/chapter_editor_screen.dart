@@ -15,6 +15,7 @@ import '../services/chapter_start_finder.dart';
 import '../services/download_service.dart';
 import '../services/remote_audio_slice.dart';
 import '../services/transcription_service.dart';
+import '../stacks/chapters/chapter_job_overlay.dart';
 import '../widgets/overlay_toast.dart';
 import '../widgets/tints.dart';
 import '../utils/haptics.dart';
@@ -303,8 +304,8 @@ class _ChapterEditBodyState extends State<ChapterEditBody>
       widget.itemId,
       kind,
       baseRevision: bo.revision,
-      onProgress: (done, total) {
-        if (mounted && total > 0) setState(() => _busyProgress = done / total);
+      onProgress: (progress) {
+        if (mounted) setState(() => _busyProgress = progress);
       },
       stillWanted: () => mounted,
     );
@@ -1251,26 +1252,7 @@ class _ChapterEditBodyState extends State<ChapterEditBody>
           ),
         ),
       if (_busyText != null)
-        Positioned.fill(
-          child: ColoredBox(
-            color: const Color(0x88000000),
-            child: Center(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: SizedBox(
-                    width: 260,
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text(_busyText!, textAlign: TextAlign.center),
-                      const SizedBox(height: 16),
-                      LinearProgressIndicator(value: _busyProgress),
-                    ]),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+        Positioned.fill(child: ChapterJobOverlay(text: _busyText!, progress: _busyProgress)),
     ]);
   }
 
