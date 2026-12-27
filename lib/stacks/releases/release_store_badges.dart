@@ -14,7 +14,8 @@ class StoreIcons {
 }
 
 /// Small tappable badges that open a release's page on each book site, like
-/// the ones on the website's New Releases page.
+/// the ones on the website's New Releases page. A link with no address is a
+/// plain logo.
 class ReleaseStoreBadges extends StatelessWidget {
   final List<StoreLink> links;
   final StoreIcons? icons;
@@ -56,11 +57,13 @@ class _StoreBadge extends StatelessWidget {
     );
     final file = link.icon;
     final source = icons;
+    final linked = link.url.isNotEmpty;
     return Tooltip(
       message: link.label,
       child: Semantics(
-        link: true,
-        label: 'Open on ${link.label}',
+        link: linked,
+        label: linked ? 'Open on ${link.label}' : link.label,
+        onTap: linked ? () => onOpen(link.url) : null,
         excludeSemantics: true,
         child: Material(
           color: color.withValues(alpha: 0.12),
@@ -70,7 +73,7 @@ class _StoreBadge extends StatelessWidget {
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: () => onOpen(link.url),
+            onTap: linked ? () => onOpen(link.url) : null,
             child: SizedBox.square(
               dimension: 28,
               child: Center(

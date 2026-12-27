@@ -17,11 +17,13 @@ import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../services/book_requests.dart';
 import '../services/bookorbit_match.dart';
+import '../stacks/releases/release_store_badges.dart';
 import '../stacks/requests/other_languages_notice.dart';
 import '../stacks/requests/request_format_policy.dart';
 import '../stacks/requests/request_isbns.dart';
 import '../stacks/requests/request_language_filter.dart';
 import '../stacks/requests/request_narrator.dart';
+import '../stacks/requests/request_sources.dart';
 import '../stacks/requests/stacks_request_row.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/book_detail_sheet.dart';
@@ -900,10 +902,12 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
                 if (line.isNotEmpty)
                   Text(line, maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                Text(work.providers.map(_providerLabel).join(', '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant.withValues(alpha: 0.8))),
+                const SizedBox(height: 5),
+                RequestSourceLogos(
+                  work: work,
+                  providerLabel: _providerLabel,
+                  icons: StoreIcons(widget.api.baseUrl, widget.api.mediaHeaders),
+                ),
                 const SizedBox(height: 6),
                 Wrap(spacing: 4, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   RequestIsbnChip(work: work, providerLabel: _providerLabel),

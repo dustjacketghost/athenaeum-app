@@ -108,4 +108,31 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
   });
+
+  testWidgets('tapping a source opens its book page and copies nothing', (tester) async {
+    final opened = <String>[];
+    var copies = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copies++;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    final work = _work([_record('audible', isbn13: '9780306406157'), _record('unknown', isbn13: '9781861972712')]);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: RequestIsbnSheet(work: work, providerLabel: _label, onOpen: opened.add)),
+    ));
+    expect(find.byIcon(Icons.open_in_new_rounded), findsOneWidget);
+    await tester.tap(find.text('audible'));
+    expect(opened, ['https://www.audible.com/pd/audible-1']);
+    expect(copies, 0);
+
+    // A source with no page keeps the whole row for copying.
+    await tester.tap(find.text('unknown'));
+    await tester.pump();
+    expect(opened, hasLength(1));
+    expect(copies, 1);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+  });
 }
