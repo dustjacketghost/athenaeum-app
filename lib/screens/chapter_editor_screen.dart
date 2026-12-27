@@ -15,6 +15,7 @@ import '../services/chapter_start_finder.dart';
 import '../services/download_service.dart';
 import '../services/remote_audio_slice.dart';
 import '../services/transcription_service.dart';
+import '../stacks/chapters/chapter_job_overlay.dart';
 import '../widgets/overlay_toast.dart';
 import '../widgets/tints.dart';
 import '../utils/haptics.dart';
@@ -1251,33 +1252,7 @@ class _ChapterEditBodyState extends State<ChapterEditBody>
           ),
         ),
       if (_busyText != null)
-        Positioned.fill(
-          child: ColoredBox(
-            color: const Color(0x88000000),
-            child: Center(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: SizedBox(
-                    width: 260,
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text(_busyText!, textAlign: TextAlign.center),
-                      const SizedBox(height: 16),
-                      LinearProgressIndicator(value: _busyProgress),
-                      if (_busyProgress != null) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          '${(_busyProgress! * 100).round()}%',
-                          style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
-                        ),
-                      ],
-                    ]),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+        Positioned.fill(child: ChapterJobOverlay(text: _busyText!, progress: _busyProgress)),
     ]);
   }
 
