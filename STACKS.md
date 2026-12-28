@@ -22,6 +22,8 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
 
 2026-12-24: now includes Absorb 1.16.0 (stable release `v1.16.0`, `12021f85`), which takes in Beta 12 and Beta 13. Absorb now paints its own shape-changing play and pause icon on the big play buttons; the app keeps the icons Hads chose there and softly fades one into the other, as Hads picked (`lib/stacks/player/play_icon.dart`, switched by `PlayPauseGlyph.chosenIcons` in `lib/widgets/expressive.dart`). Absorb's new Dock tab and select-several actions belong to its Book Dock library, which this app replaced with its own Book Dock page, so they don't show.
 
+2026-12-28: now includes Absorb's main up to `669776d9` (four changes made after the stable release `v1.16.0`, not in any Absorb release yet): two new phone home screen widgets (Player card and Continue), a fuller Stats widget, and tag, genre and demo limits when managing people. "Build story guides" stays only under AI features in the permission list, as on the website, instead of also under Library where Absorb puts it.
+
 - **Top bar.** The tabs' title rows end in the notification bell on every tab
   but the player's (Library, Stats and Settings as well as Home, 2026-12-22;
   phones only outside Home). The library button on Library is an icon without the
