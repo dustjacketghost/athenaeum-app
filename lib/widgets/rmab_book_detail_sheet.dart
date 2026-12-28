@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/rmab_service.dart';
 import '../services/scoped_prefs.dart';
+import '../stacks/brand/title_font.dart';
 import 'html_description.dart';
 import 'overlay_toast.dart';
 import 'rmab_config_sheet.dart'
@@ -296,7 +297,7 @@ class _Headline extends StatelessWidget {
       children: [
         Text(
           book.title,
-          style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600),
         ),
         if (book.author.isNotEmpty) ...[
           const SizedBox(height: 4),

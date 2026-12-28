@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../brand/title_font.dart';
 import 'dashboard_prefs.dart';
 import 'dashboard_view.dart';
 import 'dashboard_widgets.dart';
@@ -276,7 +277,7 @@ class DashboardTile extends StatelessWidget {
       case MonthlyChallengeData d:
         final color = d.completed ? _doneGreen : null;
         List<Widget> full(BuildContext? sheet) => [
-              Text(d.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              Text(d.title, style: const TextStyle(fontFamily: stacksTitleFont, fontSize: 15, fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
               Text(d.description, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
               const SizedBox(height: 12),
@@ -656,7 +657,7 @@ class _Heading extends StatelessWidget {
         child: Text(title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: small ? 12.5 : 15, fontWeight: FontWeight.w600, color: cs.onSurface)),
+            style: TextStyle(fontFamily: stacksTitleFont, fontSize: small ? 13 : 15, fontWeight: FontWeight.w600, color: cs.onSurface)),
       ),
     ]);
   }
@@ -751,7 +752,7 @@ class _StreakBanner extends StatelessWidget {
             const Icon(LucideIcons.flame, size: 22, color: _flameOrange),
             const SizedBox(width: 6),
             Text('${data.currentStreak}',
-                key: const Key('dashboard-streak-count'), style: const TextStyle(fontSize: 30, height: 1, fontWeight: FontWeight.w700)),
+                key: const Key('dashboard-streak-count'), style: const TextStyle(fontFamily: stacksTitleFont, fontSize: 30, height: 1, fontWeight: FontWeight.w700)),
             const SizedBox(width: 8),
             Flexible(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

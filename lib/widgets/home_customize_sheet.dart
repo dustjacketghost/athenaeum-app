@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
+import '../stacks/brand/title_font.dart';
 import 'adaptive_modal.dart';
 import 'section_labels.dart';
 import '../stacks/home/dashboard_view.dart' show stacksHomeScope;
@@ -142,7 +143,7 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
             ),
           )),
         )),
-        SheetHeader(centered: true, child: Text(l.homeCustomizeAddGenreTitle, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600))),
+        SheetHeader(centered: true, child: Text(l.homeCustomizeAddGenreTitle, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600))),
         const SizedBox(height: 4),
         Text(l.homeCustomizeAddGenreSubtitle,
           style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
@@ -242,7 +243,7 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
             )),
           ),
           const Spacer(),
-          Text(l.customizeHome, style: tt.titleMedium?.copyWith(
+          Text(l.customizeHome, style: tt.sectionTitle?.copyWith(
             fontWeight: FontWeight.w600, color: cs.onSurface,
           )),
           const Spacer(),

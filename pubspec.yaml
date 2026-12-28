@@ -199,6 +199,7 @@ flutter:
   # The icon families' own license texts, shown in Settings > Licenses.
   licenses:
     - scripts/stacks/icons/NOTICES.txt
+    - scripts/stacks/title_font_license.txt
   shaders:
     - shaders/page_curl.frag
     - shaders/page_ripple.frag
@@ -210,6 +211,10 @@ flutter:
     - family: AthenaeumIcons
       fonts:
         - asset: assets/fonts/athenaeum_icons.ttf
+    # Titles, big numbers and the app's name (scripts/stacks/make_title_font.py).
+    - family: AthenaeumTitles
+      fonts:
+        - asset: assets/fonts/athenaeum_titles.ttf
 
 flutter_launcher_icons:
   android: true

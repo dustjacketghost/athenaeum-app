@@ -104,6 +104,7 @@ import '../services/review_service.dart';
 import '../services/settings_sync_service.dart';
 import '../services/update_checker_service.dart';
 import '../services/watch_update_service.dart';
+import '../stacks/brand/title_font.dart';
 import '../widgets/overlay_toast.dart';
 import '../widgets/tints.dart';
 import '../utils/app_platform.dart';
@@ -1911,7 +1912,7 @@ class _AppShellState extends State<AppShell>
                 ),
               ),
         title: l.appTitle,
-        titleStyle: theme.textTheme.titleMedium?.copyWith(
+        titleStyle: theme.textTheme.sectionTitle?.copyWith(
           fontWeight: FontWeight.w800,
           letterSpacing: 1.4,
         ),

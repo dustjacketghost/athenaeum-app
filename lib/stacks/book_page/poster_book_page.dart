@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../widgets/action_pill.dart';
+import '../brand/title_font.dart';
 
 import '../rating/cawpile.dart';
 import '../rating/cawpile_widgets.dart';
@@ -458,7 +459,7 @@ class _BookRatingsStripState extends State<BookRatingsStrip> {
   Widget _number(ColorScheme cs, String text) => Text(
         text,
         style: TextStyle(
-          fontSize: 22,
+          fontFamily: stacksTitleFont, fontSize: 22,
           fontWeight: FontWeight.w700,
           color: cs.onSurface,
           fontFeatures: const [FontFeature.tabularFigures()],

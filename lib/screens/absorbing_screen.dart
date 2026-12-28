@@ -30,6 +30,7 @@ import '../widgets/collection_detail_sheet.dart';
 import '../widgets/episode_list_sheet.dart';
 import '../l10n/app_localizations.dart';
 import '../services/wording.dart';
+import '../stacks/brand/title_font.dart';
 import '../utils/absorbing_list.dart';
 import '../utils/desktop_workspace.dart';
 import '../utils/phone_sideways.dart';
@@ -1216,7 +1217,7 @@ class _AbsorbingScreenState extends State<AbsorbingScreen> {
                     children: [
                       Text(
                         Wording.of(context).absorbingTitle,
-                        style: tt.titleMedium?.copyWith(
+                        style: tt.sectionTitle?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -2569,7 +2570,7 @@ class _AbsorbingQueuePanelState extends State<_AbsorbingQueuePanel> {
                   Expanded(
                     child: Text(
                       l.absorbingManageQueue,
-                      style: tt.titleMedium?.copyWith(
+                      style: tt.sectionTitle?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                     ),

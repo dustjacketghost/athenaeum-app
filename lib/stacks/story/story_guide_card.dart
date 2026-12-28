@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../services/api_service.dart';
+import '../brand/title_font.dart';
 import '../site_icons.dart';
 import 'story_client.dart';
 import 'story_guide_status.dart';
@@ -294,7 +295,7 @@ class _StoryGuideCardState extends State<StoryGuideCard> {
           Icon(SiteIcons.galaxy, size: 18, color: cs.primary),
           const SizedBox(width: 8),
           Expanded(
-            child: Text('Story guide', style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+            child: Text('Story guide', style: tt.cardTitle?.copyWith(fontWeight: FontWeight.w600)),
           ),
           if (_pending != null)
             const Padding(

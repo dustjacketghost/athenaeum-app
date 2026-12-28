@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
+import '../stacks/brand/title_font.dart';
 import 'tv_keyboard.dart';
 import 'tv_book_screen.dart';
 import 'tv_cover_tile.dart';
@@ -170,7 +171,7 @@ class _TvSearchScreenState extends State<TvSearchScreen> {
                 showCursor: _editing,
                 enableInteractiveSelection: false,
                 textInputAction: TextInputAction.search,
-                style: tt.titleLarge,
+                style: tt.titleLarge?.plainFont(context),
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search_rounded),
                   hintText: l.tvSearchHint,

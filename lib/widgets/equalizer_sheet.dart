@@ -2,6 +2,7 @@ import '../utils/app_platform.dart';
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/equalizer_service.dart';
+import '../stacks/brand/title_font.dart';
 import 'adaptive_modal.dart';
 import 'remote_slider.dart';
 import 'remote_tap.dart';
@@ -338,7 +339,7 @@ class _EqualizerSheetContentState extends State<_EqualizerSheetContent> {
               children: [
                 Icon(Icons.equalizer_rounded, size: 22, color: cs.onSurfaceVariant),
                 const SizedBox(width: 10),
-                Text(l.audioEnhancements, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
+                Text(l.audioEnhancements, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
                 const Spacer(),
                 // Master toggle
                 Transform.scale(

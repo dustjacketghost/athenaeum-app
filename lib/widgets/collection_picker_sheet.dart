@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
+import '../stacks/brand/title_font.dart';
 import 'adaptive_modal.dart';
 import 'overlay_toast.dart';
 
@@ -105,7 +106,7 @@ class _CollectionPickerSheetState extends State<CollectionPickerSheet> {
           )),
           // Title
           Text(l.addToCollection, style: TextStyle(
-            color: cs.onSurface, fontSize: 16, fontWeight: FontWeight.w600,
+            color: cs.onSurface, fontFamily: stacksTitleFont, fontSize: 16, fontWeight: FontWeight.w600,
           )),
           const SizedBox(height: 12),
           // New collection

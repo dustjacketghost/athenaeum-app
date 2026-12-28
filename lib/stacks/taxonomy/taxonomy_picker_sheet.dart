@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../widgets/overlay_toast.dart';
+import '../brand/title_font.dart';
 import 'genre_icons.dart';
 import 'taxonomy_lists.dart';
 import 'taxonomy_widgets.dart';
@@ -190,7 +191,7 @@ class _TaxonomyPickerSheetState extends State<TaxonomyPickerSheet> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Genres & tags', style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+              Text('Genres & tags', style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
               const SizedBox(height: 2),
               Text(
                 '${genreCount == 1 ? '1 genre' : '$genreCount genres'} and '

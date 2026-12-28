@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../brand/title_font.dart';
 import '../site_icons.dart';
 import 'new_releases.dart';
 import 'new_releases_screen.dart';
@@ -74,7 +75,7 @@ class _ReleaseCalendarState extends State<ReleaseCalendar> {
         Row(
           children: [
             Expanded(
-              child: Text(monthLabel(_month), style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+              child: Text(monthLabel(_month), style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
             ),
             OutlinedButton(
               style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),

@@ -5,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 import '../../services/bookorbit_mapper.dart';
 import '../../services/bookorbit_match.dart';
 import '../../widgets/overlay_toast.dart';
+import '../brand/title_font.dart';
 import 'match_word_picks.dart';
 import 'taxonomy_lists.dart';
 
@@ -411,7 +412,7 @@ class _PickOneSheet extends StatelessWidget {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: Text('"${entry.word}"', style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+          child: Text('"${entry.word}"', style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
         ),
         for (final choice in entry.choices)
           ListTile(
@@ -466,7 +467,7 @@ class _WordDecideSheetState extends State<WordDecideSheet> {
     final cs = Theme.of(context).colorScheme;
     final heading = Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-      child: Text('"${widget.word}"', style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+      child: Text('"${widget.word}"', style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
     );
     if (!_same) {
       Widget row(Key key, IconData icon, String label, VoidCallback onTap, {bool more = false}) => ListTile(
@@ -508,7 +509,7 @@ class _WordDecideSheetState extends State<WordDecideSheet> {
             ),
             Expanded(
               child: Text('"${widget.word}" is the same as...',
-                  style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                  style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
             ),
           ]),
           Padding(

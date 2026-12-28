@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../services/api_service.dart';
 import '../../widgets/book_detail_sheet.dart';
+import '../brand/title_font.dart';
 import '../rating/personal_rating.dart';
 import '../site_icons.dart';
 import 'year_review.dart';
@@ -119,7 +120,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
             onPressed: _year > yearReviewMinYear ? () => _step(-1) : null,
             icon: const Icon(SiteIcons.chevronLeft),
           ),
-          Text('$_year', key: const Key('year-review-year'), style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+          Text('$_year', key: const Key('year-review-year'), style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
           IconButton(
             key: const Key('year-review-next'),
             tooltip: 'Next year',
@@ -197,7 +198,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
       );
 
   Widget _title(TextTheme tt, String text) =>
-      Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(text, style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600)));
+      Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(text, style: tt.cardTitle?.copyWith(fontWeight: FontWeight.w600)));
 
   Widget _hero(ColorScheme cs, TextTheme tt, YearReview r) {
     Widget stat(String value, String label, {Key? key}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -270,7 +271,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
         Row(children: [
           Icon(SiteIcons.target, size: 18, color: cs.primary),
           const SizedBox(width: 6),
-          Expanded(child: Text('Reading goal', style: tt.titleSmall)),
+          Expanded(child: Text('Reading goal', style: tt.cardTitle)),
           Text('${g.reached} of ${g.target}', style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
         ]),
         const SizedBox(height: 10),

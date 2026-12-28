@@ -26,6 +26,7 @@ import 'stackable_sheet.dart';
 import 'swipe_action.dart';
 import '../screens/app_shell.dart';
 import '../screens/smart_scope_editor_screen.dart';
+import '../stacks/brand/title_font.dart';
 import '../stacks/explicit/explicit_title.dart';
 import '../utils/local_path.dart';
 import '../utils/app_platform.dart';
@@ -329,7 +330,7 @@ class _CollectionDetailSheetState extends State<CollectionDetailSheet> {
                     ? name
                     : l.selectedCount(_selectedItemIds.length),
                 maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: tt.titleMedium?.copyWith(
+                style: tt.sectionTitle?.copyWith(
                   fontWeight: FontWeight.w600, color: cs.onSurface)),
             ),
             const Spacer(),
@@ -347,7 +348,7 @@ class _CollectionDetailSheetState extends State<CollectionDetailSheet> {
                 size: 20, color: cs.onSurfaceVariant),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(name, style: tt.titleMedium?.copyWith(
+              child: Text(name, style: tt.sectionTitle?.copyWith(
                 fontWeight: FontWeight.w600, color: cs.onSurface,
               )),
             ),

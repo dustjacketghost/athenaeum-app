@@ -4,6 +4,7 @@ import '../../l10n/app_localizations.dart';
 import '../../services/api_service.dart';
 import '../../widgets/adaptive_modal.dart';
 import '../../widgets/overlay_toast.dart';
+import '../brand/title_font.dart';
 import '../small_cover.dart';
 import 'unavailable_books.dart';
 
@@ -138,7 +139,7 @@ class _UnavailableBooksSheetState extends State<UnavailableBooksSheet> {
                     widget.books.length == 1 ? 'Book unavailable' : 'Books unavailable',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                    style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
                 if (removable.length > 1)

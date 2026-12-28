@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/book_search_index.dart';
+import '../stacks/brand/title_font.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/adaptive_modal.dart';
 import '../widgets/overlay_toast.dart';
@@ -1381,7 +1382,7 @@ class _ExistingBookPickerState extends State<_ExistingBookPicker> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SheetHeader(above: 4, child: Text(l.adminUploadAddToBook,
-                  style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+                  style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700))),
               const SizedBox(height: 10),
               TextField(
                 controller: _controller,

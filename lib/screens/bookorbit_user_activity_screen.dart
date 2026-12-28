@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/bookorbit_admin.dart';
+import '../stacks/brand/title_font.dart';
 import 'bookorbit_admin_screen.dart';
 
 /// The reading activity a BookOrbit user chose to share. Opening this is
@@ -109,7 +110,7 @@ class _BookOrbitUserActivityScreenState extends State<BookOrbitUserActivityScree
               const SizedBox(width: 4),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(l.boActivityTitle, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  Text(l.boActivityTitle, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700)),
                   Text(widget.user.name, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                 ]),
               ),
@@ -189,7 +190,7 @@ class _BookOrbitUserActivityScreenState extends State<BookOrbitUserActivityScree
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(14)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(value, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+              Text(value, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
               Text(label, style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
             ]),

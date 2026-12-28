@@ -17,6 +17,7 @@ import 'open_at_row.dart';
 import 'reader_dock.dart';
 import 'tints.dart';
 import '../services/narration_service.dart';
+import '../stacks/brand/title_font.dart';
 import '../utils/app_platform.dart';
 
 /// A table-of-contents entry from foliate-js.
@@ -297,7 +298,7 @@ class _FoliateReaderViewState extends State<FoliateReaderView> with WidgetsBindi
           Expanded(
             child: Text(
               AppLocalizations.of(ctx)!.readerChapters,
-              style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+              style: Theme.of(ctx).textTheme.sectionTitle?.copyWith(
                 fontWeight: FontWeight.w600,
                 color: cs.onSurface,
               ),

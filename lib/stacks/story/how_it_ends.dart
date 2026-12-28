@@ -13,6 +13,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../services/api_service.dart';
 import '../../widgets/absorbing_shared.dart' show CoverPlaceholder;
 import '../book_page/tabbed_book_page.dart' show BlurredCoverBackdrop, CoverBackdropImage;
+import '../brand/title_font.dart';
 import '../listening/read_aloud.dart';
 import '../site_icons.dart';
 
@@ -479,7 +480,7 @@ class _HowItEndsCardState extends State<HowItEndsCard> {
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('How does it end?', style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+                Text('How does it end?', style: tt.cardTitle?.copyWith(fontWeight: FontWeight.w600)),
                 Text(howItEndsLine(status), style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
               ]),
             ),
@@ -642,7 +643,7 @@ class _HowItEndsViewState extends State<HowItEndsView> {
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
       children: [
         Row(children: [
-          Expanded(child: Text('How does it end?', style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600))),
+          Expanded(child: Text('How does it end?', style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600))),
           if (ready) ReadAloudButton(text: status.spoken, readAloud: widget.readAloud),
           if (ready && status.canWrite)
             IconButton(

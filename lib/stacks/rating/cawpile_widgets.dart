@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../widgets/overlay_toast.dart';
+import '../brand/title_font.dart';
 import '../site_icons.dart';
 import 'cawpile.dart';
 
@@ -464,7 +465,7 @@ class _CawpileEditorState extends State<CawpileEditor> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (widget.heading case final heading?) ...[
-                Text(heading, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                Text(heading, style: const TextStyle(fontFamily: stacksTitleFont, fontSize: 17, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
               ],
               Row(
@@ -519,7 +520,7 @@ class _CawpileEditorState extends State<CawpileEditor> {
                             TextSpan(
                               text: score == null ? '$_done/${cawpileSlots.length}' : formatCawpileScore(score),
                               style: TextStyle(
-                                fontSize: 27,
+                                fontFamily: stacksTitleFont, fontSize: 27,
                                 fontWeight: FontWeight.w800,
                                 color: score == null ? cs.onSurfaceVariant : color,
                               ),
@@ -772,7 +773,7 @@ Future<void> showCawpileInfo(BuildContext context, String variant, String slot) 
     builder: (context) {
       final cs = Theme.of(context).colorScheme;
       return AlertDialog(
-        title: Text('What $name means', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        title: Text('What $name means', style: const TextStyle(fontFamily: stacksTitleFont, fontSize: 17, fontWeight: FontWeight.w700)),
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,

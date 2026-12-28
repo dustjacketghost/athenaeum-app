@@ -38,6 +38,7 @@ import 'app_shell.dart';
 import 'year_review_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart' show BookOrbitApiService;
+import '../stacks/brand/title_font.dart';
 import '../stacks/layout/section_order.dart';
 import '../stacks/notifications/header_bell.dart';
 import '../stacks/timeline/timeline_edits.dart';
@@ -1595,10 +1596,10 @@ class _StatsScreenState extends State<StatsScreen>
   Widget _sectionTitle(TextTheme tt, ColorScheme cs, String title) {
     if (_expressive) {
       return Text(title,
-          style: tt.titleMedium?.copyWith(color: cs.onSurface, fontWeight: FontWeight.w700));
+          style: tt.sectionTitle?.copyWith(color: cs.onSurface, fontWeight: FontWeight.w700));
     }
     return Text(title,
-        style: tt.titleMedium?.copyWith(color: cs.onSurface, fontWeight: FontWeight.w700));
+        style: tt.sectionTitle?.copyWith(color: cs.onSurface, fontWeight: FontWeight.w700));
   }
 
   List<Widget> _yearReviewSection(ColorScheme cs, TextTheme tt) {
@@ -3416,7 +3417,7 @@ class SessionDetailsSheetState extends State<SessionDetailsSheet> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                           Text(title,
-                              style: tt.titleMedium?.copyWith(
+                              style: tt.sectionTitle?.copyWith(
                                   fontWeight: FontWeight.w700,
                                   color: cs.onSurface)),
                           if (subtitle.isNotEmpty) ...[

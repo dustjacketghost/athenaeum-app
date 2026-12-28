@@ -34,6 +34,7 @@ import '../services/transcript_line_store.dart';
 import '../services/scoped_prefs.dart';
 import '../services/screen_wake.dart';
 import '../services/sleep_timer_service.dart';
+import '../stacks/brand/title_font.dart';
 import '../utils/app_platform.dart';
 import '../utils/episode_key.dart';
 import '../stacks/status/read_status_button.dart';
@@ -1094,9 +1095,9 @@ class _CardSpeedSheetState extends State<CardSpeedSheet> {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Container(width: 40, height: 4, decoration: BoxDecoration(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2))),
         const SizedBox(height: 20),
-        Text(l.playbackSpeed, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+        Text(l.playbackSpeed, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
-        Text('${_speed.toStringAsFixed(2)}x', style: tt.headlineMedium?.copyWith(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface)),
+        Text('${_speed.toStringAsFixed(2)}x', style: tt.headlineMedium?.plainFont(context).copyWith(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface)),
         const SizedBox(height: 12),
         // About taps and long presses, so not on a TV.
         if (!AppPlatform.isTv)
@@ -1366,7 +1367,7 @@ class _SimpleBookmarkSheetState extends State<SimpleBookmarkSheet> {
           ),
           const Spacer(),
           if (_highlights.isEmpty)
-            Text(l.bookmarks, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600))
+            Text(l.bookmarks, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600))
           else ...[
             _tab(l.bookmarksTabBookmarks, !_onHighlights, () => setState(() => _onHighlights = false)),
             const SizedBox(width: 6),
@@ -3726,7 +3727,7 @@ class _PlaybackHistorySheetBodyState extends State<_PlaybackHistoryBody>
                         ? 'Select entries'
                         : '${_selection.count} selected',
                 textAlign: TextAlign.center,
-                style: widget.tt.titleMedium?.copyWith(
+                style: widget.tt.sectionTitle?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
               ),

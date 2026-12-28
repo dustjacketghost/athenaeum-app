@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/app_icon_service.dart';
 import '../stacks/app_icons.dart';
+import '../stacks/brand/title_font.dart';
 import '../utils/app_icon_palette.dart';
 import '../utils/app_platform.dart';
 import 'overlay_toast.dart';
@@ -61,7 +62,7 @@ Future<void> showAppIconPicker(BuildContext context) {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l.appIconLabel, style: tt.titleMedium),
+                Text(l.appIconLabel, style: tt.sectionTitle),
                 const SizedBox(height: 16),
                 Wrap(
                   spacing: 12,

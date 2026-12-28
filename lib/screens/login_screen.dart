@@ -646,9 +646,9 @@ class _LoginScreenState extends State<LoginScreen>
                         Text(
                           l.appTitle,
                           style: tt.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w200,
+                            fontSize: 32,
                             color: cs.onSurface,
-                            letterSpacing: 10,
+                            letterSpacing: 4.5,
                           ),
                         ),
                         const SizedBox(height: 10),

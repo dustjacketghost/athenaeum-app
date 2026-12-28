@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/rmab_service.dart';
 import '../services/scoped_prefs.dart';
+import '../stacks/brand/title_font.dart';
 import 'rmab_book_detail_sheet.dart';
 import 'rmab_config_sheet.dart'
     show kRmabBaseUrlKey, kRmabApiTokenKey, loadRmabCustomHeaders;
@@ -186,7 +187,7 @@ class _RmabSearchSheetContentState extends State<_RmabSearchSheetContent> {
                   Expanded(
                     child: Text(
                       l.rmabSearchHeader,
-                      style: tt.titleMedium
+                      style: tt.sectionTitle
                           ?.copyWith(fontWeight: FontWeight.w600),
                     ),
                   ),

@@ -8,6 +8,7 @@ import 'package:cached_network_image_platform_interface/cached_network_image_pla
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/metadata_override_service.dart';
+import '../stacks/brand/title_font.dart';
 import '../utils/desktop_workspace.dart';
 import 'overlay_toast.dart';
 
@@ -401,7 +402,7 @@ class _MetadataLookupSheetState extends State<MetadataLookupSheet>
           child: Row(children: [
             Icon(Icons.manage_search_rounded, size: 22, color: cs.primary),
             const SizedBox(width: 8),
-            Text(l.localMetadata, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
+            Text(l.localMetadata, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
           ]),
         )),
 

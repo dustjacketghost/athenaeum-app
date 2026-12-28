@@ -23,8 +23,7 @@ class AuthLoadingScreen extends StatelessWidget {
               'A B S O R B',
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 color: primary,
-                letterSpacing: 6,
-                fontWeight: FontWeight.w300,
+                letterSpacing: 3.5,
               ),
             ),
             const SizedBox(height: 32),

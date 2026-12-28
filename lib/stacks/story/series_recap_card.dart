@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../services/api_service.dart';
+import '../brand/title_font.dart';
 import '../listening/read_aloud.dart';
 import '../site_icons.dart';
 import 'recap_text.dart';
@@ -191,7 +192,7 @@ class _SeriesRecapCardState extends State<SeriesRecapCard> {
           const SizedBox(width: 8),
           Expanded(
             child: Text('Previously in ${series.seriesName}',
-                style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                style: tt.cardTitle?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
           ),
         ]),
         const SizedBox(height: 8),

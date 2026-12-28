@@ -5,6 +5,7 @@ import '../screens/library_screen.dart';
 import '../utils/app_platform.dart';
 import '../utils/read_status.dart';
 import '../services/server_backend.dart';
+import '../stacks/brand/title_font.dart';
 import '../stacks/filters/filter_sheet_tab.dart';
 import 'tints.dart';
 import 'adaptive_modal.dart';
@@ -289,7 +290,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(_shown == 1 ? l.filter : l.sort, style: TextStyle(
-                fontSize: 16, fontWeight: FontWeight.w600, color: cs.onSurface)),
+                fontFamily: stacksTitleFont, fontSize: 16, fontWeight: FontWeight.w600, color: cs.onSurface)),
             ),
           // As tall as its rows want, less when the screen or window is short.
           Flexible(child: SizedBox(height: _calcHeight(l), child: views)),

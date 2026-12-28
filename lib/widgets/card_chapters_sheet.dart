@@ -7,6 +7,7 @@ import '../screens/app_shell.dart';
 import '../services/audio_player_service.dart';
 import '../services/chromecast_service.dart';
 import '../services/jump_undo.dart';
+import '../stacks/brand/title_font.dart';
 import 'absorbing_shared.dart';
 import 'adaptive_modal.dart';
 import 'expressive.dart';
@@ -85,7 +86,7 @@ void showChaptersSheet({
               centered: true,
               child: Text(
                 l.chaptersCount(chapters.length),
-                style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
             const SizedBox(height: 8),

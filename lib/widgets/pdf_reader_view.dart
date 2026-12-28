@@ -14,6 +14,7 @@ import 'open_at_row.dart';
 import 'reader_dock.dart';
 import 'tints.dart';
 import '../services/narration_service.dart';
+import '../stacks/brand/title_font.dart';
 import '../utils/app_platform.dart';
 
 /// Full-screen PDF reader. PDFs are fixed-layout, so this is deliberately
@@ -149,7 +150,7 @@ class _PdfReaderViewState extends State<PdfReaderView> with WidgetsBindingObserv
           Expanded(
             child: Text(
               AppLocalizations.of(ctx)!.readerChapters,
-              style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+              style: Theme.of(ctx).textTheme.sectionTitle?.copyWith(
                 fontWeight: FontWeight.w600,
                 color: cs.onSurface,
               ),

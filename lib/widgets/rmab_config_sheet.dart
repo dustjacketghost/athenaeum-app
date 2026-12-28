@@ -12,6 +12,7 @@ import '../l10n/app_localizations.dart';
 import '../screens/admin_rmab_screen.dart';
 import '../services/rmab_service.dart';
 import '../services/scoped_prefs.dart';
+import '../stacks/brand/title_font.dart';
 import '../utils/desktop_workspace.dart';
 import 'adaptive_modal.dart';
 import 'rmab_request_status_chip.dart';
@@ -499,7 +500,7 @@ class _SheetHeader extends StatelessWidget {
       Expanded(
         child: Text(
           l.rmabConfigTitle,
-          style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
     ]));
@@ -1152,7 +1153,7 @@ class _RequestDetailSheet extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(l.rmabRequestDetailTitle,
-              style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+              style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(height: 12),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ClipRRect(

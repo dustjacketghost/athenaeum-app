@@ -15,6 +15,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../l10n/app_localizations.dart';
 import '../providers/library_provider.dart';
+import '../stacks/brand/title_font.dart';
 import 'adaptive_modal.dart';
 import 'overlay_toast.dart';
 import '../utils/share_origin.dart';
@@ -239,7 +240,7 @@ class _QuoteShareSheetState extends State<_QuoteShareSheet> {
           Align(
             alignment: Alignment.centerLeft,
             child: Text(l.quoteShareTitle,
-                style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
           ),
           const SizedBox(height: 12),
           Center(

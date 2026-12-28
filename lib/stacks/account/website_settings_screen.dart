@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
 import '../../widgets/overlay_toast.dart';
+import '../brand/title_font.dart';
 import '../rating/rating_default.dart';
 import 'request_languages.dart';
 
@@ -432,7 +433,7 @@ class _LanguageSheet extends StatelessWidget {
         children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text('Request language', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+            child: Text('Request language', style: TextStyle(fontFamily: stacksTitleFont, fontSize: 18, fontWeight: FontWeight.w600)),
           ),
           row(null, 'Any language', hint: 'Take the language of the edition you pick'),
           const Divider(height: 1),

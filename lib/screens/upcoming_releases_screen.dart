@@ -28,6 +28,7 @@ import '../l10n/app_localizations.dart';
 import '../widgets/tints.dart';
 import '../widgets/adaptive_modal.dart';
 import '../services/web_address.dart';
+import '../stacks/brand/title_font.dart';
 
 class UpcomingReleasesScreen extends StatefulWidget {
   /// Opens the Scan series chooser as soon as the screen is up, for entry
@@ -201,7 +202,7 @@ class _UpcomingReleasesScreenState extends State<UpcomingReleasesScreen> {
               Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2)))),
               Center(child: Text(l.upcomingReleasesScanSettingsTitle,
-                style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600))),
+                style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600))),
               const SizedBox(height: 16),
               Text(l.upcomingReleasesFinishedAfterTitle,
                 style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
@@ -363,7 +364,7 @@ class _UpcomingReleasesScreenState extends State<UpcomingReleasesScreen> {
             Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2)))),
             Center(child: Text(l.upcomingReleasesScanSeries,
-              style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600))),
+              style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600))),
             const SizedBox(height: 12),
             if (!_service.hasScanKnowledge)
               Container(
@@ -466,7 +467,7 @@ class _UpcomingReleasesScreenState extends State<UpcomingReleasesScreen> {
               Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2)))),
               Center(child: Text(l.upcomingReleasesLastScanReport,
-                style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600))),
+                style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600))),
               const SizedBox(height: 2),
               Center(child: Text(
                 report.deep ? '${l.upcomingReleasesScanDeepOption} - $ageLabel' : ageLabel,

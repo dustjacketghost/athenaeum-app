@@ -18,6 +18,7 @@ import '../../utils/read_status.dart';
 import '../../widgets/absorbing_card.dart';
 import '../../widgets/adaptive_modal.dart';
 import '../../widgets/overlay_toast.dart';
+import '../brand/title_font.dart';
 import '../site_icons.dart';
 import '../story/how_it_ends.dart';
 
@@ -134,7 +135,7 @@ Future<String?> showReadStatusPicker(BuildContext context, String current) {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(
               padding: EdgeInsets.fromLTRB(24, ModalSurface.isDesktopOf(ctx) ? 20 : 0, 24, 4),
-              child: Text(l.readStatusTitle, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+              child: Text(l.readStatusTitle, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),

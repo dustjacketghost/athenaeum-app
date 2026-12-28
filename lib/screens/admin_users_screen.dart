@@ -19,6 +19,7 @@ import '../widgets/adaptive_modal.dart';
 import '../widgets/overlay_toast.dart';
 import '../widgets/setup_link_share_sheet.dart';
 import '../l10n/app_localizations.dart';
+import '../stacks/brand/title_font.dart';
 import '../utils/duration_format.dart';
 import '../utils/app_platform.dart';
 import '../utils/share_origin.dart';
@@ -581,7 +582,7 @@ class _UserDetailScreenState extends State<_UserDetailScreen> {
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(color: color.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
         child: Column(children: [
-          Text(value, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: color)),
+          Text(value, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700, color: color)),
           const SizedBox(height: 2),
           Text(label, style: tt.labelSmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.3), fontSize: 10)),
         ]),
@@ -995,7 +996,7 @@ class _UserEditorSheetState extends State<_UserEditorSheet> {
           decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(2)))),
         Padding(padding: const EdgeInsets.fromLTRB(20, 16, 12, 0),
           child: Row(children: [
-            Expanded(child: Text(_isNew ? l.adminUsersNewUser : l.adminUsersEditUser, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface))),
+            Expanded(child: Text(_isNew ? l.adminUsersNewUser : l.adminUsersEditUser, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface))),
             if (_canDeleteUser) IconButton(
               icon: Icon(Icons.delete_outline_rounded, color: Colors.red.shade300, size: 20),
               onPressed: _deleting ? null : _deleteUser),
@@ -1369,7 +1370,7 @@ class _AdminSessionDetailsSheet extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                           Text(title,
-                              style: tt.titleMedium?.copyWith(
+                              style: tt.sectionTitle?.copyWith(
                                   fontWeight: FontWeight.w700,
                                   color: cs.onSurface)),
                           if (subtitle.isNotEmpty) ...[

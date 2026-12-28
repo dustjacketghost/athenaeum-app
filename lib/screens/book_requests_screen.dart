@@ -18,6 +18,7 @@ import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../services/book_requests.dart';
 import '../services/bookorbit_match.dart';
+import '../stacks/brand/title_font.dart';
 import '../stacks/releases/release_store_badges.dart';
 import '../stacks/requests/other_languages_notice.dart';
 import '../stacks/requests/request_format_policy.dart';
@@ -336,7 +337,7 @@ Future<({Map<String, int?> libraries, String note, String? narrator})?> showBook
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  Text(title, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700)),
                   if (authors.isNotEmpty)
                     Text(authors.join(', '), style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                   const SizedBox(height: 6),
@@ -1724,7 +1725,7 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(r.title, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  Text(r.title, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700)),
                   if (r.subtitle != null)
                     Text(r.subtitle!, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                   if (r.authors.isNotEmpty)

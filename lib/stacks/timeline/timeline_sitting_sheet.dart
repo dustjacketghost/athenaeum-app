@@ -5,6 +5,7 @@ import '../../services/api_service.dart';
 import '../../widgets/adaptive_modal.dart';
 import '../../widgets/book_detail_sheet.dart' show showBookDetailSheet;
 import '../../widgets/overlay_toast.dart';
+import '../brand/title_font.dart';
 import 'timeline_day_card.dart' show TimelineHighlights;
 import 'timeline_edits.dart';
 import 'timeline_models.dart';
@@ -108,7 +109,7 @@ class _SittingSheet extends StatelessWidget {
                           book.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, height: 1.25),
+                          style: const TextStyle(fontFamily: stacksTitleFont, fontSize: 17, fontWeight: FontWeight.w700, height: 1.25),
                         ),
                         const SizedBox(height: 3),
                         Text(

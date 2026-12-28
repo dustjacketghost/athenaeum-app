@@ -13,6 +13,7 @@ import '../../providers/library_provider.dart';
 import '../../services/api_service.dart';
 import '../../widgets/book_detail_sheet.dart';
 import '../../screens/book_requests_screen.dart';
+import '../brand/title_font.dart';
 import 'dashboard_prefs.dart';
 import 'dashboard_tiles.dart';
 import 'dashboard_widgets.dart';
@@ -83,7 +84,7 @@ class StacksHomeGreeting extends StatelessWidget {
     final api = auth.apiService;
     if (api is! BookOrbitApiService) {
       final tt = Theme.of(context).textTheme;
-      return Text(fallbackTitle, style: tt.headlineMedium?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.5));
+      return Text(fallbackTitle, style: tt.headlineMedium?.copyWith(fontWeight: FontWeight.w700));
     }
     return StacksGreeting(key: ValueKey(stacksHomeScope(auth)), names: api.stacksGreetingNames, fallbackName: auth.username);
   }
@@ -144,7 +145,7 @@ class _StacksGreetingState extends State<StacksGreeting> {
             ]),
             key: const Key('dashboard-greeting'),
             maxLines: 1,
-            style: TextStyle(fontSize: 20, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: cs.onSurface),
+            style: TextStyle(fontFamily: stacksTitleFont, fontSize: 20, height: 1.2, fontWeight: FontWeight.w700, color: cs.onSurface),
           ),
         ),
       ],

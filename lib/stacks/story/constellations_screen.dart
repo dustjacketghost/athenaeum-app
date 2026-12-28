@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_service.dart';
 import '../account_prefs.dart';
+import '../brand/title_font.dart';
 import '../listening/listening_spot.dart';
 import '../site_icons.dart';
 import 'constellations.dart';
@@ -404,7 +405,7 @@ class _ChapterPicker extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text('Which chapter did you finish last?', style: tt.titleMedium),
+            child: Text('Which chapter did you finish last?', style: tt.sectionTitle),
           ),
           Expanded(
             child: ListView.builder(

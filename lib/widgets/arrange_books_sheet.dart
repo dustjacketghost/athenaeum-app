@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/year_review.dart';
+import '../stacks/brand/title_font.dart';
 import 'adaptive_modal.dart';
 import '../utils/haptics.dart';
 
@@ -92,7 +93,7 @@ class _ArrangeBooksSheetState extends State<ArrangeBooksSheet> {
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(l.yirArrangeBooks, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                Text(l.yirArrangeBooks, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
                 Text(l.yirArrangeHint, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
               ]),
             ),
