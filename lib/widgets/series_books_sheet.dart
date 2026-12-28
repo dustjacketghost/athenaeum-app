@@ -1410,8 +1410,7 @@ class _SeriesBooksSheetState extends State<SeriesBooksSheet> {
     }
     await showSeriesBooksPopup(context,
         client: client,
-        name: widget.seriesName,
-        author: author,
+        target: SeriesTarget(name: widget.seriesName, author: author),
         onOpenBook: (id) => showBookDetailSheet(rootNavigatorKey.currentContext ?? context, '$id'));
     return true;
   }

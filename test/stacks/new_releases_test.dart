@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:absorb/stacks/releases/new_releases.dart';
 import 'package:absorb/stacks/releases/new_releases_screen.dart';
+import 'package:absorb/stacks/series/series_books.dart';
 import 'package:absorb/stacks/site_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'series_fixture.dart';
 
 Map<String, dynamic> release(int id, String title, String date,
         {String? ebook, String? audio, String? series, num? index, String? state, List<Map<String, Object>>? follows}) =>
@@ -40,6 +45,8 @@ Map<String, dynamic> overview(List<Map<String, dynamic>> items, {bool sources = 
 class FakeReleases implements NewReleasesClient {
   Map<String, dynamic> answer;
   final calls = <String>[];
+  bool failAutoRequest = false;
+  Completer<void>? holdFollows;
   Map<String, dynamic> followAllAnswer = {'added': 4, 'skipped': 0, 'skippedNames': []};
   FakeReleases(this.answer);
 
@@ -56,6 +63,7 @@ class FakeReleases implements NewReleasesClient {
       {'id': 7, 'kind': 'author', 'name': 'Ada Lin', 'authorHint': null},
       {'id': 8, 'kind': 'series', 'name': 'Salt Road', 'authorHint': 'Ada Lin'},
     ].where((f) => kind == null || f['kind'] == kind).toList();
+    await holdFollows?.future;
     return {'items': all, 'total': all.length};
   }
 
@@ -67,6 +75,13 @@ class FakeReleases implements NewReleasesClient {
 
   @override
   Future<void> unfollow(int followId) async => calls.add('unfollow $followId');
+
+  @override
+  Future<Map<String, dynamic>> setAutoRequest(int followId, bool autoRequest) async {
+    calls.add('auto $followId $autoRequest');
+    if (failAutoRequest) throw Exception('offline');
+    return {'id': followId, 'kind': 'series', 'name': 'Salt Road', 'authorHint': 'Ada Lin', 'autoRequest': autoRequest};
+  }
 
   @override
   Future<void> setHidden(int releaseId, bool hidden) async => calls.add('hide $releaseId $hidden');
@@ -88,13 +103,13 @@ class FakeReleases implements NewReleasesClient {
 
 final today = DateTime(2026, 12, 7);
 
-Future<FakeReleases> pump(WidgetTester tester, Map<String, dynamic> answer, {Map<String, Object>? prefs}) async {
+Future<FakeReleases> pump(WidgetTester tester, Map<String, dynamic> answer, {Map<String, Object>? prefs, SeriesBooksClient? series}) async {
   SharedPreferences.setMockInitialValues(prefs ?? {});
   tester.view.physicalSize = const Size(1200, 2400);
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
   final fake = FakeReleases(answer);
-  await tester.pumpWidget(MaterialApp(home: NewReleasesScreen(client: fake, today: today)));
+  await tester.pumpWidget(MaterialApp(home: NewReleasesScreen(client: fake, today: today, series: series)));
   await tester.pumpAndSettle();
   return fake;
 }
@@ -196,6 +211,25 @@ void main() {
       expect(fake.calls, contains('request 1 ebook+audiobook'));
       expect(find.text('The Salt Road'), findsNothing);
       expect(find.text('Glass Harbour'), findsOneWidget);
+    });
+
+    testWidgets('Request offers the earlier books of the series', (tester) async {
+      final series = FakeSeriesClient({
+        'seriesName': 'Salt Road',
+        'books': [book('a', 'First Salt', 1), book('b', 'The Salt Road', 2, status: 'requested', requestId: 4)],
+      });
+      final fake = await pump(
+          tester, overview([release(1, 'The Salt Road', '2026-12-20', series: 'Salt Road', index: 2)]),
+          series: series);
+      await tester.tap(find.text('Request both'));
+      await tester.pumpAndSettle();
+      expect(find.text('More books in Salt Road'), findsOneWidget);
+      await tester.tap(find.text('Request earlier books (1)'));
+      await tester.pumpAndSettle();
+      expect(series.requests, [
+        ['a']
+      ]);
+      expect(fake.calls.where((c) => c.startsWith('overview')), hasLength(2));
     });
 
     testWidgets('a requested book stays listed as Requested while hidden books are shown', (tester) async {
@@ -312,11 +346,37 @@ void main() {
       await tester.pumpAndSettle();
       expect(fake.calls, contains('follows kind=series search= offset=0'));
       expect(find.text('Showing 1 of 1'), findsOneWidget);
-      await tester.tap(find.text('Unfollow'));
+      await tester.tap(find.byTooltip('Unfollow Salt Road'));
       await tester.pumpAndSettle();
       expect(fake.calls, contains('unfollow 8'));
       expect(find.text('Salt Road'), findsNothing);
     });
+    testWidgets('Following tab switches auto-request for one series', (tester) async {
+      final fake = await pump(tester, overview([]));
+      await tester.tap(find.text('Following'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('auto-request-7')), findsNothing);
+      final toggle = find.descendant(of: find.byKey(const ValueKey('auto-request-8')), matching: find.byType(Switch));
+      // Saved while the list loads again: the older answer must not switch it back.
+      fake.holdFollows = Completer();
+      await tester.tap(find.text('Series'));
+      await tester.pump();
+      await tester.tap(toggle);
+      await tester.pump();
+      fake.holdFollows!.complete();
+      await tester.pumpAndSettle();
+      expect(fake.calls, contains('auto 8 true'));
+      expect(tester.widget<Switch>(toggle).value, isTrue);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      fake.failAutoRequest = true;
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't change auto-request for Salt Road"), findsOneWidget);
+      expect(tester.widget<Switch>(toggle).value, isTrue);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
     testWidgets('Calendar shows counts, picks a day and can request from it', (tester) async {
       final fake = await pump(
         tester,

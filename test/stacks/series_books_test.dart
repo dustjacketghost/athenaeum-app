@@ -7,13 +7,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'series_fixture.dart';
 
-Future<void> pumpPopup(WidgetTester tester, FakeSeriesClient client, {List<int>? opened, VoidCallback? onRequested}) async {
+Future<void> pumpPopup(WidgetTester tester, FakeSeriesClient client, 
+    {List<int>? opened,
+    VoidCallback? onRequested,
+    bool prompted = false,
+    SeriesTarget target = const SeriesTarget(name: 'The Bone Season', author: 'Samantha Shannon')}) async {
   tester.view.physicalSize = const Size(900, 1800);
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
-      body: SeriesBooksPopup(client: client, name: 'The Bone Season', author: 'Samantha Shannon', onOpenBook: opened?.add, onRequested: onRequested),
+      body: SeriesBooksPopup(client: client, target: target, prompted: prompted, onOpenBook: opened?.add, onRequested: onRequested),
     ),
   ));
   await tester.pumpAndSettle();
@@ -28,7 +32,6 @@ void main() {
     expect(r.books[4].partlyLabel(r.formats), isNull);
     expect(r.books[0].numberLabel, 'Book 1');
     expect(r.books[5].dateLine, 'Coming Sep 14, 2027');
-    expect(r.hasComingSoon, isTrue);
     expect(formatList(['Ebook', 'Audiobook']), 'Ebook and Audiobook');
   });
 
@@ -80,11 +83,107 @@ void main() {
     await pumpPopup(tester, client);
     await tester.tap(find.text('Follow'));
     await tester.pumpAndSettle();
-    expect(client.followId, 55);
+    expect(client.followed?.id, 55);
     expect(find.text('Following'), findsOneWidget);
     await tester.tap(find.text('Following'));
     await tester.pumpAndSettle();
-    expect(client.followId, isNull);
+    expect(client.followed, isNull);
+  });
+
+  testWidgets('offers the books before the requested one on their own button', (tester) async {
+    final data = boneSeason();
+    (data['books'] as List)
+      ..[1] = book('b', 'The Mime Order', 2)
+      ..[2] = book('c', 'The Song Rising', 3)
+      ..insert(0, book('p', 'The Pale Dreamer', 0.5));
+    final client = FakeSeriesClient(data);
+    await pumpPopup(tester, client,
+        prompted: true, target: const SeriesTarget(name: 'The Bone Season', title: 'The Mask Falling'));
+    expect(find.text('Request all missing (5)'), findsOneWidget);
+    await tester.tap(find.text('Request earlier books (3)'));
+    await tester.pumpAndSettle();
+    expect(client.requests, [
+      ['p', 'b', 'c']
+    ]);
+    expect(find.textContaining('Request earlier'), findsNothing);
+    expect(find.text('Request all missing (2)'), findsOneWidget);
+  });
+
+  testWidgets('one button when only earlier books are missing', (tester) async {
+    final data = boneSeason()..['books'] = [book('a', 'One', 1), book('b', 'Two', 2, status: 'requested', requestId: 3)];
+    await pumpPopup(tester, FakeSeriesClient(data),
+        prompted: true, target: const SeriesTarget(name: 'The Bone Season', title: 'Two'));
+    expect(find.text('Request earlier books (1)'), findsOneWidget);
+    expect(find.textContaining('Request all'), findsNothing);
+  });
+
+  testWidgets('for the first book, offers the rest, leaving out its own other format', (tester) async {
+    final data = boneSeason()
+      ..['books'] = [
+        book('a', 'One', 1, missingFormats: ['ebook'], requestId: 3),
+        book('b', 'Two', 2),
+      ];
+    await pumpPopup(tester, FakeSeriesClient(data),
+        prompted: true, target: const SeriesTarget(name: 'The Bone Season', title: 'One'));
+    expect(find.text('Request the rest (1)'), findsOneWidget);
+  });
+
+  testWidgets('auto-request follows the series with its site ids, and off keeps the follow', (tester) async {
+    final data = boneSeason()
+      ..['siteIds'] = {
+        'hardcoverIds': ['bone-season'],
+        'audibleAsins': ['B0BONE'],
+      };
+    final client = FakeSeriesClient(data);
+    await pumpPopup(tester, client);
+    await tester.tap(find.text('Auto-request'));
+    await tester.pumpAndSettle();
+    final sent = client.follows.single;
+    expect((sent.seriesId, sent.autoRequest, sent.target.author), (12, true, 'Samantha Shannon'));
+    expect(sent.target.hardcoverIds, ['bone-season']);
+    expect(sent.target.audibleAsins, ['B0BONE']);
+    expect(find.text('Following'), findsOneWidget);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(client.followed?.autoRequest, isFalse);
+    expect(find.text('Following'), findsOneWidget);
+    expect(find.text('Auto-request'), findsOneWidget);
+  });
+
+  testWidgets('the switch is locked on when the setting covers every followed series', (tester) async {
+    await pumpPopup(tester,
+        FakeSeriesClient(boneSeason()..['autoRequestsAllSeries'] = true, followed: const SeriesFollow(3)));
+    final toggle = tester.widget<Switch>(find.byType(Switch));
+    expect((toggle.value, toggle.onChanged), (true, null));
+  });
+
+  testWidgets('offers following after the first book, but passes over later books when asked', (tester) async {
+    late BuildContext ctx;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
+      ctx = context;
+      return const Scaffold();
+    })));
+    final data = boneSeason()..['follow'] = {'id': 3};
+    (data['books'] as List)[1] = book('b', 'The Mime Order', 2);
+    unawaited(offerSeriesBooks(ctx,
+        client: FakeSeriesClient(data),
+        target: const SeriesTarget(name: 'The Bone Season', title: 'The Mask Falling'),
+        onlyEarlier: true));
+    await tester.pumpAndSettle();
+    expect(find.byType(SeriesBooksPopup), findsOneWidget);
+    Navigator.of(ctx).pop();
+    await tester.pumpAndSettle();
+
+    data['books'] = [book('d', 'The Bone Season', 1, status: 'requested', requestId: 7)];
+    const first = SeriesTarget(name: 'The Bone Season', title: 'The Bone Season');
+    await offerSeriesBooks(ctx, client: FakeSeriesClient(data), target: first);
+    await tester.pumpAndSettle();
+    expect(find.byType(SeriesBooksPopup), findsNothing);
+
+    unawaited(offerSeriesBooks(ctx, client: FakeSeriesClient(data..['follow'] = null), target: first));
+    await tester.pumpAndSettle();
+    expect(find.byType(SeriesBooksPopup), findsOneWidget);
   });
 
   testWidgets('In library opens the book', (tester) async {
@@ -94,7 +193,7 @@ void main() {
         body: Center(
           child: TextButton(
             onPressed: () => showSeriesBooksPopup(context,
-                client: FakeSeriesClient(boneSeason()), name: 'The Bone Season', onOpenBook: opened.add),
+                client: FakeSeriesClient(boneSeason()), target: const SeriesTarget(name: 'The Bone Season'), onOpenBook: opened.add),
             child: const Text('open'),
           ),
         ),
@@ -118,11 +217,11 @@ void main() {
       ctx = context;
       return const Scaffold();
     })));
-    await offerSeriesBooks(ctx, client: FakeSeriesClient(done), name: 'The Bone Season');
+    await offerSeriesBooks(ctx, client: FakeSeriesClient(done), target: const SeriesTarget(name: 'The Bone Season'));
     await tester.pumpAndSettle();
     expect(find.byType(SeriesBooksPopup), findsNothing);
 
-    offerSeriesBooks(ctx, client: FakeSeriesClient(boneSeason()), name: 'The Bone Season');
+    offerSeriesBooks(ctx, client: FakeSeriesClient(boneSeason()), target: const SeriesTarget(name: 'The Bone Season'));
     await tester.pumpAndSettle();
     expect(find.text('More books in The Bone Season'), findsOneWidget);
     expect(find.text('This book is part of a series. Want the others too?'), findsOneWidget);
@@ -135,7 +234,7 @@ void main() {
       return const Scaffold();
     })));
     final client = FakeSeriesClient(boneSeason(), canRequestValue: false);
-    await offerSeriesBooks(ctx, client: client, name: 'The Bone Season');
+    await offerSeriesBooks(ctx, client: client, target: const SeriesTarget(name: 'The Bone Season'));
     await tester.pumpAndSettle();
     expect(find.byType(SeriesBooksPopup), findsNothing);
     expect(client.loads, 0);
@@ -221,10 +320,10 @@ class HeldLoad extends FakeSeriesClient {
   Completer<SeriesBooksResult>? hold;
   HeldLoad(super.data);
   @override
-  Future<SeriesBooksResult> load(String name, String? author) {
+  Future<SeriesBooksResult> load(SeriesTarget target) {
     final h = hold;
     if (h != null) return h.future;
-    return super.load(name, author);
+    return super.load(target);
   }
 }
 
@@ -232,17 +331,17 @@ class BrokenLoad extends FakeSeriesClient {
   bool broken = true;
   BrokenLoad(super.data);
   @override
-  Future<SeriesBooksResult> load(String name, String? author) async {
+  Future<SeriesBooksResult> load(SeriesTarget target) async {
     if (broken) throw Exception('offline');
-    return super.load(name, author);
+    return super.load(target);
   }
 }
 
 class BrokenActions extends FakeSeriesClient {
   BrokenActions(super.data);
   @override
-  Future<({List<String> requested, List<String> failed})> request(String name, String? author, List<String> keys) async =>
+  Future<({List<String> requested, List<String> failed})> request(SeriesTarget target, List<String> keys) async =>
       throw Exception('offline');
   @override
-  Future<int> follow(String name, int? seriesId) async => throw Exception('offline');
+  Future<SeriesFollow> follow(SeriesTarget target, {int? seriesId, bool autoRequest = false}) async => throw Exception('offline');
 }

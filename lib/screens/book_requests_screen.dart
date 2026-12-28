@@ -7,6 +7,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../stacks/series/series_books.dart';
 import '../stacks/series/series_books_sheet.dart';
+import '../stacks/series/series_offer.dart';
 import '../widgets/book_detail_sheet.dart' show showBookDetailSheet;
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -688,12 +689,11 @@ class _RequestSearchState extends State<_RequestSearch> with AutomaticKeepAliveC
   /// is still missing (the fork's series pop-up).
   void _offerSeries(BookRequestWork work) {
     final api = widget.api;
-    final series = work.best.series.isEmpty ? null : work.best.series.first.name;
-    if (api is! BookOrbitApiService || series == null || series.trim().isEmpty) return;
+    final target = seriesTargetOfWork(work);
+    if (api is! BookOrbitApiService || target == null) return;
     unawaited(offerSeriesBooks(context,
         client: BookOrbitSeriesBooksClient(api),
-        name: series,
-        author: work.authors.isEmpty ? null : work.authors.first,
+        target: target,
         onOpenBook: _openBook,
         onRequested: widget.onRequested));
   }
@@ -1001,12 +1001,11 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
 
   void _openSeries(BookRequest r) {
     final api = widget.api;
-    final name = r.seriesName;
-    if (api is! BookOrbitApiService || name == null) return;
+    final target = seriesTargetOfRequest(r);
+    if (api is! BookOrbitApiService || target == null) return;
     showSeriesBooksPopup(context,
         client: BookOrbitSeriesBooksClient(api),
-        name: name,
-        author: r.authors.isEmpty ? null : r.authors.first,
+        target: target,
         onOpenBook: _openBook,
         onRequested: _seriesRequested);
   }

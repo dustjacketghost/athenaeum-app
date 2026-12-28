@@ -190,10 +190,14 @@ class ReleaseFollow {
   final String kind;
   final String name;
   final String? authorHint;
-  const ReleaseFollow(this.id, this.kind, this.name, this.authorHint);
+
+  /// Whether new books of this series are requested for the user.
+  final bool autoRequest;
+  const ReleaseFollow(this.id, this.kind, this.name, this.authorHint, {this.autoRequest = false});
 
   factory ReleaseFollow.fromJson(Map<String, dynamic> j) =>
-      ReleaseFollow((j['id'] as num).toInt(), '${j['kind']}', '${j['name'] ?? ''}', j['authorHint'] as String?);
+      ReleaseFollow((j['id'] as num).toInt(), '${j['kind']}', '${j['name'] ?? ''}', j['authorHint'] as String?,
+          autoRequest: j['autoRequest'] == true);
 
   bool get isAuthor => kind == 'author';
 }
@@ -248,6 +252,9 @@ class NewReleasesOverview {
       pendingChecks: (j['pendingChecks'] as num?)?.toInt() ?? 0,
     );
   }
+
+  /// The delivery setting already requests new books of every followed series.
+  bool get requestsAllSeries => const {'request', 'series'}.contains(delivery ?? serverDelivery);
 
   int get followTotal => followedAuthors + followedSeries;
 
@@ -376,6 +383,7 @@ abstract class NewReleasesClient {
   Future<Map<String, dynamic>> follows({String? kind, String? search, int offset = 0, int limit = 50});
   Future<Map<String, dynamic>> followAll(String kind, {bool includeUnfollowed = false});
   Future<void> unfollow(int followId);
+  Future<Map<String, dynamic>> setAutoRequest(int followId, bool autoRequest);
   Future<void> setHidden(int releaseId, bool hidden);
   Future<Map<String, dynamic>> request(int releaseId, List<String> formats);
   Future<Map<String, dynamic>> saveSettings(Map<String, dynamic> settings);
@@ -399,6 +407,9 @@ class BookOrbitNewReleasesClient implements NewReleasesClient {
       api.stacksFollowAll(kind, includeUnfollowed: includeUnfollowed);
   @override
   Future<void> unfollow(int followId) => api.stacksUnfollowRelease(followId);
+  @override
+  Future<Map<String, dynamic>> setAutoRequest(int followId, bool autoRequest) =>
+      api.stacksSetFollowAutoRequest(followId, autoRequest);
   @override
   Future<void> setHidden(int releaseId, bool hidden) => api.stacksSetReleaseHidden(releaseId, hidden);
   @override

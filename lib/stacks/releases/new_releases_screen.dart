@@ -4,7 +4,11 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import '../../widgets/overlay_toast.dart';
+import '../../widgets/book_detail_sheet.dart';
 import '../account_prefs.dart';
+import '../series/series_books.dart';
+import '../series/series_books_sheet.dart';
+import '../series/series_offer.dart';
 import '../site_icons.dart';
 import 'new_releases.dart';
 import 'release_calendar.dart';
@@ -16,13 +20,18 @@ class NewReleasesScreen extends StatefulWidget {
   final NewReleasesClient client;
   final DateTime? today;
   final StoreIcons? icons;
-  const NewReleasesScreen({super.key, required this.client, this.today, this.icons});
+
+  /// Offers the earlier books of a requested book's series. Null offers nothing.
+  final SeriesBooksClient? series;
+  const NewReleasesScreen({super.key, required this.client, this.today, this.icons, this.series});
 
   static Future<void> open(BuildContext context, BookOrbitApiService api) => Navigator.push(
         context,
         MaterialPageRoute(
             builder: (_) => NewReleasesScreen(
-                client: BookOrbitNewReleasesClient(api), icons: StoreIcons(api.baseUrl, api.mediaHeaders))),
+                client: BookOrbitNewReleasesClient(api),
+                icons: StoreIcons(api.baseUrl, api.mediaHeaders),
+                series: BookOrbitSeriesBooksClient(api))),
       );
 
   @override
@@ -122,11 +131,27 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
       if (!mounted) return;
       _replace(item, _showHidden ? item.withState('requested') : null);
       _toast(formats.length > 1 ? 'Requested ${item.title} in both formats' : 'Requested ${item.title}');
+      _offerEarlierBooks(item);
     } catch (e) {
       if (mounted) _toast("Couldn't request ${item.title}", failed: true);
     } finally {
       if (mounted) setState(() => _busy.remove(item.id));
     }
+  }
+
+  /// Later books of the series are listed here already, so only earlier ones are worth asking about.
+  void _offerEarlierBooks(NewRelease item) {
+    final client = widget.series;
+    final target = seriesTargetOfRelease(item);
+    if (client == null || target == null) return;
+    unawaited(offerSeriesBooks(context,
+        client: client,
+        target: target,
+        onlyEarlier: true,
+        onOpenBook: (id) => showBookDetailSheet(context, '$id'),
+        onRequested: () {
+          if (mounted) _load();
+        }));
   }
 
   Future<void> _setHidden(NewRelease item, bool hidden) async {
@@ -242,7 +267,8 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
         ),
         body: TabBarView(children: [
           _upcoming(context),
-          _FollowingTab(client: widget.client, onChanged: _load),
+          _FollowingTab(
+              client: widget.client, allSeries: _overview?.requestsAllSeries ?? false, onChanged: _load),
         ]),
       ),
     );
@@ -758,8 +784,9 @@ class _ReleaseSettingsSheetState extends State<_ReleaseSettingsSheet> {
 
 class _FollowingTab extends StatefulWidget {
   final NewReleasesClient client;
+  final bool allSeries;
   final Future<void> Function() onChanged;
-  const _FollowingTab({required this.client, required this.onChanged});
+  const _FollowingTab({required this.client, required this.allSeries, required this.onChanged});
 
   @override
   State<_FollowingTab> createState() => _FollowingTabState();
@@ -775,6 +802,10 @@ class _FollowingTabState extends State<_FollowingTab> with AutomaticKeepAliveCli
   bool _failed = false;
   Timer? _debounce;
   int _generation = 0;
+  bool _autoBusy = false;
+
+  /// Follows saved while a page was loading, which that page may still show as they were before.
+  final Map<int, ReleaseFollow> _savedSinceLoad = {};
 
   @override
   bool get wantKeepAlive => true;
@@ -793,6 +824,7 @@ class _FollowingTabState extends State<_FollowingTab> with AutomaticKeepAliveCli
 
   Future<void> _load({bool reset = false}) async {
     final gen = reset ? ++_generation : _generation;
+    if (reset) _savedSinceLoad.clear();
     setState(() => _loading = true);
     try {
       final res = await widget.client.follows(
@@ -806,7 +838,8 @@ class _FollowingTabState extends State<_FollowingTab> with AutomaticKeepAliveCli
         if (reset) _items.clear();
         _items.addAll([
           for (final f in (res['items'] as List? ?? const []))
-            if (f is Map && f['id'] is num) ReleaseFollow.fromJson(Map<String, dynamic>.from(f)),
+            if (f is Map && f['id'] is num)
+              _savedSinceLoad[(f['id'] as num).toInt()] ?? ReleaseFollow.fromJson(Map<String, dynamic>.from(f)),
         ]);
         _total = (res['total'] as num?)?.toInt() ?? _items.length;
         _failed = false;
@@ -830,6 +863,32 @@ class _FollowingTabState extends State<_FollowingTab> with AutomaticKeepAliveCli
   void _onKind(Set<String> v) {
     setState(() => _kind = v.first);
     _load(reset: true);
+  }
+
+  Future<void> _setAutoRequest(ReleaseFollow f, bool on) async {
+    if (_autoBusy) return;
+    setState(() => _autoBusy = true);
+    try {
+      final saved = ReleaseFollow.fromJson(await widget.client.setAutoRequest(f.id, on));
+      _savedSinceLoad[saved.id] = saved;
+      if (!mounted) return;
+      setState(() {
+        final at = _items.indexWhere((i) => i.id == f.id);
+        if (at >= 0) _items[at] = saved;
+      });
+      showOverlayToast(
+          context,
+          on
+              ? 'New books in ${f.name} will be requested for you'
+              : 'New books in ${f.name} will no longer be requested for you',
+          icon: Icons.check_circle_outline_rounded);
+    } catch (e) {
+      if (mounted) {
+        showOverlayToast(context, "Couldn't change auto-request for ${f.name}", icon: Icons.error_outline_rounded);
+      }
+    } finally {
+      if (mounted) setState(() => _autoBusy = false);
+    }
   }
 
   Future<void> _unfollow(ReleaseFollow f) async {
@@ -899,12 +958,20 @@ class _FollowingTabState extends State<_FollowingTab> with AutomaticKeepAliveCli
                   subtitle: !_items[i].isAuthor && _items[i].authorHint != null
                       ? Text('by ${_items[i].authorHint}', maxLines: 1, overflow: TextOverflow.ellipsis)
                       : null,
-                  trailing: TextButton.icon(
-                    onPressed: () => _unfollow(_items[i]),
-                    icon: const Icon(SiteIcons.x, size: 16),
-                    label: const Text('Unfollow'),
-                    style: TextButton.styleFrom(foregroundColor: cs.onSurfaceVariant),
-                  ),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (!_items[i].isAuthor)
+                      AutoRequestSwitch(
+                        key: ValueKey('auto-request-${_items[i].id}'),
+                        value: _items[i].autoRequest,
+                        allSeries: widget.allSeries,
+                        onChanged: _autoBusy ? null : (on) => _setAutoRequest(_items[i], on),
+                      ),
+                    IconButton(
+                      tooltip: 'Unfollow ${_items[i].name}',
+                      onPressed: () => _unfollow(_items[i]),
+                      icon: Icon(SiteIcons.x, size: 18, color: cs.onSurfaceVariant),
+                    ),
+                  ]),
                 ),
               ],
             ]),

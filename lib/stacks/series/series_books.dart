@@ -1,6 +1,43 @@
 import '../../services/api_service.dart';
 import '../releases/new_releases.dart' show dayLabel;
 
+/// Most site ids a series lookup or follow carries (SERIES_SITE_IDS_LIMIT on the server).
+const seriesSiteIdsLimit = 3;
+
+/// A series to look up, and the book of it someone just requested or is
+/// looking at.
+class SeriesTarget {
+  final String name;
+  final String? author;
+  final String? title;
+  final num? seriesIndex;
+
+  /// Site ids of that book, so its series is found by id where the sites name it differently.
+  final List<String> hardcoverIds;
+  final List<String> audibleAsins;
+
+  const SeriesTarget({
+    required this.name,
+    this.author,
+    this.title,
+    this.seriesIndex,
+    this.hardcoverIds = const [],
+    this.audibleAsins = const [],
+  });
+}
+
+/// This user's follow of a series, and whether its new books are requested for them.
+class SeriesFollow {
+  final int id;
+  final bool autoRequest;
+  const SeriesFollow(this.id, {this.autoRequest = false});
+
+  factory SeriesFollow.fromJson(Map<String, dynamic> j) =>
+      SeriesFollow((j['id'] as num).toInt(), autoRequest: j['autoRequest'] == true);
+}
+
+List<String> _strings(Object? value) => [for (final v in (value as List? ?? const [])) '$v'];
+
 /// The fork's series pop-up: every book of a series and where each stands
 /// for this user. Mirrors SeriesBooksResult in packages/types new-releases.ts.
 class SeriesBook {
@@ -92,6 +129,16 @@ class SeriesBooksResult {
   final bool hasSources;
   final List<String> failedSources;
 
+  /// Whether this user follows the series.
+  final bool followed;
+
+  /// The user's New Releases setting already requests new books of every series they follow.
+  final bool autoRequestsAllSeries;
+
+  /// The ids the sites know this series' books by, to follow it with.
+  final List<String> hardcoverIds;
+  final List<String> audibleAsins;
+
   const SeriesBooksResult({
     required this.seriesName,
     this.seriesId,
@@ -99,6 +146,10 @@ class SeriesBooksResult {
     this.formats = const [],
     this.hasSources = true,
     this.failedSources = const [],
+    this.followed = false,
+    this.autoRequestsAllSeries = false,
+    this.hardcoverIds = const [],
+    this.audibleAsins = const [],
   });
 
   /// The same list with [keys] shown as requested, used until a fresh
@@ -110,10 +161,15 @@ class SeriesBooksResult {
         formats: formats,
         hasSources: hasSources,
         failedSources: failedSources,
+        followed: followed,
+        autoRequestsAllSeries: autoRequestsAllSeries,
+        hardcoverIds: hardcoverIds,
+        audibleAsins: audibleAsins,
       );
 
   factory SeriesBooksResult.fromJson(Map<String, dynamic> j) {
     final sources = j['sources'] as Map?;
+    final siteIds = j['siteIds'] as Map? ?? const {};
     return SeriesBooksResult(
       seriesName: '${j['seriesName'] ?? ''}',
       seriesId: (j['seriesId'] as num?)?.toInt(),
@@ -123,12 +179,15 @@ class SeriesBooksResult {
       ],
       formats: [for (final f in (j['formats'] as List? ?? const [])) '$f'],
       hasSources: sources == null || sources['hardcover'] == true || sources['audible'] == true,
-      failedSources: [for (final s in (j['failedSources'] as List? ?? const [])) '$s'],
+      failedSources: _strings(j['failedSources']),
+      followed: j['follow'] != null,
+      autoRequestsAllSeries: j['autoRequestsAllSeries'] == true,
+      hardcoverIds: _strings(siteIds['hardcoverIds']),
+      audibleAsins: _strings(siteIds['audibleAsins']),
     );
   }
 
   List<SeriesBook> get missing => [for (final b in books) if (b.isMissing) b];
-  bool get hasComingSoon => books.any((b) => b.comingSoon);
 }
 
 String formatName(String format) => format == 'ebook' ? 'Ebook' : 'Audiobook';
@@ -144,12 +203,13 @@ String formatList(Iterable<String> items) {
 abstract class SeriesBooksClient {
   Future<bool> allowed();
   Future<bool> canRequest();
-  Future<SeriesBooksResult> load(String name, String? author);
+  Future<SeriesBooksResult> load(SeriesTarget target);
 
   /// Returns `{requested: [keys], failed: [keys]}`.
-  Future<({List<String> requested, List<String> failed})> request(String name, String? author, List<String> keys);
-  Future<int?> findFollow(String name);
-  Future<int> follow(String name, int? seriesId);
+  Future<({List<String> requested, List<String> failed})> request(SeriesTarget target, List<String> keys);
+  Future<SeriesFollow?> findFollow(String name);
+  Future<SeriesFollow> follow(SeriesTarget target, {int? seriesId, bool autoRequest = false});
+  Future<SeriesFollow> setAutoRequest(int followId, bool autoRequest);
   Future<void> unfollow(int followId);
 }
 
@@ -162,23 +222,33 @@ class BookOrbitSeriesBooksClient implements SeriesBooksClient {
   @override
   Future<bool> canRequest() => api.stacksCanRequestBooks();
   @override
-  Future<SeriesBooksResult> load(String name, String? author) async =>
-      SeriesBooksResult.fromJson(await api.stacksSeriesBooks(name, author: author));
+  Future<SeriesBooksResult> load(SeriesTarget target) async =>
+      SeriesBooksResult.fromJson(await api.stacksSeriesBooks(target.name,
+          author: target.author, hardcoverIds: target.hardcoverIds, audibleAsins: target.audibleAsins));
   @override
-  Future<({List<String> requested, List<String> failed})> request(
-      String name, String? author, List<String> keys) async {
-    final res = await api.stacksRequestSeriesBooks(name, author, keys);
-    return (
-      requested: [for (final k in (res['requested'] as List? ?? const [])) '$k'],
-      failed: [for (final k in (res['failed'] as List? ?? const [])) '$k'],
-    );
+  Future<({List<String> requested, List<String> failed})> request(SeriesTarget target, List<String> keys) async {
+    final res = await api.stacksRequestSeriesBooks(target.name, target.author, keys,
+        hardcoverIds: target.hardcoverIds, audibleAsins: target.audibleAsins);
+    return (requested: _strings(res['requested']), failed: _strings(res['failed']));
   }
 
   @override
-  Future<int?> findFollow(String name) async => ((await api.stacksFindFollow('series', name))?['id'] as num?)?.toInt();
+  Future<SeriesFollow?> findFollow(String name) async {
+    final found = await api.stacksFindFollow('series', name);
+    return found == null ? null : SeriesFollow.fromJson(found);
+  }
+
   @override
-  Future<int> follow(String name, int? seriesId) async =>
-      ((await api.stacksFollow('series', name, seriesId: seriesId))['id'] as num).toInt();
+  Future<SeriesFollow> follow(SeriesTarget target, {int? seriesId, bool autoRequest = false}) async =>
+      SeriesFollow.fromJson(await api.stacksFollow('series', target.name,
+          seriesId: seriesId,
+          author: target.author,
+          autoRequest: autoRequest,
+          hardcoverIds: target.hardcoverIds,
+          audibleAsins: target.audibleAsins));
+  @override
+  Future<SeriesFollow> setAutoRequest(int followId, bool autoRequest) async =>
+      SeriesFollow.fromJson(await api.stacksSetFollowAutoRequest(followId, autoRequest));
   @override
   Future<void> unfollow(int followId) => api.stacksUnfollowRelease(followId);
 }
