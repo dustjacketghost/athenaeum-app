@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../services/book_requests.dart';
 import '../../widgets/overlay_toast.dart';
 import '../account/request_languages.dart';
+import '../brand/title_font.dart';
 import '../releases/release_store_badges.dart';
 import 'request_language_filter.dart';
 import 'request_sources.dart';
@@ -141,7 +142,7 @@ class RequestIsbnSheet extends StatelessWidget {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           children: [
-            Text(work.title, style: tt.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
+            Text(work.title, style: tt.sectionTitle, maxLines: 2, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 2),
             Text(requestIsbnSummary(work), style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
             const SizedBox(height: 8),

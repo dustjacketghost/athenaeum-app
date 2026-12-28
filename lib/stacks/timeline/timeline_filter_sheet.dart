@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../widgets/adaptive_modal.dart';
+import '../brand/title_font.dart';
 import 'timeline_models.dart';
 
 /// Narrows the Timeline. Every choice applies at once, behind the sheet.
@@ -55,7 +56,7 @@ class _FilterSheetState extends State<_FilterSheet> {
             Row(
               children: [
                 const Expanded(
-                  child: Text('Filters', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                  child: Text('Filters', style: TextStyle(fontFamily: stacksTitleFont, fontSize: 18, fontWeight: FontWeight.w700)),
                 ),
                 // Keeps its height, so the sheet doesn't jump.
                 Visibility.maintain(

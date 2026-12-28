@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../widgets/overlay_toast.dart';
+import '../brand/title_font.dart';
 import '../site_icons.dart';
 import 'cawpile.dart';
 import 'cawpile_widgets.dart';
@@ -327,7 +328,7 @@ class _FinishedRatingPrompt extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final scores = cawpile;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(heading, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+      Text(heading, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
       PersonalRatingEditor(controller: controller, autofocus: true),
       if (scores != null)

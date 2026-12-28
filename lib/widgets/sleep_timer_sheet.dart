@@ -3,6 +3,7 @@ import 'remote_tap.dart';
 import '../l10n/app_localizations.dart';
 import '../services/audio_player_service.dart';
 import '../services/sleep_timer_service.dart';
+import '../stacks/brand/title_font.dart';
 import '../utils/app_platform.dart';
 import 'adaptive_modal.dart';
 import 'tints.dart';
@@ -144,7 +145,7 @@ class _SleepTimerSheetState extends State<SleepTimerSheet> {
                       borderRadius: BorderRadius.circular(2))),
               const SizedBox(height: 16),
               Text(l.sleepTimer,
-                  style: tt.titleMedium?.copyWith(
+                  style: tt.sectionTitle?.copyWith(
                       fontWeight: FontWeight.w600, color: cs.onSurface)),
               const SizedBox(height: 16),
               if (isActive)

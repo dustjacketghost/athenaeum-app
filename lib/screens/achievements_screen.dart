@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../services/achievements.dart';
+import '../stacks/brand/title_font.dart';
 import '../stacks/notifications/achievement_notes.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/book_detail_sheet.dart' show showBookDetailSheet;
@@ -168,7 +169,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(l.achievementsEarnedSummary(c.totalEarned, c.totalAvailable),
-                  style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               ClipRRect(
                 borderRadius: BorderRadius.circular(4),

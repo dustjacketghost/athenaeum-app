@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/chromecast_service.dart';
+import '../brand/title_font.dart';
 import '../site_icons.dart';
 import 'scene_skip.dart';
 
@@ -88,7 +89,7 @@ class SceneList extends StatelessWidget {
           controller: scrollController,
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
           children: [
-            Text(count == 1 ? '1 scene found' : '$count scenes found', style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            Text(count == 1 ? '1 scene found' : '$count scenes found', style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Row(
               key: const ValueKey('scene-list-state'),

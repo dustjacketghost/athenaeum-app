@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/frame_watch.dart';
+import '../stacks/brand/title_font.dart';
 import '../utils/after_slide_in.dart';
 import 'expressive.dart';
 import 'grow_in.dart';
@@ -59,7 +60,7 @@ class SettingsSectionTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                    Text(title, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
                     if (summary != null && summary!.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),

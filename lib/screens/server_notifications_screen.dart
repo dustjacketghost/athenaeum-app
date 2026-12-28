@@ -13,6 +13,7 @@ import '../services/api_service.dart';
 import '../services/bookorbit_notification_socket.dart';
 import '../services/server_notifications.dart';
 import '../stacks/book_dock/book_dock_screen.dart';
+import '../stacks/brand/title_font.dart';
 import '../stacks/notifications/achievement_notes.dart';
 import '../stacks/notifications/notification_inbox.dart';
 import '../stacks/notifications/unavailable_books_sheet.dart';
@@ -409,7 +410,7 @@ class _NotificationSettingsSheetState extends State<NotificationSettingsSheet> {
             ),
           ),
           const SizedBox(height: 16),
-          Text(l.boNotificationsSettings, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          Text(l.boNotificationsSettings, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Text(l.boNotificationsSettingsIntro, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
           const SizedBox(height: 2),

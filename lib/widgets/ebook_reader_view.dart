@@ -85,6 +85,7 @@ import 'sleep_timer_sheet.dart';
 import 'remote_text_field.dart';
 import '../utils/haptics.dart';
 import '../services/transcript_chunker.dart';
+import '../stacks/brand/title_font.dart';
 import 'reduce_motion.dart';
 
 typedef _ReaderAction = ({
@@ -3484,7 +3485,7 @@ class EbookReaderViewState extends State<EbookReaderView> with WidgetsBindingObs
           children: [
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(AppLocalizations.of(ctx)!.readerChapters, style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
+              child: Text(AppLocalizations.of(ctx)!.readerChapters, style: Theme.of(ctx).textTheme.sectionTitle?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
             ),
             Flexible(
               child: ListView.builder(
@@ -3583,7 +3584,7 @@ class EbookReaderViewState extends State<EbookReaderView> with WidgetsBindingObs
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text(l.readerSettings, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                Text(l.readerSettings, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
@@ -4716,7 +4717,7 @@ class EbookReaderViewState extends State<EbookReaderView> with WidgetsBindingObs
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: Text(AppLocalizations.of(ctx)!.readerFont,
-                        style: tt.titleMedium?.copyWith(
+                        style: tt.sectionTitle?.copyWith(
                             fontWeight: FontWeight.w600, color: cs.onSurface)),
                   ),
                 ),
@@ -4793,7 +4794,7 @@ class EbookReaderViewState extends State<EbookReaderView> with WidgetsBindingObs
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(l.readerTranslateWith,
-                    style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
+                    style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
               ),
             ),
             Flexible(
@@ -7994,7 +7995,7 @@ class EbookReaderViewState extends State<EbookReaderView> with WidgetsBindingObs
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: Row(
                   children: [
-                    Text(AppLocalizations.of(ctx)!.readerAnnotations, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                    Text(AppLocalizations.of(ctx)!.readerAnnotations, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
                     const Spacer(),
                     Text(
                       '${_annotations.length}',
@@ -8501,7 +8502,7 @@ class EbookReaderViewState extends State<EbookReaderView> with WidgetsBindingObs
                   // E-ink and scroll mode keep the look they have.
                   if (!PlayerSettings.einkMode && !_scroll) ...[
                     Text(l.readerAutoScrollLook,
-                        style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                        style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 4),
                     Text(l.readerAutoScrollLookHint,
                         style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
@@ -8524,7 +8525,7 @@ class EbookReaderViewState extends State<EbookReaderView> with WidgetsBindingObs
                     const SizedBox(height: 20),
                   ],
                   Text(l.readerAutoScrollSleep,
-                      style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                      style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
                   Text(
                     left != null

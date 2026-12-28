@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/book_requests.dart';
+import '../stacks/brand/title_font.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/overlay_toast.dart';
 import '../widgets/adaptive_modal.dart';
@@ -566,7 +567,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
       initialChildSize: 0.7,
       maxChildSize: 0.95,
       builder: (ctx, scroll) => ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(20, 20, 20, 24), children: [
-        Text(l.breqReviewTitle, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        Text(l.breqReviewTitle, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
         Text(widget.request.title, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
         const SizedBox(height: 16),

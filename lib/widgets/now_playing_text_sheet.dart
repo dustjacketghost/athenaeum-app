@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/audio_player_service.dart';
 import '../services/now_playing_layout.dart';
+import '../stacks/brand/title_font.dart';
 import 'overlay_toast.dart';
 import 'adaptive_modal.dart';
 import '../utils/haptics.dart';
@@ -174,7 +175,7 @@ class _NowPlayingTextSheetState extends State<NowPlayingTextSheet> {
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 16, 8, 4),
         child: Row(children: [
-          Expanded(child: Text(l.nowPlayingText, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+          Expanded(child: Text(l.nowPlayingText, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700))),
           TextButton(
             onPressed: !_loaded || _layout.isStandard ? null : () => _save(NowPlayingLayout.standard),
             child: Text(l.resetToDefault),

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/book_requests.dart';
+import '../stacks/brand/title_font.dart';
 import 'adaptive_modal.dart';
 
 /// Picks the library book that already fills [request]. Returns its id, or
@@ -87,7 +88,7 @@ class _LibraryPickerState extends State<_LibraryPicker> {
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(l.breqInLibraryTitle, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        Text(l.breqInLibraryTitle, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
         Text(l.breqInLibraryBody, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
         const SizedBox(height: 14),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../stacks/brand/title_font.dart';
 import '../widgets/remote_text_field.dart';
 import 'tv_focus_ring.dart';
 
@@ -46,7 +47,7 @@ class TvTextField extends StatelessWidget {
         textInputAction: textInputAction,
         autocorrect: false,
         enableSuggestions: !obscure,
-        style: tt.titleLarge,
+        style: tt.titleLarge?.plainFont(context),
         decoration: InputDecoration(
           prefixIcon: Icon(icon),
           hintText: hint,

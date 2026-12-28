@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../services/bookorbit_email.dart';
+import '../stacks/brand/title_font.dart';
 import '../widgets/overlay_toast.dart';
 import 'bookorbit_admin_screen.dart';
 import 'bookorbit_email_screen.dart';
@@ -42,7 +43,7 @@ class _EditorPage extends StatelessWidget {
                 child: Text(title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700)),
               ),
               FilledButton(onPressed: busy ? null : onSave, child: Text(l.save)),
               const SizedBox(width: 8),

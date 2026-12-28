@@ -14,6 +14,7 @@ import '../widgets/delete_confirm_dialog.dart';
 import '../widgets/html_description.dart';
 import '../widgets/overlay_toast.dart';
 import '../l10n/app_localizations.dart';
+import '../stacks/brand/title_font.dart';
 import '../utils/desktop_workspace.dart';
 import '../utils/duration_format.dart';
 import '../widgets/tints.dart';
@@ -451,7 +452,7 @@ class _PodcastSearchSheetState extends State<_PodcastSearchSheet> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(l.adminPodcastsAddPodcast, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface)),
+                      child: Text(l.adminPodcastsAddPodcast, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface)),
                     ),
                     IconButton(
                       icon: Icon(Icons.close_rounded, color: cs.onSurfaceVariant.withValues(alpha: 0.6), size: 20),
@@ -1348,7 +1349,7 @@ class _PodcastDetailScreenState extends State<_PodcastDetailScreen> with SingleT
                   child: Icon(Icons.podcasts_rounded, color: cs.onSurfaceVariant.withValues(alpha: 0.6), size: 28)))),
             const SizedBox(width: 14),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_title, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface), maxLines: 2, overflow: TextOverflow.ellipsis),
+              Text(_title, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface), maxLines: 2, overflow: TextOverflow.ellipsis),
               if (author.isNotEmpty) ...[const SizedBox(height: 2),
                 Text(author, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant.withValues(alpha: 0.6)))],
               const SizedBox(height: 6),
@@ -2713,7 +2714,7 @@ class _PodcastMatchSheetState extends State<_PodcastMatchSheet> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 8, 0),
             child: Row(children: [
-              Expanded(child: Text(l.adminPodcastsMatchPodcast, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface))),
+              Expanded(child: Text(l.adminPodcastsMatchPodcast, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface))),
               IconButton(
                 icon: Icon(Icons.close_rounded, color: cs.onSurfaceVariant.withValues(alpha: 0.6), size: 20),
                 onPressed: () => Navigator.pop(context),

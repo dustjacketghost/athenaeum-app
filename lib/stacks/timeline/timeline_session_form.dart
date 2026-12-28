@@ -4,6 +4,7 @@ import '../../services/api_service.dart';
 import '../../widgets/adaptive_modal.dart';
 import '../../widgets/expressive.dart';
 import '../../widgets/overlay_toast.dart';
+import '../brand/title_font.dart';
 import '../dates.dart';
 import 'session_draft.dart';
 import 'timeline_book_picker.dart';
@@ -72,7 +73,7 @@ class SessionSheetFrame extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            Text(title, style: const TextStyle(fontFamily: stacksTitleFont, fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 14),
             ...children,
             if (error != null) ...[

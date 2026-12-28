@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
+import '../stacks/brand/title_font.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/adaptive_modal.dart';
 import '../widgets/overlay_toast.dart';
@@ -243,7 +244,7 @@ class _ApiKeyEditorSheetState extends State<_ApiKeyEditorSheet> {
         Center(child: Container(margin: const EdgeInsets.only(top: 12), width: 36, height: 4,
           decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(2)))),
         Padding(padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-          child: Row(children: [Expanded(child: Text(l.adminApiKeysNewTitle, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface)))])),
+          child: Row(children: [Expanded(child: Text(l.adminApiKeysNewTitle, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface)))])),
         Flexible(child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -365,7 +366,7 @@ class _ApiKeyCreatedSheet extends StatelessWidget {
                 child: const Icon(Icons.check_rounded, size: 20, color: Color(0xFF4CAF50))),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(l.adminApiKeysCreated, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface)),
+                Text(l.adminApiKeysCreated, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface)),
                 Text(name, style: tt.bodySmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.5))),
               ])),
             ]),

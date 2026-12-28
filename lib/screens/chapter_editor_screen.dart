@@ -15,6 +15,7 @@ import '../services/chapter_start_finder.dart';
 import '../services/download_service.dart';
 import '../services/remote_audio_slice.dart';
 import '../services/transcription_service.dart';
+import '../stacks/brand/title_font.dart';
 import '../stacks/chapters/chapter_job_overlay.dart';
 import '../widgets/overlay_toast.dart';
 import '../widgets/tints.dart';
@@ -410,7 +411,7 @@ class _ChapterEditBodyState extends State<ChapterEditBody>
           Padding(
             padding: EdgeInsets.fromLTRB(
                 20, ModalSurface.isDesktopOf(sctx) ? 20 : 0, 20, 8),
-            child: Text(l.chapterHistoryTitle, style: Theme.of(sctx).textTheme.titleMedium),
+            child: Text(l.chapterHistoryTitle, style: Theme.of(sctx).textTheme.sectionTitle),
           ),
           if (versions.isEmpty)
             Padding(
@@ -2320,7 +2321,7 @@ class _FindStartSheetState extends State<_FindStartSheet> {
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(l.chapterFindStart, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                Text(l.chapterFindStart, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
                 Text(
                   _running

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../widgets/stats_tints.dart';
+import '../brand/title_font.dart';
 import 'timeline_controller.dart';
 import 'timeline_models.dart';
 import 'timeline_time.dart';
@@ -30,7 +31,7 @@ class TimelineMonthBar extends StatelessWidget {
       monthTitle(month.month),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+      style: const TextStyle(fontFamily: stacksTitleFont, fontSize: 15, fontWeight: FontWeight.w700),
     );
     final arrow = Icon(
       open ? Icons.expand_less_rounded : Icons.expand_more_rounded,

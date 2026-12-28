@@ -10,6 +10,7 @@ import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
 import '../services/book_search_index.dart';
+import '../stacks/brand/title_font.dart';
 import 'overlay_toast.dart';
 import 'stackable_sheet.dart';
 import '../utils/local_path.dart';
@@ -207,7 +208,7 @@ class _AddBooksSearchSheetState extends State<AddBooksSearchSheet> {
             child: Text(widget.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: tt.titleMedium
+                style: tt.sectionTitle
                     ?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
           ),
           if (_addedCount > 0)

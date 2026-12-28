@@ -19,6 +19,7 @@ import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
 import '../services/download_service.dart';
 import '../screens/app_shell.dart';
+import '../stacks/brand/title_font.dart';
 import 'add_books_search_sheet.dart';
 import 'book_detail_sheet.dart';
 import 'books_sheet_shared.dart' show coverGridCount;
@@ -424,7 +425,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
                     ? name
                     : l.selectedCount(_selectedKeys.length),
                 maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: tt.titleMedium?.copyWith(
+                style: tt.sectionTitle?.copyWith(
                   fontWeight: FontWeight.w600, color: cs.onSurface)),
             ),
             const Spacer(),
@@ -438,7 +439,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
             Icon(Icons.playlist_play_rounded, size: 20, color: cs.onSurfaceVariant),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(name, style: tt.titleMedium?.copyWith(
+              child: Text(name, style: tt.sectionTitle?.copyWith(
                 fontWeight: FontWeight.w600, color: cs.onSurface,
               )),
             ),

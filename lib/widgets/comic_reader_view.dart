@@ -28,6 +28,7 @@ import 'adaptive_modal.dart';
 import 'reader_dock.dart';
 import '../utils/app_platform.dart';
 import '../services/narration_service.dart';
+import '../stacks/brand/title_font.dart';
 
 const _imageExts = {'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'};
 
@@ -484,7 +485,7 @@ class _ComicReaderViewState extends State<ComicReaderView> with WidgetsBindingOb
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
                 child: Text(l.readerBookmarks(marks.length),
-                    style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                    style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
               ),
               if (marks.isEmpty)
                 Padding(
@@ -613,7 +614,7 @@ class _ComicReaderViewState extends State<ComicReaderView> with WidgetsBindingOb
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
             child: Text(l.comicReadingDirection,
-                style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                style: Theme.of(ctx).textTheme.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
           ),
           for (final rtl in [false, true])
             ListTile(

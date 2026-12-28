@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/library_provider.dart';
 import '../services/wording.dart';
+import '../stacks/brand/title_font.dart';
 import 'adaptive_modal.dart';
 import 'overlay_toast.dart';
 import '../utils/haptics.dart';
@@ -70,7 +71,7 @@ Future<_Placement?> _pickPlacement(BuildContext context) {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Align(alignment: Alignment.centerLeft, child: Text(
               w.addToAbsorbing,
-              style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+              style: Theme.of(ctx).textTheme.sectionTitle?.copyWith(
                 fontWeight: FontWeight.w600))),
           ),
           ListTile(

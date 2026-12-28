@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_localizations.dart';
 import '../services/notes_service.dart';
+import '../stacks/brand/title_font.dart';
 import 'adaptive_modal.dart';
 import 'tonal_book_theme.dart';
 import '../utils/share_origin.dart';
@@ -213,7 +214,7 @@ class _NotesSheetState extends State<NotesSheet> {
               Expanded(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l.notes, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                  Text(l.notes, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
                   Text(widget.itemTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                 ],
@@ -476,7 +477,7 @@ class _NoteEditorState extends State<_NoteEditor> {
             child: Row(children: [
               Expanded(child: Text(
                 widget.title.isEmpty ? l.newNote : l.editNote,
-                style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600),
               )),
               IconButton(
                 icon: Icon(_preview ? Icons.edit_rounded : Icons.preview_rounded),

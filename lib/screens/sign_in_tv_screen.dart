@@ -10,6 +10,7 @@ import '../services/audio_player_service.dart' show PlayerSettings;
 import '../services/api_service.dart';
 import '../services/bookorbit_api_keys.dart';
 import '../services/tv_pairing.dart';
+import '../stacks/brand/title_font.dart';
 import 'bookorbit_admin_screen.dart' show boAdminApi;
 
 /// Opened from the TV's QR code: gives the TV a sign-in of its own to this
@@ -193,7 +194,7 @@ class _SignInTvScreenState extends State<SignInTvScreen> {
             Text(
               _done ? l.signInTvDone : l.signInTvAs(server, auth.username ?? ''),
               textAlign: TextAlign.center,
-              style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+              style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
             if (!_done) ...[

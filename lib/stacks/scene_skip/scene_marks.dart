@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../services/player_settings.dart';
+import '../brand/title_font.dart';
 import '../site_icons.dart';
 import 'scene_skip.dart';
 
@@ -306,7 +307,7 @@ class _CountdownFace extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Skipping a scene', style: TextStyle(color: cs.onSurface, fontSize: 20, fontWeight: FontWeight.w600)),
+            Text('Skipping a scene', style: TextStyle(color: cs.onSurface, fontFamily: stacksTitleFont, fontSize: 20, fontWeight: FontWeight.w600)),
             const SizedBox(height: 18),
             SizedBox(
               width: 124,

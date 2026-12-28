@@ -17,6 +17,7 @@ import '../services/chromecast_service.dart';
 import '../providers/auth_provider.dart';
 import '../screens/admin_podcasts_screen.dart';
 import '../services/socket_service.dart';
+import '../stacks/brand/title_font.dart';
 import '../utils/app_platform.dart';
 import 'card_buttons.dart';
 import 'html_description.dart';
@@ -445,7 +446,7 @@ class _EpisodeListSheetState extends State<EpisodeListSheet> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(l.episodeListSortBy,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                    style: Theme.of(context).textTheme.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
               ),
             ),
             for (final entry in options.entries)
@@ -814,7 +815,7 @@ class _EpisodeListSheetState extends State<EpisodeListSheet> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(l.episodeListNewEpisodePosition,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                    style: Theme.of(context).textTheme.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
               ),
             ),
             for (final entry in options.entries)

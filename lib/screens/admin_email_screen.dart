@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
+import '../stacks/brand/title_font.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/adaptive_modal.dart';
 import '../widgets/overlay_toast.dart';
@@ -186,7 +187,7 @@ class _AdminEmailScreenState extends State<AdminEmailScreen> {
                       borderRadius: BorderRadius.circular(2)))),
                   Align(alignment: Alignment.centerLeft, child: Text(
                     existing == null ? l.addEreaderDevice : l.editEreaderDevice,
-                    style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                    style: Theme.of(ctx).textTheme.sectionTitle?.copyWith(
                       fontWeight: FontWeight.w600))),
                   const SizedBox(height: 16),
                   TextField(

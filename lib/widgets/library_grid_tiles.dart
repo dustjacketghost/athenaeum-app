@@ -26,6 +26,7 @@ import 'hover_cover_actions.dart';
 import 'library_list_row.dart';
 import '../utils/duration_format.dart';
 import '../services/upcoming_releases_service.dart';
+import '../stacks/brand/title_font.dart';
 import 'series_books_sheet.dart';
 import 'author_books_sheet.dart';
 import '../utils/app_platform.dart';
@@ -1290,7 +1291,7 @@ Future<void> showSeriesScanMenu(
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Text(seriesName,
-            style: Theme.of(ctx).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+            style: Theme.of(ctx).textTheme.cardTitle?.copyWith(fontWeight: FontWeight.w600),
             maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
         ),
         const SizedBox(height: 12),

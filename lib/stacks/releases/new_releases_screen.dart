@@ -6,6 +6,7 @@ import '../../services/api_service.dart';
 import '../../widgets/overlay_toast.dart';
 import '../../widgets/book_detail_sheet.dart';
 import '../account_prefs.dart';
+import '../brand/title_font.dart';
 import '../series/series_books.dart';
 import '../series/series_books_sheet.dart';
 import '../series/series_offer.dart';
@@ -754,7 +755,7 @@ class _ReleaseSettingsSheetState extends State<_ReleaseSettingsSheet> {
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Expanded(child: Text('New Releases settings', style: tt.titleMedium)),
+            Expanded(child: Text('New Releases settings', style: tt.sectionTitle)),
             if (_saving) const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
           ]),
           const SizedBox(height: 16),

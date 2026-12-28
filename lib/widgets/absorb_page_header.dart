@@ -48,7 +48,6 @@ class AbsorbPageHeader extends StatelessWidget {
     final titleStyle = tt.headlineMedium?.copyWith(
       fontWeight: FontWeight.w700,
       color: titleColor ?? cs.onSurface,
-      letterSpacing: -0.5,
     );
 
     final besideActions = titleWidget;

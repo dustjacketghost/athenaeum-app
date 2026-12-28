@@ -106,6 +106,7 @@ import '../stacks/taxonomy/taxonomy_widgets.dart';
 import '../stacks/book_page/book_page_layout.dart';
 import '../stacks/book_page/poster_book_page.dart';
 import '../stacks/book_page/tabbed_book_page.dart';
+import '../stacks/brand/title_font.dart';
 import '../stacks/scene_skip/scene_scan.dart';
 import '../utils/local_path.dart';
 import '../utils/haptics.dart';
@@ -1778,7 +1779,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     ];
     final about = <Widget>[
       if (descRaw.isNotEmpty) ...[const SizedBox(height: 16),
-        Text(l.aboutSection, style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+        Text(l.aboutSection, style: tt.cardTitle?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         HtmlDescription(
           html: descRaw,
@@ -1836,7 +1837,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     final story = [...recap, ...guide];
     final chapterList = <Widget>[
       if (chapters.isNotEmpty) ...[const SizedBox(height: 16),
-        Text(l.chaptersCount(chapters.length), style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+        Text(l.chaptersCount(chapters.length), style: tt.cardTitle?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
         // Always open, laid out like the card's chapter list: the chapter
         // you're in is lit, the ones behind you are ticked, and a tap jumps
@@ -1902,7 +1903,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       if (_bookmarks.isNotEmpty) ...[const SizedBox(height: 16),
         GestureDetector(onTap: () => setState(() => _bookmarksExpanded = !_bookmarksExpanded),
           child: Row(children: [
-            Text(l.bookmarksWithCount(_bookmarks.length), style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+            Text(l.bookmarksWithCount(_bookmarks.length), style: tt.cardTitle?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
             const Spacer(), Icon(_bookmarksExpanded ? Icons.expand_less : Icons.expand_more, color: fadedInk(context, 0.3), size: 20)])),
         GrowIn(show: _bookmarksExpanded, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const SizedBox(height: 8),
           ..._bookmarks.map((bm) {
@@ -1921,7 +1922,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     final similar = <Widget>[
       if (_similar.isNotEmpty && !lib.isOffline) ...[
         const SizedBox(height: 16),
-        Text(l.moreLikeThis, style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+        Text(l.moreLikeThis, style: tt.cardTitle?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         SizedBox(
           height: (_squareCovers ? 100.0 : 135.0) + 40,
@@ -2133,7 +2134,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           // Sites with no rating have no place in the ratings strip.
           if (webRating == null && webRow != null) ...[
             const SizedBox(height: 16),
-            Text('Around the web', style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+            Text('Around the web', style: tt.cardTitle?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             webRow,
           ],
@@ -2209,7 +2210,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           ...note,
           if (webRow != null) ...[
             const SizedBox(height: 16),
-            Text('Around the web', style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+            Text('Around the web', style: tt.cardTitle?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             webRow,
           ],
@@ -2393,7 +2394,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       borderRadius: BorderRadius.circular(10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text(l.personalNoteTitle, style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+          Text(l.personalNoteTitle, style: tt.cardTitle?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
           const Spacer(),
           Icon(Icons.edit_rounded, size: 16, color: fadedInk(context, 0.4)),
         ]),
@@ -2605,7 +2606,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text.rich(explicitTitleSpan(title, explicit: showsExplicitMark(metadata), label: l.bookCardExplicitBadge, fontSize: 10), maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface)),
+              style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface)),
             if (authorName.isNotEmpty) ...[
               const SizedBox(height: 2),
               Text(authorName, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -3198,7 +3199,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       ]),
       const SizedBox(height: 18),
       Row(children: [
-        Text(l.bookDockProposedChanges, style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+        Text(l.bookDockProposedChanges, style: tt.cardTitle?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
         const Spacer(),
         if (dock.changes.isNotEmpty)
           Text(l.bookDockChangedFields(dock.changes.length), style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
@@ -3236,7 +3237,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       if (dock.unitFiles.length > 1) ...[
         const SizedBox(height: 18),
         Text(l.bookDockFilesInEntry(dock.unitFiles.length),
-            style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+            style: tt.cardTitle?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         for (var i = 0; i < dock.unitFiles.length; i++)
           Padding(
@@ -3268,7 +3269,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       ]),
       if (descRaw.isNotEmpty) ...[
         const SizedBox(height: 16),
-        Text(l.aboutSection, style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+        Text(l.aboutSection, style: tt.cardTitle?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         HtmlDescription(
           html: descRaw,

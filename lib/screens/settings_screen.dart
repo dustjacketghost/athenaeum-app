@@ -108,6 +108,7 @@ import '../stacks/scene_skip/scene_skip.dart' show SceneSkipSettingGroup;
 import '../stacks/site_icons.dart';
 import '../stacks/taxonomy/taxonomy_widgets.dart' show TaxonomyDisplaySettingTile;
 import '../stacks/book_page/book_page_layout.dart' show BookPageLayoutSettingTile;
+import '../stacks/brand/title_font.dart';
 import '../stacks/listening/recap_voice.dart' show RecapVoiceSettingGroup;
 import '../stacks/story/previously.dart' show PreviouslySettingGroup;
 import '../utils/haptics.dart';
@@ -595,7 +596,7 @@ class SettingsScreenState extends State<SettingsScreen> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+                    style: tt.cardTitle?.copyWith(fontWeight: FontWeight.w600)),
                 if (subtitle.isNotEmpty)
                   Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
@@ -1833,7 +1834,7 @@ class SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            Text(l.subtitleVisibilityLabel, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            Text(l.subtitleVisibilityLabel, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             RadioListTile<String>(
               value: 'default',
@@ -1902,7 +1903,7 @@ class SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            Text(l.coverShapeLabel, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            Text(l.coverShapeLabel, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             RadioListTile<String>(
               value: 'default',
@@ -1997,7 +1998,7 @@ class SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 16),
             Text(l.languageLabel,
-                style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             for (final code in codes)
               RadioListTile<String>(
@@ -2355,7 +2356,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                           Expanded(child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(l.tipsAndHiddenFeatures, style: tt.titleSmall?.copyWith(
+                              Text(l.tipsAndHiddenFeatures, style: tt.cardTitle?.copyWith(
                                 fontWeight: FontWeight.w600, color: cs.onSurface)),
                               const SizedBox(height: 2),
                               Text(l.tipsSubtitle, style: tt.bodySmall?.copyWith(
@@ -2519,7 +2520,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                               Expanded(child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(l.serverAdmin, style: tt.titleSmall?.copyWith(
+                                  Text(l.serverAdmin, style: tt.cardTitle?.copyWith(
                                     fontWeight: FontWeight.w600)),
                                   Text(l.serverAdminSubtitle,
                                     style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
@@ -2567,7 +2568,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                               Expanded(child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(l.serverAdmin, style: tt.titleSmall?.copyWith(
+                                  Text(l.serverAdmin, style: tt.cardTitle?.copyWith(
                                     fontWeight: FontWeight.w600)),
                                   Text(l.boAdminSubtitle,
                                     style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
@@ -6278,7 +6279,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                 borderRadius: BorderRadius.circular(2))),
             const SizedBox(height: 16),
             Text(l.downloadLocationSheetTitle,
-              style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+              style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Text(l.downloadLocationSheetSubtitle,
               style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),

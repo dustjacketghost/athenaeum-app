@@ -12,6 +12,7 @@ import '../services/player_settings.dart';
 import '../services/rmab_service.dart';
 import '../services/scoped_prefs.dart';
 import '../services/upcoming_releases_service.dart';
+import '../stacks/brand/title_font.dart';
 import '../utils/app_platform.dart';
 import '../utils/series_number_match.dart';
 import 'adaptive_modal.dart';
@@ -718,7 +719,7 @@ Future<String?> showAudibleRegionPicker(BuildContext context, {required String c
           child: Column(children: [
             Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2)))),
-            Text(l.audibleSeriesRegionTitle, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            Text(l.audibleSeriesRegionTitle, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
           ]),
         ),

@@ -9,6 +9,7 @@ import '../services/api_service.dart';
 import '../services/bookorbit_admin.dart';
 import '../services/bookorbit_api_keys.dart';
 import '../services/setup_link_service.dart';
+import '../stacks/brand/title_font.dart';
 import '../utils/share_origin.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/adaptive_modal.dart';
@@ -596,7 +597,7 @@ Future<BoApiKeyRequest?> showBoApiKeyCreateSheet(
               ),
               const SizedBox(height: 16),
               Text(forUser == null ? l.boApiKeyCreate : l.boApiKeyIssueFor(forUser),
-                  style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                  style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),
               Text(l.boApiKeyCreateHint, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
               const SizedBox(height: 16),
@@ -825,7 +826,7 @@ Future<void> showBoApiKeyRevealSheet(BuildContext context, BoCreatedApiKey creat
           ),
         ),
         const SizedBox(height: 16),
-        Text(created.key.name, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+        Text(created.key.name, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
         Text(l.boApiKeyRevealHint, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
         const SizedBox(height: 16),

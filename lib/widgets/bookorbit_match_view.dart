@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/bookorbit_match.dart';
+import '../stacks/brand/title_font.dart';
 import '../stacks/taxonomy/match_tags_card.dart';
 import '../stacks/taxonomy/match_word_picker.dart';
 import '../stacks/taxonomy/match_word_picks.dart';
@@ -442,7 +443,7 @@ class _BookOrbitMatchViewState extends State<BookOrbitMatchView> with AutomaticK
               label: Text(l.bomatchBack),
             ),
           ),
-          Text(active.title, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          Text(active.title, style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w700)),
           Text([_providerLabel(active.provider), if (active.year.isNotEmpty) active.year].join(' · '),
               style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
           const SizedBox(height: 12),

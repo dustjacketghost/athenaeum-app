@@ -85,6 +85,7 @@ import 'services/app_icon_service.dart';
 import 'stacks/story/previously.dart';
 import 'stacks/scene_skip/scene_skip.dart';
 import 'stacks/book_page/book_page_layout.dart';
+import 'stacks/brand/title_font.dart';
 import 'stacks/rating/rating_default.dart';
 
 /// Global notifier so any widget (e.g. settings) can change the theme instantly.
@@ -707,6 +708,7 @@ class AbsorbApp extends StatelessWidget {
                 useMaterial3: true,
                 colorScheme: lightScheme,
                 fontFamilyFallback: cjkFallback,
+                textTheme: stacksTitleTextTheme,
                 scaffoldBackgroundColor: lightScheme.surface,
                 // Ink ripples ghost on e-ink, so touch feedback goes silent.
                 splashFactory: isEink ? NoSplash.splashFactory : null,
@@ -795,6 +797,7 @@ class AbsorbApp extends StatelessWidget {
                 useMaterial3: true,
                 colorScheme: darkScheme,
                 fontFamilyFallback: cjkFallback,
+                textTheme: stacksTitleTextTheme,
                 scaffoldBackgroundColor: darkScheme.surface,
                 cardTheme: CardThemeData(
                   color: darkScheme.surfaceContainerHigh,

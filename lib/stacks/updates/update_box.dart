@@ -5,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 import '../../services/update_checker_service.dart';
 import '../../widgets/overlay_toast.dart';
 import '../../widgets/wavy_progress_indicator.dart';
+import '../brand/title_font.dart';
 import 'update_notice.dart';
 
 /// Athenaeum: offers an update in a box drawn like Home's cards, in place of
@@ -194,7 +195,7 @@ class _UpdateBoxState extends State<UpdateBox> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                  fontSize: 20, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: cs.onSurface),
+                  fontFamily: stacksTitleFont, fontSize: 20, height: 1.2, fontWeight: FontWeight.w700, color: cs.onSurface),
             ),
           ]),
         ),

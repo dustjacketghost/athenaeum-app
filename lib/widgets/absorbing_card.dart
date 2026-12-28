@@ -55,6 +55,7 @@ import 'book_details_card.dart';
 import 'episode_detail_sheet.dart';
 import '../services/metadata_override_service.dart';
 import '../services/whole_books.dart';
+import '../stacks/brand/title_font.dart';
 import 'provider_logo.dart';
 import '../utils/local_path.dart';
 import '../utils/phone_sideways.dart';
@@ -1908,7 +1909,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
                                 // scrolls sideways when it is too long.
                                 MarqueeText(
                                   text: underCoverTitle,
-                                  style: (tt.titleMedium ?? const TextStyle()).copyWith(
+                                  style: (tt.sectionTitle ?? const TextStyle()).copyWith(
                                     color: cs.onSurface,
                                     fontWeight: FontWeight.w700,
                                     fontSize: 17 * titleScale,

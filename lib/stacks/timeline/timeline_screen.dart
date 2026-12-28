@@ -9,6 +9,7 @@ import '../../services/api_service.dart';
 import '../../widgets/absorb_page_header.dart';
 import '../../widgets/expressive.dart';
 import '../../widgets/overlay_toast.dart';
+import '../brand/title_font.dart';
 import '../layout/header_pill.dart';
 import 'timeline_calendar.dart';
 import 'timeline_controller.dart';
@@ -466,7 +467,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
                   header: true,
                   child: Text(
                     monthTitle(month.month),
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    style: const TextStyle(fontFamily: stacksTitleFont, fontSize: 15, fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
@@ -579,7 +580,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
               ? 'No days match'
               : 'Nothing here yet',
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          style: const TextStyle(fontFamily: stacksTitleFont, fontSize: 16, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 10),
         if (failed && timeline != null)

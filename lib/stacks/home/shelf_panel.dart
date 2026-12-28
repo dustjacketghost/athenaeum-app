@@ -2,6 +2,7 @@
 // panel with the icon in a small box, a bold title and a count.
 
 import 'package:flutter/material.dart';
+import '../brand/title_font.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// The website's shelf icons; other shelves keep the icon they came with.
@@ -67,7 +68,7 @@ class StacksShelfHeading extends StatelessWidget {
       const SizedBox(width: 10),
       Flexible(
         child: Text(title,
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.15, color: cs.onSurface)),
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: stacksTitleFont, fontSize: 15, fontWeight: FontWeight.w700, color: cs.onSurface)),
       ),
       if (count > 0) ...[
         const SizedBox(width: 10),

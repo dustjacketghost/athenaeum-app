@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
+import '../stacks/brand/title_font.dart';
 import '../widgets/desktop_page_body.dart';
 import '../widgets/edit_metadata_sheet.dart';
 
@@ -44,7 +45,7 @@ class BookEditScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(l.edit, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            Text(l.edit, style: const TextStyle(fontFamily: stacksTitleFont, fontSize: 16, fontWeight: FontWeight.w600)),
             Text(bookTitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

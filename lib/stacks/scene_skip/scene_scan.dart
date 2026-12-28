@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_service.dart' show BookOrbitApiService, StacksApiException;
 import '../admin/ai_allowance_section.dart' show formatAiDollars;
+import '../brand/title_font.dart';
 import '../dates.dart';
 import '../site_icons.dart';
 import 'scene_list.dart';
@@ -305,7 +306,7 @@ class _SceneScanCardState extends State<SceneScanCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Scene skip', style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+                  Text('Scene skip', style: tt.cardTitle?.copyWith(fontWeight: FontWeight.w600)),
                   Row(
                     children: [
                       Flexible(

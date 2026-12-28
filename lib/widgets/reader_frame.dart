@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/player_settings.dart';
+import '../stacks/brand/title_font.dart';
 import 'expressive.dart';
 import 'reduce_motion.dart';
 
@@ -202,7 +203,8 @@ class _ReaderFrameState extends State<ReaderFrame> {
                   style: Theme.of(context)
                       .textTheme
                       .titleLarge
-                      ?.copyWith(color: paper.fg.withValues(alpha: 0.85), fontWeight: FontWeight.w600),
+                      ?.plainFont(context)
+                      .copyWith(color: paper.fg.withValues(alpha: 0.85), fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 22),
                 // A book that opens right away never shows it is waiting.

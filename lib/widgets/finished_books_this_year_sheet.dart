@@ -12,6 +12,7 @@ import 'cover_badges.dart';
 import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
 import '../services/download_service.dart';
+import '../stacks/brand/title_font.dart';
 import 'book_detail_sheet.dart';
 import 'books_sheet_shared.dart' show coverGridCount;
 import 'overlay_toast.dart';
@@ -175,7 +176,7 @@ class _FinishedBooksThisYearSheetState
           const SizedBox(width: 10),
           Expanded(
             child: Text(_showHidden ? l.statsHiddenFromYear : l.statsBooksThisYear,
-                style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis),
           ),

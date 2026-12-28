@@ -57,6 +57,7 @@ import '../l10n/app_localizations.dart';
 import 'smart_scope_editor_screen.dart';
 import '../stacks/rating/cover_rating_pill.dart';
 import '../stacks/book_dock/book_dock_search.dart';
+import '../stacks/brand/title_font.dart';
 import '../stacks/layout/measured_height.dart';
 import '../stacks/notifications/header_bell.dart';
 import '../stacks/site_icons.dart';
@@ -5008,7 +5009,7 @@ class LibraryScreenState extends State<LibraryScreen>
               padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
               child: Text(
                 isPodcast ? l.librarySearchShows : l.librarySearchBooks,
-                style: tt.titleMedium?.copyWith(
+                style: tt.sectionTitle?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: cs.onSurface,
                 ),
@@ -5037,7 +5038,7 @@ class LibraryScreenState extends State<LibraryScreen>
           ),
           child: Text(
             l.librarySearchEpisodes,
-            style: tt.titleMedium?.copyWith(
+            style: tt.sectionTitle?.copyWith(
               fontWeight: FontWeight.w600,
               color: cs.onSurface,
             ),
@@ -5064,7 +5065,7 @@ class LibraryScreenState extends State<LibraryScreen>
           ),
           child: Text(
             l.librarySearchSeries,
-            style: tt.titleMedium?.copyWith(
+            style: tt.sectionTitle?.copyWith(
               fontWeight: FontWeight.w600,
               color: cs.onSurface,
             ),
@@ -5095,7 +5096,7 @@ class LibraryScreenState extends State<LibraryScreen>
           ),
           child: Text(
             l.librarySearchAuthors,
-            style: tt.titleMedium?.copyWith(
+            style: tt.sectionTitle?.copyWith(
               fontWeight: FontWeight.w600,
               color: cs.onSurface,
             ),
@@ -5128,7 +5129,7 @@ class LibraryScreenState extends State<LibraryScreen>
           ),
           child: Text(
             l.libraryTabNarrators,
-            style: tt.titleMedium?.copyWith(
+            style: tt.sectionTitle?.copyWith(
               fontWeight: FontWeight.w600,
               color: cs.onSurface,
             ),
@@ -5153,7 +5154,7 @@ class LibraryScreenState extends State<LibraryScreen>
           ),
           child: Text(
             l.librarySearchGenres,
-            style: tt.titleMedium?.copyWith(
+            style: tt.sectionTitle?.copyWith(
               fontWeight: FontWeight.w600,
               color: cs.onSurface,
             ),
@@ -5182,7 +5183,7 @@ class LibraryScreenState extends State<LibraryScreen>
           ),
           child: Text(
             l.librarySearchTags,
-            style: tt.titleMedium?.copyWith(
+            style: tt.sectionTitle?.copyWith(
               fontWeight: FontWeight.w600,
               color: cs.onSurface,
             ),

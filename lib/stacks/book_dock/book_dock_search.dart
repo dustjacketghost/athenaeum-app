@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../services/api_service.dart';
 import '../../widgets/library_search_results.dart' show BookResultTile;
+import '../brand/title_font.dart';
 import 'book_dock_screen.dart';
 
 /// Athenaeum: what the Library's search also finds in Book Dock.
@@ -75,7 +76,7 @@ class BookDockSearchSection extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 'In Book Dock',
-                style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface),
+                style: tt.sectionTitle?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface),
               ),
             ],
           ),
