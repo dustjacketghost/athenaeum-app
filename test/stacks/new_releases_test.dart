@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:absorb/stacks/releases/new_releases.dart';
 import 'package:absorb/stacks/releases/new_releases_screen.dart';
 import 'package:absorb/stacks/series/series_books.dart';
@@ -44,6 +46,7 @@ class FakeReleases implements NewReleasesClient {
   Map<String, dynamic> answer;
   final calls = <String>[];
   bool failAutoRequest = false;
+  Completer<void>? holdFollows;
   Map<String, dynamic> followAllAnswer = {'added': 4, 'skipped': 0, 'skippedNames': []};
   FakeReleases(this.answer);
 
@@ -60,6 +63,7 @@ class FakeReleases implements NewReleasesClient {
       {'id': 7, 'kind': 'author', 'name': 'Ada Lin', 'authorHint': null},
       {'id': 8, 'kind': 'series', 'name': 'Salt Road', 'authorHint': 'Ada Lin'},
     ].where((f) => kind == null || f['kind'] == kind).toList();
+    await holdFollows?.future;
     return {'items': all, 'total': all.length};
   }
 
@@ -353,7 +357,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('auto-request-7')), findsNothing);
       final toggle = find.descendant(of: find.byKey(const ValueKey('auto-request-8')), matching: find.byType(Switch));
+      // Saved while the list loads again: the older answer must not switch it back.
+      fake.holdFollows = Completer();
+      await tester.tap(find.text('Series'));
+      await tester.pump();
       await tester.tap(toggle);
+      await tester.pump();
+      fake.holdFollows!.complete();
       await tester.pumpAndSettle();
       expect(fake.calls, contains('auto 8 true'));
       expect(tester.widget<Switch>(toggle).value, isTrue);

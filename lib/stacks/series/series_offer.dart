@@ -16,9 +16,12 @@ class SeriesPlace {
   const SeriesPlace({this.key, this.earlier = const [], this.first = false});
 }
 
-/// A title without its subtitle and bracketed notes, which the sites do not agree on.
-String _shortTitle(String title) =>
-    title.replaceAll(RegExp(r'[(\[][^)\]]*[)\]]'), ' ').split(RegExp(r':|\s-\s')).first;
+/// The title and its subtitle, without the bracketed notes the sites do not agree on.
+({String main, String subtitle}) _titleParts(String title) {
+  final bare = title.replaceAll(RegExp(r'[(\[][^)\]]*[)\]]'), ' ');
+  final main = bare.split(RegExp(r':|\s-\s')).first;
+  return (main: normalizeWorkToken(main), subtitle: normalizeWorkToken(bare.substring(main.length)));
+}
 
 SeriesBook? _onlyMatch(List<SeriesBook> books, bool Function(SeriesBook) matches) {
   final found = books.where(matches).toList();
@@ -27,14 +30,19 @@ SeriesBook? _onlyMatch(List<SeriesBook> books, bool Function(SeriesBook) matches
 
 /// Books of a series can share everything before the colon, so a match has to be the only one.
 SeriesBook? _findRequested(List<SeriesBook> books, SeriesTarget target) {
-  SeriesBook? sameTitle(String Function(String) read) {
-    final wanted = normalizeWorkToken(read(target.title ?? ''));
-    return wanted.isEmpty ? null : _onlyMatch(books, (b) => normalizeWorkToken(read(b.title)) == wanted);
+  final full = normalizeWorkToken(target.title ?? '');
+  final wanted = _titleParts(target.title ?? '');
+  // Two different subtitles are two books of a series ("Saga: Dawn" and
+  // "Saga: Dusk"), so one side has to lack one.
+  bool sameMain(SeriesBook b) {
+    final t = _titleParts(b.title);
+    return t.main == wanted.main &&
+        (t.subtitle.isEmpty || wanted.subtitle.isEmpty || t.subtitle == wanted.subtitle);
   }
 
   final index = target.seriesIndex;
-  return sameTitle((t) => t) ??
-      sameTitle(_shortTitle) ??
+  return (full.isEmpty ? null : _onlyMatch(books, (b) => normalizeWorkToken(b.title) == full)) ??
+      (wanted.main.isEmpty ? null : _onlyMatch(books, sameMain)) ??
       (index == null ? null : _onlyMatch(books, (b) => b.seriesIndex == index));
 }
 

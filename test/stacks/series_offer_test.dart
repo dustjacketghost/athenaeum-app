@@ -25,6 +25,13 @@ void main() {
     expect(placeInSeries(books, const SeriesTarget(name: 'S', title: 'Saga', seriesIndex: 2)).key, 'Saga: Dusk');
   });
 
+  test('does not take a book with another subtitle for the requested one', () {
+    final place = placeInSeries([book('Saga: Dawn', 1)],
+        const SeriesTarget(name: 'S', title: 'Saga: Dusk', seriesIndex: 2));
+    expect((place.key, place.first), (null, false));
+    expect(keys(place), ['Saga: Dawn']);
+  });
+
   test('a search result reads its series from any source that has it', () {
     final work = BookRequestWork('k', const [
       MatchCandidate({'provider': 'google', 'providerId': 'g', 'title': 'Two', 'coverUrl': 'http://c', 'authors': ['Ann']}),

@@ -804,6 +804,9 @@ class _FollowingTabState extends State<_FollowingTab> with AutomaticKeepAliveCli
   int _generation = 0;
   bool _autoBusy = false;
 
+  /// Follows saved while a page was loading, which that page may still show as they were before.
+  final Map<int, ReleaseFollow> _savedSinceLoad = {};
+
   @override
   bool get wantKeepAlive => true;
 
@@ -821,6 +824,7 @@ class _FollowingTabState extends State<_FollowingTab> with AutomaticKeepAliveCli
 
   Future<void> _load({bool reset = false}) async {
     final gen = reset ? ++_generation : _generation;
+    if (reset) _savedSinceLoad.clear();
     setState(() => _loading = true);
     try {
       final res = await widget.client.follows(
@@ -834,7 +838,8 @@ class _FollowingTabState extends State<_FollowingTab> with AutomaticKeepAliveCli
         if (reset) _items.clear();
         _items.addAll([
           for (final f in (res['items'] as List? ?? const []))
-            if (f is Map && f['id'] is num) ReleaseFollow.fromJson(Map<String, dynamic>.from(f)),
+            if (f is Map && f['id'] is num)
+              _savedSinceLoad[(f['id'] as num).toInt()] ?? ReleaseFollow.fromJson(Map<String, dynamic>.from(f)),
         ]);
         _total = (res['total'] as num?)?.toInt() ?? _items.length;
         _failed = false;
@@ -865,6 +870,7 @@ class _FollowingTabState extends State<_FollowingTab> with AutomaticKeepAliveCli
     setState(() => _autoBusy = true);
     try {
       final saved = ReleaseFollow.fromJson(await widget.client.setAutoRequest(f.id, on));
+      _savedSinceLoad[saved.id] = saved;
       if (!mounted) return;
       setState(() {
         final at = _items.indexWhere((i) => i.id == f.id);
