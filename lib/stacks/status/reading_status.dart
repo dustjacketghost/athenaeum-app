@@ -23,8 +23,8 @@ import '../site_icons.dart';
 import '../story/how_it_ends.dart';
 
 /// Each status's own color, the website's (Tailwind's violet-500, blue-500,
-/// amber-500, fuchsia-500, emerald-500, cyan-500, rose-400, zinc-500), so a
-/// status looks the same in both. The player's buttons darken them on a
+/// amber-500, fuchsia-500, emerald-500, cyan-500, rose-400, and a gray of our own),
+/// so a status looks the same in both. The player's buttons darken them on a
 /// light theme.
 Color readStatusColor(String status) => switch (status) {
       'want_to_read' => const Color(0xFF8E51FF),
@@ -34,7 +34,7 @@ Color readStatusColor(String status) => switch (status) {
       'read' => const Color(0xFF00BC7D),
       'skimmed' => const Color(0xFF00B8DB),
       'abandoned' => const Color(0xFFFF637E),
-      'not_interested' => const Color(0xFF71717B),
+      'not_interested' => const Color(0xFFB6B6C1),
       _ => const Color(0xFF9F9FA9),
     };
 

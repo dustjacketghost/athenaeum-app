@@ -11,13 +11,19 @@ Lines heavier than 1.5 (on a 24 box) are thinned to 1.5, the weight of the
 families most of the icons come from. A choice ending in "|solid" keeps only
 the outer edge of the drawing, for the filled star, heart, bookmark and dot.
 
+Drawings made only of lines are merged with shapely, because skia's union now
+and then drops or fills a part of one (a clock hand, a globe's edge). Icons
+that already have an outline keep it; delete a line from outlines.json to have
+it drawn again.
+
 Run after changing choices.json, from the repo root:
-  pip install fonttools picosvg skia-pathops
+  pip install fonttools picosvg skia-pathops shapely svgelements
   npm pack @iconify/json   (then unpack it)
   (the athenaeum: icons are the website's client/fork-icons/drawn.json, saved there as athenaeum.json)
   python3 scripts/stacks/make_icon_outlines.py <unpacked folder>/json
 """
 
+import io
 import json
 import re
 import sys
@@ -25,10 +31,13 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pathops
+import svgelements
 from fontTools.pens.basePen import BasePen
 from fontTools.pens.transformPen import TransformPen
 from picosvg.svg_pathops import skia_path
 from picosvg.svg_types import SVGCircle, SVGEllipse, SVGLine, SVGPath, SVGPolygon, SVGPolyline, SVGRect
+from shapely.geometry import LineString
+from shapely.ops import unary_union
 
 HERE = Path(__file__).parent / "icons"
 WEIGHT = 1.5
@@ -158,10 +167,55 @@ def outer_edge(contours):
     return [contour for contour in contours if (area(contour) > 0) == outward]
 
 
+def is_plain_lines(body, left, top, width, height):
+    """True for a 24 box drawing of round lines only: no fills, dashes, fading or moves."""
+    tags = re.findall(r"<(?:path|circle|rect|ellipse|line|polyline|polygon)[^>]*>", body)
+    return (
+        (left, top, width, height) == (0, 0, 24, 24)
+        and not re.search(r'fill="currentColor"|opacity|transform|dasharray|stroke="none"', body)
+        and (re.match(r'\s*<g[^>]*fill="none"', body) or all('fill="none"' in tag for tag in tags))
+        and len(set(re.findall(r'stroke-width="([\d.]+)"', body))) <= 1
+    )
+
+
+def line_outline(body):
+    width = min(float((re.search(r'stroke-width="([\d.]+)"', body) or [0, 1])[1]), WEIGHT)
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">{body}</svg>'
+    lines = []
+    for shape in svgelements.SVG.parse(io.StringIO(svg), ppi=96).elements():
+        if not isinstance(shape, svgelements.Shape):
+            continue
+        for part in svgelements.Path(shape).as_subpaths():
+            points = []
+            for segment in part:
+                if isinstance(segment, svgelements.Move):
+                    points.append((segment.end.x, segment.end.y))
+                elif segment.start is not None and segment.end is not None:
+                    steps = 1 if isinstance(segment, (svgelements.Line, svgelements.Close)) else 24
+                    for step in range(1, steps + 1):
+                        point = segment.point(step / steps)
+                        points.append((point.x, point.y))
+            if len(points) == 1:
+                points.append((points[0][0] + 0.001, points[0][1]))
+            if points:
+                lines.append(LineString(points).buffer(width / 2, quad_segs=8))
+    merged = unary_union(lines).simplify(0.008)
+    text = ""
+    for area in getattr(merged, "geoms", [merged]):
+        for index, ring in enumerate([area.exterior, *area.interiors]):
+            corners = list(ring.coords)[:-1]
+            if ring.is_ccw != (index == 0):
+                corners.reverse()
+            text += "".join(f"{'L' if n else 'M'}{x:.3f} {y:.3f}" for n, (x, y) in enumerate(corners)) + "Z"
+    return text
+
+
 def outline(json_dir, choice):
     """One choice as a filled outline on a 24 box (y down), written like an SVG path."""
     icon_id, _, variant = choice.partition("|")
     body, left, top, width, height = drawing(json_dir, icon_id)
+    if not variant and is_plain_lines(body, left, top, width, height):
+        return line_outline(body)
     root = ET.fromstring(f'<svg xmlns="http://www.w3.org/2000/svg">{body}</svg>')
     total = add_shapes(root, {}, pathops.Path(), WEIGHT * height / 24)
     total.convertConicsToQuads(0.01)
@@ -181,7 +235,8 @@ def outline(json_dir, choice):
 def main(json_dir):
     choices = json.loads((HERE / "choices.json").read_text())
     wanted = sorted({choice for font in choices.values() for choice in font.values()})
-    outlines = {choice: outline(json_dir, choice) for choice in wanted}
+    drawn = json.loads((HERE / "outlines.json").read_text())
+    outlines = {choice: drawn.get(choice) or outline(json_dir, choice) for choice in wanted}
     lines = ",\n".join(f"{json.dumps(k)}: {json.dumps(v)}" for k, v in outlines.items())
     (HERE / "outlines.json").write_text("{\n" + lines + "\n}\n")
     print(f"wrote {len(outlines)} outlines")

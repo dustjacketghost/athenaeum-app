@@ -92,7 +92,7 @@ void main() {
       ])));
       expect(find.byKey(const ValueKey('book-toolbar')), findsOneWidget);
       expect(find.byType(VerticalDivider), findsNWidgets(3));
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.bySubtype<CircularProgressIndicator>(), findsOneWidget);
       final read = tester.getRect(find.byKey(const ValueKey('book-toolbar-read')));
       final more = tester.getRect(find.byKey(const ValueKey('book-toolbar-More')));
       expect(read.height, more.height);

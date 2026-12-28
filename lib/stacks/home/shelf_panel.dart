@@ -15,7 +15,7 @@ IconData stacksShelfIcon(String? sectionId, IconData fallback) {
     'continue-reading' => LucideIcons.bookOpen,
     'recently-added' => LucideIcons.sparkles,
     'discover' => LucideIcons.shuffle,
-    'continue-series' => LucideIcons.libraryBig,
+    'continue-series' => LucideIcons.library,
     'listen-again' => LucideIcons.rotateCcw,
     'downloaded-books' => LucideIcons.download,
     _ => fallback,

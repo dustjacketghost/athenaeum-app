@@ -103,7 +103,7 @@ Color timelineMediumColor(ColorScheme cs, {required bool listening}) =>
     StatsTints(cs).of(listening ? StatTint.listening : StatTint.reading) ?? cs.onSurface;
 
 IconData timelineMilestoneIcon(TimelineMilestoneKind kind) => switch (kind) {
-  TimelineMilestoneKind.started => Icons.play_arrow_rounded,
+  TimelineMilestoneKind.started => Icons.play_arrow_outlined,
   TimelineMilestoneKind.completed => LucideIcons.bookOpenCheck,
   TimelineMilestoneKind.skimmed => LucideIcons.eye,
   TimelineMilestoneKind.abandoned => LucideIcons.bookMinus,

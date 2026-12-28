@@ -62,8 +62,8 @@ Map<String, dynamic> groupOf(List<Map<String, dynamic>> rules, {String join = 'A
 final l = AppLocalizationsEn();
 
 const ageGroups = [
-  AgeGroup(id: 1, name: 'Middle Grade', ages: 'Ages 8 to 12', icon: 'solar:backpack-linear', position: 0),
-  AgeGroup(id: 2, name: 'Young Adult', ages: 'Ages 12 to 18', icon: 'hugeicons:cassette-tape', position: 1),
+  AgeGroup(id: 1, name: 'Middle Grade', ages: 'Ages 8 to 12', icon: 'tabler:lego-filled', position: 0),
+  AgeGroup(id: 2, name: 'Young Adult', ages: 'Ages 12 to 18', icon: 'tabler:device-gamepad-2-filled', position: 1),
 ];
 
 void main() {

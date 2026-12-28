@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:absorb/stacks/brand/stacks_brand.dart';
+import 'package:absorb/stacks/taxonomy/taxonomy_icon_bodies.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -10,11 +11,12 @@ const _notices = 'scripts/stacks/icons/NOTICES.txt';
 void main() {
   final entries = File(_notices).readAsStringSync().split('\n${'-' * 80}\n');
 
-  test('every icon family in choices.json has its own license entry', () {
+  test('every icon family the app draws has its own license entry', () {
     final choices = jsonDecode(File('scripts/stacks/icons/choices.json').readAsStringSync()) as Map<String, dynamic>;
     final used = <String>{
       for (final group in choices.values)
         for (final id in (group as Map<String, dynamic>).values) (id as String).split(':').first,
+      for (final id in taxonomyIconBodies.keys) id.split(':').first,
     };
     final named = <String>{
       for (final entry in entries)
