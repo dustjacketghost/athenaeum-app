@@ -1260,6 +1260,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get statsGoalReached => '已达成目标';
 
   @override
+  String widgetTimeLeft(String time) {
+    return '$time left';
+  }
+
+  @override
+  String widgetChapterTimeLeft(String time) {
+    return '$time left in chapter';
+  }
+
+  @override
+  String get widgetNothingToContinue => 'Nothing to continue';
+
+  @override
+  String get widgetDayStreak => 'Day streak';
+
+  @override
+  String widgetChangeOnLastWeek(String percent) {
+    return '$percent on last week';
+  }
+
+  @override
   String get statsChartTitle => '收听图表';
 
   @override
@@ -12601,6 +12622,87 @@ class AppLocalizationsZh extends AppLocalizations {
   String get boUserLibrariesHint => '此人可以看到的媒体库。';
 
   @override
+  String get boUserRestrictions => 'Restrictions';
+
+  @override
+  String get boUserLimitBooks => 'Limit which books they see';
+
+  @override
+  String get boUserLimitBooksSubtitle => 'Show or hide books by tag or genre';
+
+  @override
+  String get boUserLimitOff => 'They can see every book in their libraries.';
+
+  @override
+  String get boUserLimitAdmin =>
+      'Administrators see every book, so book limits don\'t apply to them.';
+
+  @override
+  String get boUserLimitAfterCreate =>
+      'Book limits can be set once the user is created.';
+
+  @override
+  String get boUserLimitLoadFailed =>
+      'Couldn\'t load this user\'s book limits.';
+
+  @override
+  String get boUserLimitOnlyTags => 'Only show books with these tags';
+
+  @override
+  String get boUserLimitHideTags => 'Hide books with these tags';
+
+  @override
+  String get boUserLimitOnlyGenres => 'Only show books with these genres';
+
+  @override
+  String get boUserLimitHideGenres => 'Hide books with these genres';
+
+  @override
+  String get boUserLimitHowTo =>
+      'Type in a box to search this server\'s tags or genres, then tap one to add it. Add as many as you need.';
+
+  @override
+  String get boPickerNoMatch => 'Nothing on the server matches that.';
+
+  @override
+  String get boPickerAllAdded => 'Every match is already added.';
+
+  @override
+  String get boPickerSearchFailed =>
+      'Couldn\'t search. Check the connection and try again.';
+
+  @override
+  String get boUserLimitSearchTags => 'Search tags';
+
+  @override
+  String get boUserLimitSearchGenres => 'Search genres';
+
+  @override
+  String get boUserLimitSeeRequested => 'Let them see books they asked for';
+
+  @override
+  String get boUserLimitSeeRequestedSubtitle =>
+      'A book added from their own request shows up even if these limits would hide it.';
+
+  @override
+  String boUserLimitsPartlySaved(String reason) {
+    return 'Your other changes saved, but the book limits didn\'t. $reason';
+  }
+
+  @override
+  String get boUserDemo => 'Demo account';
+
+  @override
+  String get boUserDemoSubtitle =>
+      'Keeps this account to BookOrbit\'s limited demo mode';
+
+  @override
+  String get boUserBadgeLimited => 'Limited books';
+
+  @override
+  String get boUserBadgeDemo => 'Demo';
+
+  @override
   String get boUserPasswordLink => '发送密码链接';
 
   @override
@@ -14960,6 +15062,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get boPermLibraryGenerateReadAloud => '生成跟读书籍';
 
   @override
+  String get boPermLibraryGenerateStoryGuide => 'Build story guides';
+
+  @override
+  String get boPermDiscoverExternal => 'Discover books beyond the library';
+
+  @override
   String get boPermApiKeys => '创建 API 密钥';
 
   @override
@@ -16046,4 +16154,106 @@ class AppLocalizationsZh extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get homeScreenWidgets => 'Home screen widgets';
+
+  @override
+  String get homeScreenWidgetsSubtitle => 'Choose what each widget shows';
+
+  @override
+  String get homeScreenWidgetsNone =>
+      'No Continue or Stats widget on your home screen yet. Long-press an empty spot on the home screen, tap Widgets and find Absorb.';
+
+  @override
+  String get widgetSettingsContinueTitle => 'Continue widget';
+
+  @override
+  String get widgetSettingsStatsTitle => 'Stats widget';
+
+  @override
+  String get widgetSettingsBook => 'Book';
+
+  @override
+  String get widgetSettingsMostRecent => 'Most recent';
+
+  @override
+  String get widgetSettingsMostRecentSubtitle => 'The book you played last';
+
+  @override
+  String get widgetSettingsBookNote =>
+      'A picked book stays in front while you are still on it.';
+
+  @override
+  String get widgetSettingsNoBooks =>
+      'Books you are listening to show up here.';
+
+  @override
+  String get widgetSettingsShow => 'Show';
+
+  @override
+  String get widgetSettingsChapterLeft => 'Time left in chapter';
+
+  @override
+  String get widgetSettingsLayout => 'Layout';
+
+  @override
+  String get widgetLayoutAuto => 'Automatic';
+
+  @override
+  String get widgetLayoutAutoSubtitle => 'Picks one for the widget\'s size';
+
+  @override
+  String get widgetLayoutSingle => 'One book';
+
+  @override
+  String get widgetLayoutFeatured => 'One book and a list';
+
+  @override
+  String get widgetLayoutList => 'List';
+
+  @override
+  String get widgetLayoutRow => 'Row';
+
+  @override
+  String get widgetContinueListening => 'Continue listening';
+
+  @override
+  String get widgetSettingsPlayButton => 'Play button';
+
+  @override
+  String get widgetSettingsTopLeft => 'Top left';
+
+  @override
+  String get widgetSettingsTopRight => 'Top right';
+
+  @override
+  String get widgetSettingsBottomLeft => 'Bottom left';
+
+  @override
+  String get widgetSettingsBottomRight => 'Bottom right';
+
+  @override
+  String get widgetSettingsSmallShows => 'Small size shows';
+
+  @override
+  String get widgetSettingsSmallNote =>
+      'Larger sizes show your week and your goals.';
+
+  @override
+  String get widgetSettingsGone =>
+      'This widget is no longer on your home screen';
+
+  @override
+  String get widgetColorsLabel => 'Colors';
+
+  @override
+  String get widgetColorsBlack => 'Black';
+
+  @override
+  String get widgetColorsSystem => 'System colors';
+
+  @override
+  String get widgetColorsNote =>
+      'For the Now playing, Adjustable cover and Stats widgets. The Player card widget follows your player card, and Continue uses the book\'s cover.';
 }

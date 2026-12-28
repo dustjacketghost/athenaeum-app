@@ -141,6 +141,18 @@ SOURCE_EDITS = [
         'R.id.widget_title, "Absorb")',
         f'R.id.widget_title, "{APP_NAME}")',
     ),
+    ("android/app/src/main/res/layout/widget_card_player.xml", 'android:text="Absorb"', f'android:text="{APP_NAME}"'),
+    ("android/app/src/main/res/layout/widget_continue_card.xml", 'android:text="Absorb"', f'android:text="{APP_NAME}"'),
+    (
+        "android/app/src/main/kotlin/com/barnabas/absorb/CardPlayerWidget.kt",
+        'R.id.card_title, "Absorb")',
+        f'R.id.card_title, "{APP_NAME}")',
+    ),
+    (
+        "android/app/src/main/kotlin/com/barnabas/absorb/ContinueWidget.kt",
+        'R.id.cont_title, "Absorb")',
+        f'R.id.cont_title, "{APP_NAME}")',
+    ),
     (
         "android/app/src/main/kotlin/com/barnabas/absorb/NowPlayingWidgetTiny.kt",
         'title.isNullOrEmpty()) "Absorb" else',
