@@ -179,11 +179,23 @@ void main() {
       expect(find.text('Because you follow Ada Lin'), findsNWidgets(2));
     });
 
-    testWidgets('Request asks for the default formats and shows Requested', (tester) async {
-      final fake = await pump(tester, overview([release(1, 'The Salt Road', '2026-12-20')]));
-      await tester.tap(find.text('Request both'));
+    testWidgets('Request asks for the default formats and takes the book off the list', (tester) async {
+      final fake = await pump(
+          tester, overview([release(1, 'The Salt Road', '2026-12-20'), release(2, 'Glass Harbour', '2026-12-21')]));
+      await tester.tap(find.text('Request both').first);
       await tester.pumpAndSettle();
       expect(fake.calls, contains('request 1 ebook+audiobook'));
+      expect(find.text('The Salt Road'), findsNothing);
+      expect(find.text('Glass Harbour'), findsOneWidget);
+    });
+
+    testWidgets('a requested book stays listed as Requested while hidden books are shown', (tester) async {
+      await pump(tester, overview([release(1, 'The Salt Road', '2026-12-20')]));
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Request both'));
+      await tester.pumpAndSettle();
+      expect(find.text('The Salt Road'), findsOneWidget);
       expect(find.text('Requested'), findsOneWidget);
       expect(find.text('Request both'), findsNothing);
     });
@@ -228,11 +240,22 @@ void main() {
       expect(find.byTooltip('Show again'), findsOneWidget);
     });
 
-    testWidgets('Unfollow author on a book', (tester) async {
-      final fake = await pump(tester, overview([release(1, 'The Salt Road', '2026-12-20')]));
-      await tester.tap(find.text('Unfollow author'));
+    testWidgets('each Unfollow button names its author or series', (tester) async {
+      final fake = await pump(
+          tester,
+          overview([
+            release(1, 'The Salt Road', '2026-12-20', follows: [
+              {'id': 7, 'kind': 'author', 'name': 'Ada Lin'},
+              {'id': 9, 'kind': 'author', 'name': 'Bo Park'},
+              {'id': 8, 'kind': 'series', 'name': 'Salt Road'},
+            ]),
+          ]));
+      expect(find.text('Unfollow Ada Lin'), findsOneWidget);
+      expect(find.text('Unfollow Salt Road'), findsOneWidget);
+      await tester.tap(find.text('Unfollow Bo Park'));
       await tester.pumpAndSettle();
-      expect(fake.calls, contains('unfollow 7'));
+      expect(fake.calls, contains('unfollow 9'));
+      expect(fake.calls, isNot(contains('unfollow 7')));
     });
 
     testWidgets('Follow all asks before re-following skipped names', (tester) async {

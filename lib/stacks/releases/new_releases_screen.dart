@@ -120,7 +120,7 @@ class _NewReleasesScreenState extends State<NewReleasesScreen> {
     try {
       await widget.client.request(item.id, formats);
       if (!mounted) return;
-      _replace(item, item.withState('requested'));
+      _replace(item, _showHidden ? item.withState('requested') : null);
       _toast(formats.length > 1 ? 'Requested ${item.title} in both formats' : 'Requested ${item.title}');
     } catch (e) {
       if (mounted) _toast("Couldn't request ${item.title}", failed: true);
@@ -548,7 +548,7 @@ class NewReleaseRow extends StatelessWidget {
                     textStyle: tt.labelMedium,
                   ),
                   onPressed: () => onUnfollow(item, f),
-                  child: Text(f.unfollowLabel),
+                  child: Text(f.unfollowLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
             ]),
           ]),

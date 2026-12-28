@@ -13,8 +13,7 @@ class MatchedFollow {
   final String name;
   const MatchedFollow(this.id, this.kind, this.name);
 
-  bool get isAuthor => kind == 'author';
-  String get unfollowLabel => isAuthor ? 'Unfollow author' : 'Unfollow series';
+  String get unfollowLabel => 'Unfollow $name';
 }
 
 class NewRelease {
