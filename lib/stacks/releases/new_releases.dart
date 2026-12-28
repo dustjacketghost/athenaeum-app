@@ -13,6 +13,7 @@ class MatchedFollow {
   final String name;
   const MatchedFollow(this.id, this.kind, this.name);
 
+  bool get isAuthor => kind == 'author';
   String get unfollowLabel => 'Unfollow $name';
 }
 
@@ -104,7 +105,17 @@ class NewRelease {
     return '$name #${n == n.roundToDouble() ? n.toInt() : n}';
   }
 
-  String get becauseLine => 'Because you follow ${matchedFollows.map((f) => f.name).join(', ')}';
+  /// "Authors you follow: Ada Lin, Bo Park", or null when no followed author matches.
+  String? get followedAuthorsLine {
+    final names = [for (final f in matchedFollows) if (f.isAuthor) f.name];
+    return names.isEmpty ? null : 'Author${names.length == 1 ? '' : 's'} you follow: ${names.join(', ')}';
+  }
+
+  /// "Series you follow: Salt Road", or null when no followed series matches.
+  String? get followedSeriesLine {
+    final names = [for (final f in matchedFollows) if (!f.isAuthor) f.name];
+    return names.isEmpty ? null : 'Series you follow: ${names.join(', ')}';
+  }
 
   bool isOut([DateTime? today]) => releasedBy(releaseDate, today);
 

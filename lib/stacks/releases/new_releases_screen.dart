@@ -493,6 +493,14 @@ class NewReleaseRow extends StatelessWidget {
           const SizedBox(width: 4),
           Text(text, style: tt.bodySmall),
         ]);
+    Widget followed(IconData icon, String text) => Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(padding: const EdgeInsets.only(top: 2), child: Icon(icon, size: 12, color: cs.onSurfaceVariant)),
+            const SizedBox(width: 4),
+            Expanded(child: Text(text, style: muted)),
+          ]),
+        );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 12, 4, 8),
@@ -501,10 +509,7 @@ class NewReleaseRow extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(item.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+            Text(item.title, style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
             if (item.requested || item.hidden || out)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -515,9 +520,8 @@ class NewReleaseRow extends StatelessWidget {
                 ]),
               ),
             const SizedBox(height: 4),
-            if (item.authors.isNotEmpty)
-              Text(item.authors.join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
-            if (series != null) Text(series, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+            if (item.authors.isNotEmpty) Text(item.authors.join(', '), style: muted),
+            if (series != null) Text(series, style: muted),
             const SizedBox(height: 4),
             Wrap(spacing: 14, runSpacing: 2, children: [
               if (item.ebookDate != null) date(SiteIcons.bookOpen, 'Ebook ${dayLabel(item.ebookDate!)}'),
@@ -528,14 +532,8 @@ class NewReleaseRow extends StatelessWidget {
               const SizedBox(height: 6),
               ReleaseStoreBadges(links: links, icons: icons),
             ],
-            if (item.matchedFollows.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Row(children: [
-                Icon(SiteIcons.bellRing, size: 12, color: cs.onSurfaceVariant),
-                const SizedBox(width: 4),
-                Expanded(child: Text(item.becauseLine, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted)),
-              ]),
-            ],
+            if (item.followedAuthorsLine case final line?) followed(SiteIcons.userRound, line),
+            if (item.followedSeriesLine case final line?) followed(SiteIcons.library, line),
             const SizedBox(height: 6),
             Wrap(spacing: 4, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
               if (!item.requested && !out)
@@ -548,7 +546,7 @@ class NewReleaseRow extends StatelessWidget {
                     textStyle: tt.labelMedium,
                   ),
                   onPressed: () => onUnfollow(item, f),
-                  child: Text(f.unfollowLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  child: Text(f.unfollowLabel),
                 ),
             ]),
           ]),

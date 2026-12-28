@@ -111,11 +111,19 @@ void main() {
       expect(groups.first.items.map((i) => i.title), ['A', 'B']);
     });
 
-    test('series line, because line and out-now', () {
+    test('series line, followed lines and out-now', () {
       final r = NewRelease.fromJson(release(1, 'A', '2026-12-07', series: 'Salt Road', index: 3));
       expect(r.seriesLine, 'Salt Road #3');
       expect(NewRelease.fromJson(release(2, 'B', '2026-12-08', series: 'S', index: 2.5)).seriesLine, 'S #2.5');
-      expect(r.becauseLine, 'Because you follow Ada Lin');
+      expect(r.followedAuthorsLine, 'Author you follow: Ada Lin');
+      expect(r.followedSeriesLine, isNull);
+      final both = NewRelease.fromJson(release(3, 'C', '2026-12-08', follows: [
+        {'id': 7, 'kind': 'author', 'name': 'Ada Lin'},
+        {'id': 9, 'kind': 'author', 'name': 'Bo Park'},
+        {'id': 8, 'kind': 'series', 'name': 'Salt Road'},
+      ]));
+      expect(both.followedAuthorsLine, 'Authors you follow: Ada Lin, Bo Park');
+      expect(both.followedSeriesLine, 'Series you follow: Salt Road');
       expect(r.isOut(today), isTrue);
       expect(NewRelease.fromJson(release(2, 'B', '2026-12-08')).isOut(today), isFalse);
     });
@@ -176,7 +184,7 @@ void main() {
       expect(find.text('Audiobook Jan 2, 2027'), findsOneWidget);
       expect(find.text('Salt #2'), findsOneWidget);
       expect(find.text('Following 3 authors and 2 series'), findsOneWidget);
-      expect(find.text('Because you follow Ada Lin'), findsNWidgets(2));
+      expect(find.text('Author you follow: Ada Lin'), findsNWidgets(2));
     });
 
     testWidgets('Request asks for the default formats and takes the book off the list', (tester) async {
@@ -250,6 +258,8 @@ void main() {
               {'id': 8, 'kind': 'series', 'name': 'Salt Road'},
             ]),
           ]));
+      expect(find.text('Authors you follow: Ada Lin, Bo Park'), findsOneWidget);
+      expect(find.text('Series you follow: Salt Road'), findsOneWidget);
       expect(find.text('Unfollow Ada Lin'), findsOneWidget);
       expect(find.text('Unfollow Salt Road'), findsOneWidget);
       await tester.tap(find.text('Unfollow Bo Park'));
