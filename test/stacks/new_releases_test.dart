@@ -1,5 +1,6 @@
 import 'package:absorb/stacks/releases/new_releases.dart';
 import 'package:absorb/stacks/releases/new_releases_screen.dart';
+import 'package:absorb/stacks/site_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -262,6 +263,7 @@ void main() {
       expect(find.text('Series you follow: Salt Road'), findsOneWidget);
       expect(find.text('Unfollow Ada Lin'), findsOneWidget);
       expect(find.text('Unfollow Salt Road'), findsOneWidget);
+      expect(find.byIcon(SiteIcons.x), findsNWidgets(3));
       await tester.tap(find.text('Unfollow Bo Park'));
       await tester.pumpAndSettle();
       expect(fake.calls, contains('unfollow 9'));

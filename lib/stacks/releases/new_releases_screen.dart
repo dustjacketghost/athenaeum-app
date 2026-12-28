@@ -539,14 +539,15 @@ class NewReleaseRow extends StatelessWidget {
               if (!item.requested && !out)
                 _RequestButton(item: item, defaultFormat: defaultFormat, busy: busy, onRequest: onRequest),
               for (final f in item.matchedFollows)
-                TextButton(
+                TextButton.icon(
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     foregroundColor: cs.onSurfaceVariant,
                     textStyle: tt.labelMedium,
                   ),
                   onPressed: () => onUnfollow(item, f),
-                  child: Text(f.unfollowLabel),
+                  icon: const Icon(SiteIcons.x, size: 14),
+                  label: Text(f.unfollowLabel),
                 ),
             ]),
           ]),
