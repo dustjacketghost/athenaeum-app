@@ -64,14 +64,26 @@ extension StacksReleasesApi on BookOrbitApiService {
   }
 
   /// Every book of a series and where each stands for this user (the series pop-up).
-  Future<Map<String, dynamic>> stacksSeriesBooks(String name, {String? author}) => _stacks(() async =>
-      await _boGet('/new-releases/series-books', {'name': name, if (author != null && author.isNotEmpty) 'author': author},
+  /// The ids are of a book in it, for sites that name the series differently.
+  Future<Map<String, dynamic>> stacksSeriesBooks(String name,
+          {String? author, List<String> hardcoverIds = const [], List<String> audibleAsins = const []}) =>
+      _stacks(() async => await _boGet(
+          '/new-releases/series-books',
+          {
+            'name': name,
+            if (author != null && author.isNotEmpty) 'author': author,
+            if (hardcoverIds.isNotEmpty) 'hardcoverIds': hardcoverIds.join(','),
+            if (audibleAsins.isNotEmpty) 'audibleAsins': audibleAsins.join(','),
+          },
           const Duration(seconds: 60)) as Map<String, dynamic>);
 
-  Future<Map<String, dynamic>> stacksRequestSeriesBooks(String name, String? author, List<String> keys) =>
+  Future<Map<String, dynamic>> stacksRequestSeriesBooks(String name, String? author, List<String> keys,
+          {List<String> hardcoverIds = const [], List<String> audibleAsins = const []}) =>
       _stacks(() async => await _boPost('/new-releases/series-books/request', {
             'name': name,
             if (author != null && author.isNotEmpty) 'author': author,
+            if (hardcoverIds.isNotEmpty) 'hardcoverIds': hardcoverIds,
+            if (audibleAsins.isNotEmpty) 'audibleAsins': audibleAsins,
             'keys': keys,
           }, const Duration(seconds: 60)) as Map<String, dynamic>);
 
@@ -81,11 +93,25 @@ extension StacksReleasesApi on BookOrbitApiService {
         return res['follow'] as Map<String, dynamic>?;
       });
 
-  Future<Map<String, dynamic>> stacksFollow(String kind, String name, {int? authorId, int? seriesId}) =>
+  Future<Map<String, dynamic>> stacksFollow(String kind, String name,
+          {int? authorId,
+          int? seriesId,
+          String? author,
+          bool autoRequest = false,
+          List<String> hardcoverIds = const [],
+          List<String> audibleAsins = const []}) =>
       _stacks(() async => await _boPost('/new-releases/follows', {
             'kind': kind,
             'name': name,
             if (authorId != null) 'authorId': authorId,
             if (seriesId != null) 'seriesId': seriesId,
+            if (author != null && author.isNotEmpty) 'author': author,
+            if (autoRequest) 'autoRequest': true,
+            if (hardcoverIds.isNotEmpty) 'hardcoverIds': hardcoverIds,
+            if (audibleAsins.isNotEmpty) 'audibleAsins': audibleAsins,
           }) as Map<String, dynamic>);
+
+  /// Whether the new books of one followed series are requested for this user.
+  Future<Map<String, dynamic>> stacksSetFollowAutoRequest(int followId, bool autoRequest) => _stacks(() async =>
+      await _boPut('/new-releases/follows/$followId', {'autoRequest': autoRequest}) as Map<String, dynamic>);
 }

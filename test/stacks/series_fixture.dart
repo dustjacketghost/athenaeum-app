@@ -43,25 +43,26 @@ class FakeSeriesClient implements SeriesBooksClient {
   Map<String, dynamic> data;
   bool allowedValue;
   bool canRequestValue;
-  int? followId;
+  SeriesFollow? followed;
+  final follows = <({SeriesTarget target, int? seriesId, bool autoRequest})>[];
   final requests = <List<String>>[];
   int loads = 0;
   bool failLoadsAfterRequest = false;
-  FakeSeriesClient(this.data, {this.allowedValue = true, this.canRequestValue = true, this.followId});
+  FakeSeriesClient(this.data, {this.allowedValue = true, this.canRequestValue = true, this.followed});
 
   @override
   Future<bool> allowed() async => allowedValue;
   @override
   Future<bool> canRequest() async => canRequestValue;
   @override
-  Future<SeriesBooksResult> load(String name, String? author) async {
+  Future<SeriesBooksResult> load(SeriesTarget target) async {
     loads++;
     if (failLoadsAfterRequest && requests.isNotEmpty) throw Exception('offline');
     return SeriesBooksResult.fromJson(data);
   }
 
   @override
-  Future<({List<String> requested, List<String> failed})> request(String name, String? author, List<String> keys) async {
+  Future<({List<String> requested, List<String> failed})> request(SeriesTarget target, List<String> keys) async {
     requests.add(keys);
     for (final b in data['books'] as List) {
       if (keys.contains(b['key'])) {
@@ -73,9 +74,16 @@ class FakeSeriesClient implements SeriesBooksClient {
   }
 
   @override
-  Future<int?> findFollow(String name) async => followId;
+  Future<SeriesFollow?> findFollow(String name) async => followed;
   @override
-  Future<int> follow(String name, int? seriesId) async => followId = 55;
+  Future<SeriesFollow> follow(SeriesTarget target, {int? seriesId, bool autoRequest = false}) async {
+    follows.add((target: target, seriesId: seriesId, autoRequest: autoRequest));
+    return followed = SeriesFollow(55, autoRequest: autoRequest);
+  }
+
   @override
-  Future<void> unfollow(int id) async => followId = null;
+  Future<SeriesFollow> setAutoRequest(int followId, bool autoRequest) async =>
+      followed = SeriesFollow(followId, autoRequest: autoRequest);
+  @override
+  Future<void> unfollow(int id) async => followed = null;
 }

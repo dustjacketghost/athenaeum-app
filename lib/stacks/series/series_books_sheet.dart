@@ -4,14 +4,14 @@ import '../../widgets/overlay_toast.dart';
 import '../releases/release_follow_button.dart' show releaseFollowsChanged;
 import '../site_icons.dart';
 import 'series_books.dart';
+import 'series_offer.dart';
 
-/// Opens the series pop-up: every book of [name], which ones are in the
+/// Opens the series pop-up: every book of the [target] series, which ones are in the
 /// library or requested, and Request buttons for the rest.
 Future<void> showSeriesBooksPopup(
   BuildContext context, {
   required SeriesBooksClient client,
-  required String name,
-  String? author,
+  required SeriesTarget target,
   ValueChanged<int>? onOpenBook,
   VoidCallback? onRequested,
   bool prompted = false,
@@ -29,8 +29,7 @@ Future<void> showSeriesBooksPopup(
       maxChildSize: 0.95,
       builder: (ctx, scroll) => SeriesBooksPopup(
         client: client,
-        name: name,
-        author: author,
+        target: target,
         prompted: prompted,
         initial: initial,
         scrollController: scroll,
@@ -42,23 +41,27 @@ Future<void> showSeriesBooksPopup(
 }
 
 /// After a request: looks the series up quietly and opens the pop-up only
-/// when some book of it is still missing, so a finished series never
-/// interrupts.
+/// when there is something to offer, so a finished series never interrupts.
+/// That is a book of it still missing, or, for its first book, following it.
+/// [onlyEarlier] passes over later books, for a list that has them already.
 Future<void> offerSeriesBooks(
   BuildContext context, {
   required SeriesBooksClient client,
-  required String name,
-  String? author,
+  required SeriesTarget target,
   ValueChanged<int>? onOpenBook,
   VoidCallback? onRequested,
+  bool onlyEarlier = false,
 }) async {
-  if (name.trim().isEmpty) return;
+  if (target.name.trim().isEmpty) return;
   try {
     if (!await client.allowed() || !await client.canRequest()) return;
-    final found = await client.load(name, author);
-    if (found.missing.isEmpty || !context.mounted) return;
+    final found = await client.load(target);
+    final place = placeInSeries(found.books, target);
+    final others = onlyEarlier ? place.earlier : [for (final b in found.missing) if (b.key != place.key) b];
+    final canFollow = place.first && found.books.isNotEmpty && !found.followed;
+    if ((others.isEmpty && !canFollow) || !context.mounted) return;
     await showSeriesBooksPopup(context,
-        client: client, name: name, author: author, onOpenBook: onOpenBook, onRequested: onRequested, prompted: true, initial: found);
+        client: client, target: target, onOpenBook: onOpenBook, onRequested: onRequested, prompted: true, initial: found);
   } catch (e) {
     debugPrint('[Stacks] series offer: $e');
   }
@@ -66,8 +69,7 @@ Future<void> offerSeriesBooks(
 
 class SeriesBooksPopup extends StatefulWidget {
   final SeriesBooksClient client;
-  final String name;
-  final String? author;
+  final SeriesTarget target;
   final bool prompted;
   final SeriesBooksResult? initial;
   final ScrollController? scrollController;
@@ -79,8 +81,7 @@ class SeriesBooksPopup extends StatefulWidget {
   const SeriesBooksPopup({
     super.key,
     required this.client,
-    required this.name,
-    this.author,
+    required this.target,
     this.prompted = false,
     this.initial,
     this.scrollController,
@@ -98,11 +99,11 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
   bool _failed = false;
   bool _canRequest = false;
   final Set<String> _busy = {};
-  int? _followId;
+  SeriesFollow? _follow;
   bool _followKnown = false;
   bool _followBusy = false;
 
-  String get _seriesName => _result?.seriesName.isNotEmpty == true ? _result!.seriesName : widget.name;
+  String get _seriesName => _result?.seriesName.isNotEmpty == true ? _result!.seriesName : widget.target.name;
 
   @override
   void initState() {
@@ -114,10 +115,10 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
 
   Future<void> _loadPermissions() async {
     final can = await widget.client.canRequest().catchError((_) => false);
-    int? follow;
+    SeriesFollow? follow;
     var known = false;
     try {
-      follow = await widget.client.findFollow(widget.name);
+      follow = await widget.client.findFollow(widget.target.name);
       known = true;
     } catch (e) {
       debugPrint('[Stacks] series follow: $e');
@@ -125,7 +126,7 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
     if (!mounted) return;
     setState(() {
       _canRequest = can;
-      _followId = follow;
+      _follow = follow;
       _followKnown = known;
     });
   }
@@ -140,7 +141,7 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
       _failed = false;
     });
     try {
-      final found = await widget.client.load(widget.name, widget.author);
+      final found = await widget.client.load(widget.target);
       if (!mounted || gen != _loadGen) return;
       setState(() => _result = found);
     } catch (e) {
@@ -158,7 +159,7 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
     if (keys.isEmpty || _busy.isNotEmpty) return;
     setState(() => _busy.addAll(keys));
     try {
-      final outcome = await widget.client.request(widget.name, widget.author, keys);
+      final outcome = await widget.client.request(widget.target, keys);
       // Told even when the pop-up was closed mid-request, so lists still refresh.
       if (outcome.requested.isNotEmpty) widget.onRequested?.call();
       if (!mounted) return;
@@ -185,19 +186,50 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
     }
   }
 
-  void _requestAll() => _request([for (final b in _result?.missing ?? const <SeriesBook>[]) b.key]);
 
   Future<void> _toggleFollow() async {
+    final follow = _follow;
+    await _changeFollow(() async {
+      if (follow == null) {
+        _follow = await _newFollow();
+        return 'Following $_seriesName';
+      }
+      await widget.client.unfollow(follow.id);
+      _follow = null;
+      return 'Stopped following $_seriesName';
+    });
+  }
+
+  /// Switching it on follows the series when it is not followed yet.
+  Future<void> _setAutoRequest(bool on) async {
+    final follow = _follow;
+    await _changeFollow(() async {
+      _follow = follow == null ? await _newFollow(autoRequest: on) : await widget.client.setAutoRequest(follow.id, on);
+      return on
+          ? 'New books in $_seriesName will be requested for you'
+          : 'New books in $_seriesName will no longer be requested for you';
+    });
+  }
+
+  Future<SeriesFollow> _newFollow({bool autoRequest = false}) {
+    final result = _result;
+    return widget.client.follow(
+      SeriesTarget(
+        name: _seriesName,
+        author: widget.target.author,
+        hardcoverIds: result?.hardcoverIds ?? const [],
+        audibleAsins: result?.audibleAsins ?? const [],
+      ),
+      seriesId: result?.seriesId,
+      autoRequest: autoRequest,
+    );
+  }
+
+  Future<void> _changeFollow(Future<String> Function() change) async {
     setState(() => _followBusy = true);
     try {
-      if (_followId != null) {
-        await widget.client.unfollow(_followId!);
-        _followId = null;
-        if (mounted) _toast('Stopped following $_seriesName');
-      } else {
-        _followId = await widget.client.follow(_seriesName, _result?.seriesId);
-        if (mounted) _toast('Following $_seriesName');
-      }
+      final done = await change();
+      if (mounted) _toast(done);
       releaseFollowsChanged.value++;
     } catch (e) {
       debugPrint('[Stacks] series follow toggle: $e');
@@ -218,7 +250,17 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
     final tt = Theme.of(context).textTheme;
     final result = _result;
     final books = result?.books ?? const <SeriesBook>[];
-    final missing = result?.missing ?? const <SeriesBook>[];
+    final place = placeInSeries(books, widget.target);
+    // The book just requested is left out: its other format may be missing on purpose.
+    final missing = [
+      for (final b in result?.missing ?? const <SeriesBook>[])
+        if (!(widget.prompted && b.key == place.key)) b,
+    ];
+    final showEarlier = _canRequest && place.earlier.isNotEmpty;
+    // Left out when the earlier books are all that is missing, since both buttons would ask for the same ones.
+    final showAll = _canRequest && missing.length > (showEarlier ? place.earlier.length : 0);
+    final following = _follow != null;
+    final allSeries = following && result?.autoRequestsAllSeries == true;
 
     Widget message(String text, {Widget? action}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 24),
@@ -285,7 +327,6 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
       if (result != null && result.formats.isNotEmpty)
         'Requests are for: ${formatList(result.formats.map(formatName))}',
       if (books.isNotEmpty && missing.isEmpty) 'You have every book in this series, or have requested it.',
-      if (result?.hasComingSoon == true) 'Follow the series to hear about new books as they are announced.',
     ];
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -323,40 +364,121 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
                 child: Text(note, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
               ),
             const SizedBox(height: 4),
-            Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.end, children: [
-              if (_followKnown)
+            if (_followKnown)
+              Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 OutlinedButton.icon(
                   key: const ValueKey('series-follow'),
                   onPressed: _followBusy ? null : _toggleFollow,
-                  style: _followId != null
+                  style: following
                       ? OutlinedButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
                           foregroundColor: cs.primary,
                           backgroundColor: cs.primary.withValues(alpha: 0.10),
                           side: BorderSide(color: cs.primary.withValues(alpha: 0.4)),
                         )
-                      : null,
-                  icon: Icon(_followId != null ? SiteIcons.bellRing : SiteIcons.bellPlus,
-                      size: 18),
-                  label: Text(_followId != null ? 'Following' : 'Follow'),
+                      : OutlinedButton.styleFrom(
+                          visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 14)),
+                  icon: Icon(following ? SiteIcons.bellRing : SiteIcons.bellPlus, size: 18),
+                  label: Text(following ? 'Following' : 'Follow'),
                 ),
-              if (_canRequest && missing.isNotEmpty)
-                FilledButton(
-                  key: const ValueKey('series-request-all'),
-                  onPressed: _busy.isNotEmpty ? null : _requestAll,
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (_busy.length > 1) ...[
-                      SizedBox(
-                          width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary)),
-                      const SizedBox(width: 8),
-                    ],
-                    Text('Request all missing (${missing.length})'),
-                  ]),
-                ),
-            ]),
+                if (_canRequest && result != null)
+                  AutoRequestSwitch(
+                    value: _follow?.autoRequest == true,
+                    allSeries: allSeries,
+                    label: 'Auto-request',
+                    onChanged: _followBusy ? null : _setAutoRequest,
+                  ),
+              ]),
+            if (showEarlier || showAll) ...[
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 4, children: [
+                if (showEarlier)
+                  FilledButton(
+                    key: const ValueKey('series-request-earlier'),
+                    style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+                    onPressed: _busy.isNotEmpty ? null : () => _request([for (final b in place.earlier) b.key]),
+                    child: Text('Request earlier books (${place.earlier.length})'),
+                  ),
+                if (showAll)
+                  _RequestAllButton(
+                    label: '${widget.prompted && place.first ? 'Request the rest' : 'Request all missing'} (${missing.length})',
+                    outlined: showEarlier,
+                    working: _busy.length > 1,
+                    onPressed: _busy.isNotEmpty ? null : () => _request([for (final b in missing) b.key]),
+                  ),
+              ]),
+            ],
           ]),
         ),
       ),
     ]);
+  }
+}
+
+class _RequestAllButton extends StatelessWidget {
+  final String label;
+  final bool outlined;
+  final bool working;
+  final VoidCallback? onPressed;
+  const _RequestAllButton({required this.label, required this.outlined, required this.working, this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final child = Row(mainAxisSize: MainAxisSize.min, children: [
+      if (working) ...[
+        const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+        const SizedBox(width: 8),
+      ],
+      Text(label),
+    ]);
+    const key = ValueKey('series-request-all');
+    return outlined
+        ? OutlinedButton(
+            key: key,
+            style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+            onPressed: onPressed,
+            child: child)
+        : FilledButton(
+            key: key, style: FilledButton.styleFrom(visualDensity: VisualDensity.compact), onPressed: onPressed, child: child);
+  }
+}
+
+/// Whether the new books of one series are requested as they are announced.
+/// Locked on while the New Releases setting covers every followed series.
+class AutoRequestSwitch extends StatelessWidget {
+  final bool value;
+  final bool allSeries;
+  final String? label;
+  final ValueChanged<bool>? onChanged;
+  const AutoRequestSwitch({super.key, required this.value, required this.allSeries, this.label, this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = label;
+    final change = allSeries ? null : onChanged;
+    final toggle = Switch(
+      value: allSeries || value,
+      onChanged: change,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    return Tooltip(
+      message: allSeries
+          ? 'Your New Releases setting already requests new books in every series you follow'
+          : 'Auto-request new books',
+      child: text == null
+          ? toggle
+          : MergeSemantics(
+              child: GestureDetector(
+                onTap: change == null ? null : () => change(!value),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  toggle,
+                  const SizedBox(width: 6),
+                  Flexible(child: Text(text, style: Theme.of(context).textTheme.bodyMedium)),
+                ]),
+              ),
+            ),
+    );
   }
 }
 
