@@ -56,7 +56,7 @@ class DashboardSource {
         load: api.stacksDashboardWidgets,
         names: api.stacksGreetingNames,
         saveGoal: api.stacksSaveReadingGoal,
-        coverUrl: (id) => api.getCoverUrl('$id', width: 300),
+        coverUrl: (id) => api.stacksEbookCoverUrl('$id'),
         headers: api.mediaHeaders,
         cacheScope: cacheScope,
         openBook: (context, id) => showBookDetailSheet(context, '$id'),

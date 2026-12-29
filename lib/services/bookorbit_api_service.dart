@@ -2906,6 +2906,14 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     return BookOrbitMediaProxy.instance.urlFor('/api/v1/books/$itemId/$kind?medium=$slot$t');
   }
 
+  /// A small ebook cover for a tall frame, whatever cover shape the app is set
+  /// to. The server sends the audiobook's cover when a book has no ebook cover.
+  String stacksEbookCoverUrl(String itemId) {
+    final cv = _coverVersions[_key(itemId)];
+    final t = cv == null ? '' : '&t=${Uri.encodeQueryComponent(cv)}';
+    return BookOrbitMediaProxy.instance.urlFor('/api/v1/books/$itemId/thumbnail?medium=ebook$t');
+  }
+
   @override
   Future<List<Map<String, dynamic>>?> ebookBookmarks(String itemId) async {
     try {

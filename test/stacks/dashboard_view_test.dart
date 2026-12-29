@@ -89,6 +89,15 @@ Map<String, dynamic> manyBooksReading(int count) {
 }
 
 void main() {
+  test('Home widgets ask for the ebook cover, whatever cover shape the app is set to', () {
+    final api = BookOrbitApiService(baseUrl: 'http://orbit.test', token: '');
+    expect(Uri.parse(api.getCoverUrl('7')).queryParameters['medium'], 'audio');
+    final url = Uri.parse(DashboardSource.of(api).coverUrl(7)!);
+    expect(url.path, endsWith('/api/v1/books/7/thumbnail'));
+    // Not strict, so a book with no ebook cover still gets its audiobook cover.
+    expect(url.queryParameters, {'medium': 'ebook'});
+  });
+
   testWidgets('the streak is a banner and the rest are tiles two to a row', (tester) async {
     final server = FakeServer();
     final prefs = await prefsShowing([
