@@ -1,25 +1,32 @@
 import 'package:flutter/material.dart';
 
-/// The font of the titles, the big numbers and the ATHENAEUM name: Marcellus,
-/// as on the website, made by scripts/stacks/make_title_font.py. It has one
-/// weight, so a bold title only looks larger, never heavier.
-const stacksTitleFont = 'AthenaeumTitles';
+import 'app_font.dart';
 
-const _title = TextStyle(fontFamily: stacksTitleFont);
+/// Marcellus, as on the website, made by scripts/stacks/make_title_font.py. It
+/// has one weight, so a bold title only looks larger, never heavier.
+const marcellusFont = 'AthenaeumTitles';
+
+/// The font of the titles, the big numbers and the ATHENAEUM name: Marcellus,
+/// or the app's own font when Settings > Appearance > Fonts says titles match.
+/// Null leaves a style in the font it already has.
+String? get stacksTitleFont => AppFontPrefs.titlesMatch.value ? AppFontPrefs.font.value.family : marcellusFont;
 
 /// Puts every large title in [stacksTitleFont]. titleMedium is left alone,
 /// since buttons and drop-down lists use it too; the titles in that size ask
 /// for [StacksTitleStyles.sectionTitle], and those in titleSmall for
 /// [StacksTitleStyles.cardTitle].
-const stacksTitleTextTheme = TextTheme(
-  displayLarge: _title,
-  displayMedium: _title,
-  displaySmall: _title,
-  headlineLarge: _title,
-  headlineMedium: _title,
-  headlineSmall: _title,
-  titleLarge: _title,
-);
+TextTheme get stacksTitleTextTheme {
+  final title = TextStyle(fontFamily: stacksTitleFont);
+  return TextTheme(
+    displayLarge: title,
+    displayMedium: title,
+    displaySmall: title,
+    headlineLarge: title,
+    headlineMedium: title,
+    headlineSmall: title,
+    titleLarge: title,
+  );
+}
 
 extension StacksTitleStyles on TextTheme {
   /// titleMedium for a title: of a card, a sheet or a section.

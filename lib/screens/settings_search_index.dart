@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../l10n/app_localizations.dart';
 import '../services/update_checker_service.dart';
 import '../services/wording.dart';
+import '../stacks/brand/app_font.dart';
 import '../stacks/brand/stacks_brand.dart';
 
 class SettingSearchEntry {
@@ -61,6 +62,7 @@ List<SettingSearchEntry> settingsSearchEntries(
     SettingSearchEntry('Appearance', l.sectionAppearance, l.showSubtitles, [l.showSubtitlesOnSubtitle, l.showSubtitlesOffSubtitle]),
     SettingSearchEntry('Appearance', l.sectionAppearance, l.rectangleBookCovers, [l.rectangleBookCoversOnSubtitle, l.rectangleBookCoversOffSubtitle]),
     SettingSearchEntry('Appearance', l.sectionAppearance, l.coverSize, [l.coverSizeSubtitle, l.coverSizeSmall, l.coverSizeMedium, l.coverSizeLarge]),
+    SettingSearchEntry('Appearance', l.sectionAppearance, 'Fonts', ['Font', 'Typeface', 'Title font', 'Marcellus', for (final font in AppFont.values) font.label]),
     SettingSearchEntry('Appearance', l.sectionAppearance, 'Book page layout', const ['Book details', 'New', 'Classic', 'Tabs']),
     if (!eink)
       SettingSearchEntry('Appearance', l.sectionAppearance, l.cardButtonFill, [l.cardButtonFillSubtitle, l.cardButtonFillClear, l.cardButtonFillSubtle, l.cardButtonFillSolid]),

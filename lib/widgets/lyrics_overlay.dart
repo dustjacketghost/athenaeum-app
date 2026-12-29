@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../services/audio_player_service.dart';
 import '../services/lyrics_service.dart';
 import '../services/transcript_line_store.dart';
+import '../stacks/brand/app_font.dart';
 
 /// Live transcript in place of the cover on the workspace player. The phone
 /// card gives the words more room than that, in CardWords.
@@ -74,6 +75,7 @@ class _LyricsOverlayState extends State<LyricsOverlay> {
       : Colors.white.withValues(alpha: 0.7);
 
   TextStyle _base(double size) => TextStyle(
+        fontFamily: AppFontPrefs.font.value.family,
         fontSize: size,
         height: 1.35,
         fontWeight: FontWeight.w600,

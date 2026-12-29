@@ -200,6 +200,7 @@ flutter:
   licenses:
     - scripts/stacks/icons/NOTICES.txt
     - scripts/stacks/title_font_license.txt
+    - scripts/stacks/ui_font_licenses.txt
   shaders:
     - shaders/page_curl.frag
     - shaders/page_ripple.frag
@@ -215,6 +216,105 @@ flutter:
     - family: AthenaeumTitles
       fonts:
         - asset: assets/fonts/athenaeum_titles.ttf
+    # The fonts of Settings > Appearance > Fonts (scripts/stacks/make_ui_fonts.py).
+    - family: AppAtkinson
+      fonts:
+        - asset: assets/fonts/ui/atkinson-400.ttf
+          weight: 400
+        - asset: assets/fonts/ui/atkinson-500.ttf
+          weight: 500
+        - asset: assets/fonts/ui/atkinson-600.ttf
+          weight: 600
+        - asset: assets/fonts/ui/atkinson-700.ttf
+          weight: 700
+    - family: AppGoogleSans
+      fonts:
+        - asset: assets/fonts/ui/google-sans-400.ttf
+          weight: 400
+        - asset: assets/fonts/ui/google-sans-500.ttf
+          weight: 500
+        - asset: assets/fonts/ui/google-sans-600.ttf
+          weight: 600
+        - asset: assets/fonts/ui/google-sans-700.ttf
+          weight: 700
+    - family: AppLexend
+      fonts:
+        - asset: assets/fonts/ui/lexend-400.ttf
+          weight: 400
+        - asset: assets/fonts/ui/lexend-500.ttf
+          weight: 500
+        - asset: assets/fonts/ui/lexend-600.ttf
+          weight: 600
+        - asset: assets/fonts/ui/lexend-700.ttf
+          weight: 700
+    - family: AppManrope
+      fonts:
+        - asset: assets/fonts/ui/manrope-400.ttf
+          weight: 400
+        - asset: assets/fonts/ui/manrope-500.ttf
+          weight: 500
+        - asset: assets/fonts/ui/manrope-600.ttf
+          weight: 600
+        - asset: assets/fonts/ui/manrope-700.ttf
+          weight: 700
+    - family: AppMontserrat
+      fonts:
+        - asset: assets/fonts/ui/montserrat-400.ttf
+          weight: 400
+        - asset: assets/fonts/ui/montserrat-500.ttf
+          weight: 500
+        - asset: assets/fonts/ui/montserrat-600.ttf
+          weight: 600
+        - asset: assets/fonts/ui/montserrat-700.ttf
+          weight: 700
+    - family: AppNunito
+      fonts:
+        - asset: assets/fonts/ui/nunito-400.ttf
+          weight: 400
+        - asset: assets/fonts/ui/nunito-500.ttf
+          weight: 500
+        - asset: assets/fonts/ui/nunito-600.ttf
+          weight: 600
+        - asset: assets/fonts/ui/nunito-700.ttf
+          weight: 700
+    - family: AppQuicksand
+      fonts:
+        - asset: assets/fonts/ui/quicksand-400.ttf
+          weight: 400
+        - asset: assets/fonts/ui/quicksand-500.ttf
+          weight: 500
+        - asset: assets/fonts/ui/quicksand-600.ttf
+          weight: 600
+        - asset: assets/fonts/ui/quicksand-700.ttf
+          weight: 700
+    - family: AppRaleway
+      fonts:
+        - asset: assets/fonts/ui/raleway-400.ttf
+          weight: 400
+        - asset: assets/fonts/ui/raleway-500.ttf
+          weight: 500
+        - asset: assets/fonts/ui/raleway-600.ttf
+          weight: 600
+        - asset: assets/fonts/ui/raleway-700.ttf
+          weight: 700
+    - family: AppUbuntu
+      fonts:
+        - asset: assets/fonts/ui/ubuntu-400.ttf
+          weight: 400
+        - asset: assets/fonts/ui/ubuntu-500.ttf
+          weight: 500
+        - asset: assets/fonts/ui/ubuntu-700.ttf
+          weight: 700
+    - family: AppSourceSerif
+      fonts:
+        - asset: assets/fonts/ui/source-serif-400.ttf
+          weight: 400
+        - asset: assets/fonts/ui/source-serif-500.ttf
+          weight: 500
+        - asset: assets/fonts/ui/source-serif-600.ttf
+          weight: 600
+        - asset: assets/fonts/ui/source-serif-700.ttf
+          weight: 700
 
 flutter_launcher_icons:
   android: true

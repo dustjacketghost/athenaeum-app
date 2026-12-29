@@ -109,6 +109,7 @@ import '../stacks/site_icons.dart';
 import '../stacks/taxonomy/taxonomy_widgets.dart' show TaxonomyDisplaySettingTile;
 import '../stacks/book_page/book_page_layout.dart' show BookPageLayoutSettingTile;
 import '../stacks/brand/title_font.dart';
+import '../stacks/fonts/fonts_screen.dart' show FontsSettingTile;
 import '../stacks/listening/recap_voice.dart' show RecapVoiceSettingGroup;
 import '../stacks/story/previously.dart' show PreviouslySettingGroup;
 import '../utils/haptics.dart';
@@ -3837,6 +3838,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       SettingsGroup(
         label: l.settingsGroupCoversAndText,
         children: [
+          const FontsSettingTile(),
           const BookPageLayoutSettingTile(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
