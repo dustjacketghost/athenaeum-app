@@ -36,7 +36,7 @@ Map<String, dynamic> _attempt({String? started, String? ended, String? outcome})
 class _Host extends StatefulWidget {
   final Map<String, dynamic> attempt;
   final Future<void> Function(Map<String, dynamic>) save;
-  final Future<void> Function()? delete;
+  final Future<void> Function(bool)? delete;
   final void Function(AttemptEditResult?) done;
   const _Host({required this.attempt, required this.save, this.delete, required this.done});
 
@@ -61,7 +61,7 @@ Future<void> _open(
   WidgetTester tester,
   Map<String, dynamic> attempt, {
   required Future<void> Function(Map<String, dynamic>) save,
-  Future<void> Function()? delete,
+  Future<void> Function(bool)? delete,
   required void Function(AttemptEditResult?) done,
 }) async {
   await tester.pumpWidget(MaterialApp(home: _Host(attempt: attempt, save: save, delete: delete, done: done)));
@@ -98,6 +98,16 @@ void main() {
     expect(attemptOutcomeLabel(null), 'In progress');
   });
 
+  test('the saved place belongs to the read in progress, else to the last one that ended', () {
+    final first = {'id': 7, 'startedOn': '2026-12-17', 'endedOn': '2026-12-26', 'outcome': 'completed'};
+    final again = {'id': 8, 'startedOn': '2026-12-27', 'endedOn': null, 'outcome': null};
+    final older = {'id': 9, 'startedOn': null, 'endedOn': null, 'outcome': 'completed'};
+    expect(attemptHoldsPlace([first, again], again), isTrue);
+    expect(attemptHoldsPlace([first, again], first), isFalse);
+    expect(attemptHoldsPlace([first, older], first), isTrue);
+    expect(attemptHoldsPlace([first, older], older), isFalse);
+  });
+
   test('an end before the start is refused', () {
     expect(attemptDatesProblem('2026-12-09', '2026-12-01'), isNotNull);
     expect(attemptDatesProblem('2026-12-09', '2026-12-09'), isNull);
@@ -128,6 +138,12 @@ void main() {
       expect(await s.api.stacksDeleteAttempt('12', 7), 'unread');
       expect(s.calls.first, 'DELETE /books/12/reading-attempts/7');
       expect(ReadStatusMemory.of('12'), 'unread');
+    });
+
+    test('a delete can take the sessions along', () async {
+      final s = _server({'DELETE /books/12/reading-attempts/7/with-sessions': null, 'GET /books/12': {}});
+      await s.api.stacksDeleteAttempt('12', 7, withSessions: true);
+      expect(s.calls.first, 'DELETE /books/12/reading-attempts/7/with-sessions');
     });
 
     test('a status the server cannot give is forgotten, not guessed', () async {
@@ -161,7 +177,7 @@ void main() {
       var deleted = 0;
       AttemptEditResult? result;
       await _open(tester, _attempt(ended: '2026-12-09', outcome: 'completed'),
-          save: (_) async {}, delete: () async => deleted++, done: (r) => result = r);
+          save: (_) async {}, delete: (_) async => deleted++, done: (r) => result = r);
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
       expect(find.text('Delete attempt 1?'), findsOneWidget);
@@ -175,6 +191,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(deleted, 1);
       expect(result, AttemptEditResult.deleted);
+    });
+
+    testWidgets('the sessions go too only when ticked', (tester) async {
+      final asked = <bool>[];
+      Future<void> run({required bool tick}) async {
+        await _open(tester, _attempt(started: '2026-12-27'),
+            save: (_) async {}, delete: (withSessions) async => asked.add(withSessions), done: (_) {});
+        await tester.tap(find.text('Delete'));
+        await tester.pumpAndSettle();
+        if (tick) {
+          await tester.tap(find.text('Delete its sessions too'));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.widgetWithText(TextButton, 'Delete').last);
+        await tester.pumpAndSettle();
+      }
+
+      await run(tick: false);
+      await run(tick: true);
+      expect(asked, [false, true]);
+    });
+
+    testWidgets('a finished read without sessions offers none', (tester) async {
+      await _open(tester, _attempt(ended: '2026-12-09', outcome: 'completed'),
+          save: (_) async {}, delete: (_) async {}, done: (_) {});
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete its sessions too'), findsNothing);
     });
 
     testWidgets('no bin without permission', (tester) async {
@@ -234,7 +278,7 @@ void main() {
 
     testWidgets('a failed delete stays open with a message', (tester) async {
       await _open(tester, _attempt(ended: '2026-12-09', outcome: 'completed'),
-          save: (_) async {}, delete: () async => throw Exception('down'), done: (_) {});
+          save: (_) async {}, delete: (_) async => throw Exception('down'), done: (_) {});
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, 'Delete').last);

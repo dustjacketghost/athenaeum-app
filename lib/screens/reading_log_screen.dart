@@ -9,6 +9,8 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
+import '../services/progress_sync_service.dart';
+import '../services/audio_player_service.dart';
 import '../services/book_stats_service.dart';
 import '../services/api_service.dart';
 import '../services/bookorbit_mapper.dart';
@@ -799,7 +801,17 @@ class _ReadingLogScreenState extends State<ReadingLogScreen> {
         title: AppLocalizations.of(context)!.readingLogAttempt(ordinal),
         attempt: attempt,
         save: (patch) async => status = await api.stacksUpdateAttempt(widget.itemId, id, patch),
-        delete: _mayDeleteAttempts ? () async => status = await api.stacksDeleteAttempt(widget.itemId, id) : null);
+        delete: _mayDeleteAttempts ? (withSessions) async {
+                final clearsPlace = withSessions && attemptHoldsPlace(_attempts, attempt);
+                // A player still on the book would put the place straight back.
+                final player = AudioPlayerService();
+                if (clearsPlace && player.currentItemId == widget.itemId) await player.stopWithoutSaving();
+                status = await api.stacksDeleteAttempt(widget.itemId, id, withSessions: withSessions);
+                if (!clearsPlace) return;
+                await ProgressSyncService().deleteLocal(widget.itemId);
+                await ProgressSyncService().dropPendingEbookProgress(widget.itemId);
+              }
+            : null);
     if (done == null) return;
     unawaited(lib.readsChanged(widget.itemId));
     if (!mounted) return;
