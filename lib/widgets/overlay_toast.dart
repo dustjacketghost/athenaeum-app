@@ -341,7 +341,7 @@ class OfferPill extends StatelessWidget {
             Flexible(
               child: Text(
                 message,
-                maxLines: 2,
+                maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: tt.bodyMedium?.copyWith(
                   color: cs.onSurface,

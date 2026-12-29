@@ -42,6 +42,7 @@ import 'android_auto_service.dart';
 import '../utils/server_url.dart';
 import '../utils/percent_escapes.dart';
 import '../stacks/filters/filter_rules.dart';
+import '../stacks/status/series_drop.dart';
 import '../stacks/timeline/timeline_models.dart';
 import 'year_review.dart';
 
