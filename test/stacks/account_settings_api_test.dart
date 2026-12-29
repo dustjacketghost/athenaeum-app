@@ -85,6 +85,21 @@ void main() {
     expect(s.calls.where((c) => c.startsWith('GET')), hasLength(1), reason: 'the language is kept for a while');
   });
 
+  test('a half number is sent only to a server that takes one', () async {
+    for (final (features, sent) in [(<String>[], 6), (['book-request-decimal-series'], 6.5)]) {
+      final s = _server({
+        'GET /app-info': {'version': '3.0.0', 'features': features},
+        'POST /book-requests': {'id': 1},
+        'POST /book-requests/pairs': {},
+      });
+      BookOrbitApiService.clearCaches();
+      await s.api.submitBookRequest({'title': 'Strange Dogs', 'seriesIndex': 6.5});
+      await s.api.submitBookRequestPair({'title': 'Strange Dogs', 'seriesIndex': 6.5});
+      final posts = s.calls.where((c) => c.startsWith('POST')).toList();
+      expect([for (final p in posts) jsonDecode(p.split(' ').skip(2).join(' '))['seriesIndex']], [sent, sent]);
+    }
+  });
+
   test('a request still goes out when the saved language cannot be read', () async {
     final s = _server({'POST /book-requests': {'id': 1}});
     await s.api.submitBookRequest({'title': 'Momo'});
