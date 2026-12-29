@@ -2043,7 +2043,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       case 'collection':
         return Icons.collections_bookmark_rounded;
       case 'series':
-        return Icons.auto_stories_rounded;
+        return Icons.collections_bookmark_rounded;
       case 'podcast':
         return Icons.podcasts_rounded;
       default:
@@ -2250,7 +2250,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       _SettingsSectionDestination('Sleep Timer', Icons.bedtime_outlined, l.sectionSleepTimer),
       if (AppPlatform.isWindows)
         _SettingsSectionDestination('Downloads & Storage', Icons.download_outlined, l.sectionDownloadsAndStorage),
-      _SettingsSectionDestination('Library', Icons.auto_stories_outlined, l.sectionLibrary),
+      _SettingsSectionDestination('Library', Icons.library_books_outlined, l.sectionLibrary),
       _SettingsSectionDestination('Issues & Support', Icons.support_agent_rounded, l.sectionIssuesAndSupport),
       _SettingsSectionDestination('Advanced', Icons.tune_rounded, l.sectionAdvanced),
     ];
@@ -2700,7 +2700,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                 // ── Library ──
                 SettingsSectionTile(
                   key: _keyFor('Library'),
-                  icon: Icons.auto_stories_outlined,
+                  icon: Icons.library_books_outlined,
                   title: l.sectionLibrary,
                   onTap: () => _openSection('Library'),
                 ),

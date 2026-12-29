@@ -1269,7 +1269,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                     border: Border.all(color: accent.withValues(alpha: 0.18)),
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.auto_stories_rounded, size: 14, color: accent),
+                    Icon(Icons.collections_bookmark_rounded, size: 14, color: accent),
                     const SizedBox(width: 6),
                     Text(
                       '${s['name'] as String? ?? ''}'

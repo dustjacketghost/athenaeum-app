@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../site_icons.dart';
 
 enum HomeMenuEntry {
-  library('library', 'Library', Icons.auto_stories_rounded),
+  library('library', 'Library', Icons.library_books_outlined),
   bookRequests('book-requests', 'Book Requests', SiteIcons.bookPlus),
   bookDock('book-dock', 'Book Dock', LucideIcons.packageOpen),
   timeline('timeline', 'Timeline', LucideIcons.calendarDays),

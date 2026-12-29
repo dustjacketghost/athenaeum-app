@@ -1669,7 +1669,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
               Wrap(spacing: 6, runSpacing: 4, children: [
                 if (year.isNotEmpty) _miniChip(cs, Icons.calendar_today_rounded, year),
                 if (publisher.isNotEmpty) _miniChip(cs, Icons.business_rounded, publisher),
-                if (series.isNotEmpty) _miniChip(cs, Icons.auto_stories_rounded, series),
+                if (series.isNotEmpty) _miniChip(cs, Icons.collections_bookmark_rounded, series),
               ]),
               if (desc.isNotEmpty) ...[
                 const SizedBox(height: 4),

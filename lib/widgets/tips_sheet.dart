@@ -173,7 +173,7 @@ void showTipsSheet(BuildContext context) {
               desc: w.tipsSheetQuickAddAbsorbingDesc,
             ),
             _tipCard(cs, tt,
-              icon: Icons.auto_stories_rounded,
+              icon: Icons.collections_bookmark_rounded,
               title: l.tipsSheetSeriesNavigationTitle,
               desc: l.tipsSheetSeriesNavigationDesc,
             ),
