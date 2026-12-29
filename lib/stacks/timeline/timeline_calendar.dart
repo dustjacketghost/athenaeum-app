@@ -31,7 +31,7 @@ class TimelineMonthBar extends StatelessWidget {
       monthTitle(month.month),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontFamily: stacksTitleFont, fontSize: 15, fontWeight: FontWeight.w700),
+      style: TextStyle(fontFamily: stacksTitleFont, fontSize: 15, fontWeight: FontWeight.w700),
     );
     final arrow = Icon(
       open ? Icons.expand_less_rounded : Icons.expand_more_rounded,

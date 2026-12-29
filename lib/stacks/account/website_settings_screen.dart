@@ -431,8 +431,8 @@ class _LanguageSheet extends StatelessWidget {
       builder: (context, scroll) => ListView(
         controller: scroll,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text('Request language', style: TextStyle(fontFamily: stacksTitleFont, fontSize: 18, fontWeight: FontWeight.w600)),
           ),
           row(null, 'Any language', hint: 'Take the language of the edition you pick'),

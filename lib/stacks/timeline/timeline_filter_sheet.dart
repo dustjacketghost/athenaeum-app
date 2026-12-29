@@ -55,7 +55,7 @@ class _FilterSheetState extends State<_FilterSheet> {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text('Filters', style: TextStyle(fontFamily: stacksTitleFont, fontSize: 18, fontWeight: FontWeight.w700)),
                 ),
                 // Keeps its height, so the sheet doesn't jump.

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../stacks/brand/app_font.dart';
+
 /// One day of listening for the stats charts.
 class ChartDay {
   final String label;
@@ -181,6 +183,7 @@ class _LinePainter extends CustomPainter {
         text: TextSpan(
           text: formatValue(maxVal),
           style: TextStyle(
+            fontFamily: AppFontPrefs.font.value.family,
             color: labelColor.withValues(alpha: 0.45),
             fontSize: 9,
             fontWeight: FontWeight.w600,
@@ -282,7 +285,7 @@ class StatsHeatmap extends StatelessWidget {
       var widest = 0.0;
       for (var d = 0; d < 7; d += 2) {
         final tp = TextPainter(
-          text: TextSpan(text: dayLabels[d], style: TextStyle(fontSize: size, height: 1.2)),
+          text: TextSpan(text: dayLabels[d], style: TextStyle(fontFamily: AppFontPrefs.font.value.family, fontSize: size, height: 1.2)),
           textDirection: TextDirection.ltr,
           textScaler: scaler,
         )..layout();
@@ -431,7 +434,7 @@ class _HeatmapPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: entry.value,
-          style: TextStyle(fontSize: monthSize, color: labelColor.withValues(alpha: 0.35)),
+          style: TextStyle(fontFamily: AppFontPrefs.font.value.family, fontSize: monthSize, color: labelColor.withValues(alpha: 0.35)),
         ),
         textDirection: TextDirection.ltr,
       )..layout();

@@ -277,7 +277,7 @@ class DashboardTile extends StatelessWidget {
       case MonthlyChallengeData d:
         final color = d.completed ? _doneGreen : null;
         List<Widget> full(BuildContext? sheet) => [
-              Text(d.title, style: const TextStyle(fontFamily: stacksTitleFont, fontSize: 15, fontWeight: FontWeight.w700)),
+              Text(d.title, style: TextStyle(fontFamily: stacksTitleFont, fontSize: 15, fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
               Text(d.description, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
               const SizedBox(height: 12),
@@ -752,7 +752,7 @@ class _StreakBanner extends StatelessWidget {
             const Icon(LucideIcons.flame, size: 22, color: _flameOrange),
             const SizedBox(width: 6),
             Text('${data.currentStreak}',
-                key: const Key('dashboard-streak-count'), style: const TextStyle(fontFamily: stacksTitleFont, fontSize: 30, height: 1, fontWeight: FontWeight.w700)),
+                key: const Key('dashboard-streak-count'), style: TextStyle(fontFamily: stacksTitleFont, fontSize: 30, height: 1, fontWeight: FontWeight.w700)),
             const SizedBox(width: 8),
             Flexible(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

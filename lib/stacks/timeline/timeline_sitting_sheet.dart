@@ -109,7 +109,7 @@ class _SittingSheet extends StatelessWidget {
                           book.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontFamily: stacksTitleFont, fontSize: 17, fontWeight: FontWeight.w700, height: 1.25),
+                          style: TextStyle(fontFamily: stacksTitleFont, fontSize: 17, fontWeight: FontWeight.w700, height: 1.25),
                         ),
                         const SizedBox(height: 3),
                         Text(

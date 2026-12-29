@@ -465,7 +465,7 @@ class _CawpileEditorState extends State<CawpileEditor> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (widget.heading case final heading?) ...[
-                Text(heading, style: const TextStyle(fontFamily: stacksTitleFont, fontSize: 17, fontWeight: FontWeight.w700)),
+                Text(heading, style: TextStyle(fontFamily: stacksTitleFont, fontSize: 17, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
               ],
               Row(
@@ -773,7 +773,7 @@ Future<void> showCawpileInfo(BuildContext context, String variant, String slot) 
     builder: (context) {
       final cs = Theme.of(context).colorScheme;
       return AlertDialog(
-        title: Text('What $name means', style: const TextStyle(fontFamily: stacksTitleFont, fontSize: 17, fontWeight: FontWeight.w700)),
+        title: Text('What $name means', style: TextStyle(fontFamily: stacksTitleFont, fontSize: 17, fontWeight: FontWeight.w700)),
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,

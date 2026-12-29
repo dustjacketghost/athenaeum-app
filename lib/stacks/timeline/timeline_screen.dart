@@ -467,7 +467,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
                   header: true,
                   child: Text(
                     monthTitle(month.month),
-                    style: const TextStyle(fontFamily: stacksTitleFont, fontSize: 15, fontWeight: FontWeight.w700),
+                    style: TextStyle(fontFamily: stacksTitleFont, fontSize: 15, fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
@@ -580,7 +580,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
               ? 'No days match'
               : 'Nothing here yet',
           textAlign: TextAlign.center,
-          style: const TextStyle(fontFamily: stacksTitleFont, fontSize: 16, fontWeight: FontWeight.w600),
+          style: TextStyle(fontFamily: stacksTitleFont, fontSize: 16, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 10),
         if (failed && timeline != null)

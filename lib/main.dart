@@ -85,6 +85,7 @@ import 'services/app_icon_service.dart';
 import 'stacks/story/previously.dart';
 import 'stacks/scene_skip/scene_skip.dart';
 import 'stacks/book_page/book_page_layout.dart';
+import 'stacks/brand/app_font.dart';
 import 'stacks/brand/title_font.dart';
 import 'stacks/rating/rating_default.dart';
 
@@ -413,6 +414,7 @@ void main(List<String> args) async {
     PlayerSettings.cardButtonFill = await PlayerSettings.getCardButtonFill();
     PlayerSettings.cardControlShapes = await PlayerSettings.getCardControlShapes();
     await BookPageLayoutPrefs.ensureLoaded();
+    await AppFontPrefs.ensureLoaded();
     await RatingDefaultPrefs.ensureLoaded();
     PlayerSettings.haptics = await PlayerSettings.getHaptics();
     await PlayerSettings.getCardBackground();
@@ -490,6 +492,7 @@ class AbsorbApp extends StatelessWidget {
         useColorEverywhereNotifier,
         einkModeNotifier,
         motionLevelNotifier,
+        AppFontPrefs.changes,
       ]),
       builder: (context, _) {
         final isEink = einkModeNotifier.value;
@@ -707,6 +710,7 @@ class AbsorbApp extends StatelessWidget {
               theme: ThemeData(
                 useMaterial3: true,
                 colorScheme: lightScheme,
+                fontFamily: AppFontPrefs.font.value.family,
                 fontFamilyFallback: cjkFallback,
                 textTheme: stacksTitleTextTheme,
                 scaffoldBackgroundColor: lightScheme.surface,
@@ -796,6 +800,7 @@ class AbsorbApp extends StatelessWidget {
               darkTheme: ThemeData(
                 useMaterial3: true,
                 colorScheme: darkScheme,
+                fontFamily: AppFontPrefs.font.value.family,
                 fontFamilyFallback: cjkFallback,
                 textTheme: stacksTitleTextTheme,
                 scaffoldBackgroundColor: darkScheme.surface,
