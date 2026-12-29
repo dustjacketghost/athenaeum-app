@@ -150,7 +150,9 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   website's small dark pill at the bottom left of their library cover: a star
   in the website's color for that rating and the rating on your scale (out of
   10 or 5). It sits above the Finished / Saved banner and updates as soon as
-  you rate a book (`lib/stacks/rating/cover_rating_pill.dart`).
+  you rate a book (`lib/stacks/rating/cover_rating_pill.dart`). With CAWPILE
+  ratings on, a scored book shows its exact score, such as 8.3, instead of the
+  rounded 8 (2026-12-29, needs website #318).
 - **Typed ratings out of 10** (2026-12-10). On the 10-point scale the rating
   sheet has a number field instead of stars, like the website: 1 to 10 in
   steps of 0.5 (`parseTenPointRating` in `lib/stacks/rating/personal_rating.dart`
@@ -474,6 +476,12 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   website. Half numbers are rounded down for a server without
   `book-request-decimal-series`, which would refuse them (`_requestBody` in
   `lib/services/stacks_requests_api.dart`).
+- **Couldn't Check and Check again on book requests** (2026-12-29). A request
+  with no release date says Couldn't Check when a book site refused or didn't
+  answer. The button beside the status asks the sites again, and holding it or
+  opening the request lists what each one said
+  (`lib/stacks/requests/release_check.dart`). Shows only when the server sends
+  `releaseCheck` with a request (website #317).
 
 ## Installing on a phone
 

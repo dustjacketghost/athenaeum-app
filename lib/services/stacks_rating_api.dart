@@ -22,10 +22,18 @@ extension StacksRatingApi on BookOrbitApiService {
   }
 
   /// Like [stacksRatingScale], but null when the server can't be reached.
-  Future<String?> stacksRatingScaleOrNull() async {
+  Future<String?> stacksRatingScaleOrNull() async => (await stacksRatingSettingsOrNull())?.scale;
+
+  /// The rating scale and the CAWPILE switch, or null when the server can't
+  /// be reached.
+  Future<({String scale, bool cawpile})?> stacksRatingSettingsOrNull() async {
     try {
       final me = await _boGet('/auth/me') as Map<String, dynamic>;
-      return (me['settings'] as Map?)?['ratingScale'] == 'ten' ? 'ten' : 'five';
+      final settings = me['settings'] as Map?;
+      return (
+        scale: settings?['ratingScale'] == 'ten' ? 'ten' : 'five',
+        cawpile: settings?['cawpileRatings'] == true,
+      );
     } catch (e) {
       debugPrint('[Stacks] rating scale: $e');
       return null;

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import '../../widgets/overlay_toast.dart';
 import '../brand/title_font.dart';
+import '../rating/cover_rating_pill.dart';
 import '../rating/rating_default.dart';
 import 'request_languages.dart';
 
@@ -187,6 +188,7 @@ class _WebsiteSettingsScreenState extends State<WebsiteSettingsScreen> {
     });
     try {
       await _track(_client.save({key: value}));
+      if (key == 'cawpileRatings') RatingMemory.rememberCawpile(value == true);
     } catch (e) {
       debugPrint('[Stacks] saving $key: $e');
       if (!mounted) return;

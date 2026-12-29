@@ -1,4 +1,5 @@
 import 'package:absorb/services/book_requests.dart';
+import 'package:absorb/stacks/requests/release_check.dart';
 import 'package:absorb/stacks/requests/stacks_request_row.dart';
 import 'package:absorb/stacks/site_icons.dart';
 import 'package:flutter/material.dart';
@@ -26,7 +27,7 @@ BookRequest req(int id, {String kind = 'ebook', String status = 'approved', int?
 
 Widget host(Widget child) => MaterialApp(home: Scaffold(body: child));
 
-StacksRequestRow row(List<BookRequest> halves, {bool editable = true, void Function(BookRequest, String?)? onTrack}) =>
+StacksRequestRow row(List<BookRequest> halves, {bool editable = true, void Function(BookRequest, String?)? onTrack, void Function(BookRequest)? onCheck}) =>
     StacksRequestRow(
       halves: halves,
       cover: (r, w, h) => SizedBox(width: w, height: h),
@@ -38,6 +39,7 @@ StacksRequestRow row(List<BookRequest> halves, {bool editable = true, void Funct
       outcome: (r) => r.status == 'available' ? 'Added to Books' : r.status,
       canTrack: (_) => editable,
       onTrack: onTrack ?? (_, __) {},
+      onCheckRelease: onCheck ?? (_) {},
       onOpen: (_) {},
       busy: const {},
       step: (_) => null,
@@ -116,5 +118,55 @@ void main() {
     await tester.pumpWidget(host(row([req(1, tracking: 'grabbed')], editable: false)));
     expect(find.text('Grabbed'), findsOneWidget);
     expect(find.byIcon(SiteIcons.chevronDown), findsNothing);
+  });
+
+  BookRequest checked(List<Map<String, Object?>> sites, {String? released}) => BookRequest({
+        ...req(1, tracking: 'check_failed', auto: true, released: released).raw,
+        'releaseCheck': {'checkedAt': '2026-12-29T12:00:00Z', 'sites': sites},
+      });
+  final refused = {
+    'provider': 'amazon',
+    'label': 'Amazon',
+    'result': 'failed',
+    'outcome': 'failed',
+    'problem': {'reason': 'refused', 'httpStatus': 503},
+  };
+
+  testWidgets("a request that couldn't be checked says so and can be checked again", (tester) async {
+    BookRequest? asked;
+    await tester.pumpWidget(host(row([checked([refused])], onCheck: (r) => asked = r)));
+    expect(find.text("Couldn't Check"), findsOneWidget);
+    await tester.tap(find.byIcon(SiteIcons.refreshCw));
+    expect(asked?.id, 1);
+  });
+
+  testWidgets('no check button with a date, without permission, or on an older server', (tester) async {
+    for (final widget in [
+      row([checked(const [], released: '2026-08-04')]),
+      row([checked([refused])], editable: false),
+      row([req(1, tracking: 'format_not_available', auto: true)]),
+    ]) {
+      await tester.pumpWidget(host(widget));
+      expect(find.byIcon(SiteIcons.refreshCw), findsNothing);
+    }
+  });
+
+  test('sums a check up in one line', () {
+    final found = {'provider': 'itunes', 'label': 'Apple Books', 'result': 'found', 'date': '2026-08-04'};
+    final missing = {'provider': 'google', 'label': 'Google Books', 'result': 'not_found'};
+    expect(checked([refused, found], released: '2026-08-04').releaseCheckMessage, 'Release date: Aug 4, 2026');
+    expect(checked([refused, missing]).releaseCheckMessage, 'Amazon: refused (503)');
+    expect(checked([missing]).releaseCheckMessage, 'No site lists this format');
+    expect(checked(const []).releaseCheckMessage, 'No book sites are on');
+  });
+
+  testWidgets('lists what each site said', (tester) async {
+    await tester.pumpWidget(host(ReleaseCheckAnswers(
+        request: checked([
+      refused,
+      {'provider': 'google', 'label': 'Google Books', 'result': 'no_date'},
+    ]))));
+    expect(find.text('Amazon: refused (503)'), findsOneWidget);
+    expect(find.text('Google Books: no date'), findsOneWidget);
   });
 }

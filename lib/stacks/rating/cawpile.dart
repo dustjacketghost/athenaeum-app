@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../services/api_service.dart';
+import 'cover_rating_pill.dart';
 import 'personal_rating.dart';
 import 'personal_rating_card.dart';
 
@@ -202,6 +203,7 @@ class CawpileController extends ChangeNotifier {
   Future<void> _load() async {
     try {
       enabled = await client.enabled();
+      RatingMemory.rememberCawpile(enabled);
       if (enabled) _apply(await client.book(bookId));
       loaded = true;
     } catch (e) {
@@ -242,8 +244,10 @@ class CawpileController extends ChangeNotifier {
     if (busy != null || locked) return false;
     busy = action;
     _notify();
+    final account = RatingMemory.accountSource();
     try {
       final book = await call();
+      RatingMemory.rememberScore('$bookId', CawpileRating.fromJson(book['cawpile'])?.score, account: account);
       if (_disposed) return true;
       _apply(book);
       final stars = book['ratingExact'] ?? book['rating'];

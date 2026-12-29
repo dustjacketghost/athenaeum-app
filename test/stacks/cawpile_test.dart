@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:absorb/services/api_service.dart';
 import 'package:absorb/stacks/rating/cawpile.dart';
 import 'package:absorb/stacks/rating/cawpile_widgets.dart';
+import 'package:absorb/stacks/rating/cover_rating_pill.dart';
 import 'package:absorb/stacks/rating/my_rating_display.dart';
 import 'package:absorb/stacks/rating/personal_rating.dart';
 import 'package:absorb/stacks/rating/personal_rating_card.dart';
@@ -451,6 +452,20 @@ void main() {
       bo.dispose();
       other.dispose();
     });
+  });
+
+  test('library covers follow a score saved or removed here', () async {
+    RatingMemory.reset();
+    addTearDown(RatingMemory.reset);
+    final fake = FakeCawpile(FakeRating('ten'));
+    final (_, cawpile) = await controllers(fake);
+    if (!cawpile.loaded) await cawpile.load();
+    expect(RatingMemory.cawpile.value, isTrue);
+
+    await cawpile.save('fiction', sample);
+    expect(RatingMemory.shownScore('7', null), 6.3);
+    await cawpile.remove();
+    expect(RatingMemory.shownScore('7', 6.3), isNull);
   });
 
   group('api', () {

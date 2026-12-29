@@ -18,9 +18,9 @@ Widget host(Widget child) => MaterialApp(
       home: Scaffold(body: Center(child: child)),
     );
 
-Map<String, dynamic> book(String id, double? rating) => {
+Map<String, dynamic> book(String id, double? rating, [double? cawpile]) => {
       'id': id,
-      'bookOrbit': {'rating': rating},
+      'bookOrbit': {'rating': rating, 'cawpileScore': ?cawpile},
       'media': {
         'metadata': {'title': 'Dune', 'authorName': 'Frank Herbert'},
       },
@@ -109,6 +109,36 @@ void main() {
     expect((item['bookOrbit'] as Map)['rating'], 4.25);
   });
 
+  test('library items keep the CAWPILE score, from a list or the book itself', () {
+    Object? score(Map<String, dynamic> item) => (item['bookOrbit'] as Map)['cawpileScore'];
+    expect(score(BookOrbitMapper.item(card: {'id': 7, 'title': 'Dune', 'rating': 4, 'cawpileScore': 8.3, 'files': []})), 8.3);
+    final detail = {'id': 7, 'title': 'Dune', 'rating': 4, 'cawpile': {'score': 8.3}, 'files': []};
+    expect(score(BookOrbitMapper.item(detail: detail)), 8.3);
+    final card = {'id': 7, 'title': 'Dune', 'rating': 4, 'files': []};
+    expect(score(BookOrbitMapper.item(card: card)), isNull);
+    expect(score(BookOrbitMapper.item(card: card, detail: detail)), isNull, reason: 'the list is newer');
+  });
+
+  test('a CAWPILE score saved on the phone wins until a list shows it', () {
+    RatingMemory.rememberCawpile(true);
+    RatingMemory.rememberScore('1', 6.6);
+    expect(coverCawpileScore(book('1', 4, 8.3)), 6.6);
+    expect(coverCawpileScore(book('1', 3.5, 6.6)), 6.6);
+    expect(coverCawpileScore(book('1', 4, 8.3)), 8.3);
+    RatingMemory.rememberScore('1', null);
+    expect(coverCawpileScore(book('1', 4, 8.3)), isNull);
+  });
+
+  test('the CAWPILE switch loads with the scale', () async {
+    final api = BookOrbitApiService(
+      baseUrl: 'http://orbit.test',
+      token: '',
+      httpClient: MockClient((req) async => http.Response('{"settings":{"cawpileRatings":true}}', 200)),
+    );
+    await RatingMemory.loadScale(() => api);
+    expect(RatingMemory.cawpile.value, isTrue);
+  });
+
   test('the scale loads from the server', () async {
     final api = BookOrbitApiService(
       baseUrl: 'http://orbit.test',
@@ -150,6 +180,28 @@ void main() {
     RatingMemory.remember('1', null);
     await tester.pump();
     expect(find.byKey(const ValueKey('cover-rating-pill')), findsNothing);
+  });
+
+  testWidgets('the pill shows the exact CAWPILE score while CAWPILE is on', (tester) async {
+    RatingMemory.rememberScale(RatingScale.tenPoint);
+    await tester.pumpWidget(host(CoverRatingPill(item: book('1', 4, 8.3))));
+    expect(find.text('8'), findsOneWidget);
+
+    RatingMemory.rememberCawpile(true);
+    await tester.pump();
+    expect(find.text('8.3'), findsOneWidget);
+    expect(find.bySemanticsLabel('My rating: 8.3/10'), findsOneWidget);
+
+    RatingMemory.rememberScale(RatingScale.five);
+    await tester.pump();
+    expect(find.text('8.3'), findsOneWidget);
+  });
+
+  testWidgets('a book without CAWPILE scores keeps its stars while CAWPILE is on', (tester) async {
+    RatingMemory.rememberScale(RatingScale.tenPoint);
+    RatingMemory.rememberCawpile(true);
+    await tester.pumpWidget(host(CoverRatingPill(item: book('1', 4.25))));
+    expect(find.text('8.5'), findsOneWidget);
   });
 
   testWidgets('library grid covers show the pill at the bottom left', (tester) async {
