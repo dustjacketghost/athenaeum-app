@@ -18,6 +18,16 @@ extension StacksRequestFields on BookRequest {
     final value = raw['publishedDate'];
     return value is String ? DateTime.tryParse(value) : null;
   }
+
+  /// "The Expanse #6.5", the name alone without a number, or null for a
+  /// standalone book.
+  String? get seriesLine {
+    final name = seriesName;
+    if (name == null) return null;
+    final index = seriesIndex;
+    if (index == null) return name;
+    return '$name #${index == index.truncate() ? index.truncate() : index}';
+  }
 }
 
 const stacksTrackingStatuses = ['format_not_available', 'not_yet_released', 'missing', 'grabbed'];
@@ -152,6 +162,11 @@ class StacksRequestRow extends StatelessWidget {
                 Text(first.title,
                     maxLines: 2, overflow: TextOverflow.ellipsis, style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
+                if (first.seriesLine case final series?)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 1),
+                    child: Text(series, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+                  ),
                 Row(children: [
                   if (first.authors.isNotEmpty) ...[
                     Flexible(child: Text(first.authors.join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: muted)),

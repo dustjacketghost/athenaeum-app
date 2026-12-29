@@ -429,7 +429,7 @@ Map<String, dynamic> bookRequestPayload(
       for (final a in work.authors.take(50)) _clip(a, 255)!,
     ],
     if (_clip(series?.name, 500) != null) 'seriesName': _clip(series?.name, 500),
-    if (index != null && index >= 0) 'seriesIndex': index.truncate(),
+    if (index != null && index >= 0) 'seriesIndex': index,
     if (work.isbn != null) 'isbn13': work.isbn,
     if (year != null && year >= 0 && year <= 9999) 'publishedYear': year,
     if (_clip(best.provider, 50) != null) 'providerKey': _clip(best.provider, 50),
@@ -512,7 +512,7 @@ Map<String, dynamic>? audibleBookRequestPayload(
       for (final a in authors.take(50)) ?_clip(a, 255),
     ],
     'seriesName': ?_clip(seriesName, 500),
-    if (index != null && index >= 0) 'seriesIndex': index.truncate(),
+    if (index != null && index >= 0) 'seriesIndex': index,
     if (year != null && year >= 0 && year <= 9999) 'publishedYear': year,
     if (cover != null && cover.startsWith('http')) 'coverUrl': cover,
     if (asin != null) ...{

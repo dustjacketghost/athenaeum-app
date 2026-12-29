@@ -3,6 +3,17 @@ part of 'api_service.dart';
 /// Dawson's Stacks: the fork's book request extras (tracking status, whether
 /// automatic downloads are on).
 extension StacksRequestsApi on BookOrbitApiService {
+  /// What a request sends: the account's language when it names none, and a
+  /// whole series number for a server older than `book-request-decimal-series`,
+  /// which refuses book 6.5.
+  Future<Map<String, dynamic>> _requestBody(Map<String, dynamic> request) async {
+    final body = await _withRequestLanguage(request);
+    final index = body['seriesIndex'];
+    if (index is! num || index == index.truncate()) return body;
+    final features = await _features();
+    return features.contains('book-request-decimal-series') ? body : {...body, 'seriesIndex': index.truncate()};
+  }
+
   /// Whether the server grabs releases by itself. Unknown reads as off.
   Future<bool> stacksAutomaticDownloads() async {
     try {

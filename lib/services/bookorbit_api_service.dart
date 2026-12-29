@@ -4176,7 +4176,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   @override
   Future<BookRequestSubmitResult> submitBookRequest(Map<String, dynamic> body) async {
     try {
-      return BookRequestSubmitResult.fromJson(await _boPost('/book-requests', await _withRequestLanguage(body)));
+      return BookRequestSubmitResult.fromJson(await _boPost('/book-requests', await _requestBody(body)));
     } on _BoHttpError catch (e) {
       debugPrint('[BookOrbit] book request refused: ${e.status} ${e.message}');
       return BookRequestSubmitResult(error: e.serverMessage);
@@ -4274,7 +4274,7 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
   @override
   Future<BookRequestPairResult> submitBookRequestPair(Map<String, dynamic> body) async {
     try {
-      final res = await _boPost('/book-requests/pairs', await _withRequestLanguage(body));
+      final res = await _boPost('/book-requests/pairs', await _requestBody(body));
       if (res is! Map) return const BookRequestPairResult();
       return BookRequestPairResult(
         ebook: BookRequestSubmitResult.fromJson(res['ebook']),

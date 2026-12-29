@@ -1710,11 +1710,7 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
                   Text(value, style: tt.bodyMedium),
                 ]),
               );
-        final series = r.seriesName == null
-            ? null
-            : r.seriesIndex == null
-                ? r.seriesName
-                : '${r.seriesName} #${r.seriesIndex}';
+        final series = r.seriesLine;
         return DraggableScrollableSheet(
           expand: false,
           initialChildSize: 0.7,

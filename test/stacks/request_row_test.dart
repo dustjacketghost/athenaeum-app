@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 BookRequest req(int id, {String kind = 'ebook', String status = 'approved', int? companion, String? tracking, bool auto = false,
-        String? released, int userId = 1, String? narrator}) =>
+        String? released, int userId = 1, String? narrator, String? series, num? number}) =>
     BookRequest({
       'id': id,
       'userId': userId,
@@ -19,6 +19,8 @@ BookRequest req(int id, {String kind = 'ebook', String status = 'approved', int?
       'trackingStatusAuto': auto,
       'publishedDate': released,
       'narrator': narrator,
+      'seriesName': series,
+      'seriesIndex': number,
       'createdAt': '2026-12-01T10:00:00Z',
     });
 
@@ -56,6 +58,19 @@ void main() {
     expect(find.byIcon(LucideIcons.mic), findsOneWidget);
     await tester.pumpWidget(host(row([req(2, kind: 'audiobook')])));
     expect(find.byIcon(LucideIcons.mic), findsNothing);
+  });
+
+  testWidgets('names the series and number under the title, and nothing for a standalone book', (tester) async {
+    await tester.pumpWidget(host(row([req(1, series: 'The Expanse', number: 6.5), req(2, kind: 'audiobook', series: 'The Expanse', number: 6.5)])));
+    expect(find.text('The Expanse #6.5'), findsOneWidget);
+    await tester.pumpWidget(host(row([req(1)])));
+    expect(find.textContaining('#'), findsNothing);
+  });
+
+  test('writes whole numbers plainly and leaves out an unknown one', () {
+    expect(req(1, series: 'The Expanse', number: 9.0).seriesLine, 'The Expanse #9');
+    expect(req(1, series: 'The Expanse').seriesLine, 'The Expanse');
+    expect(req(1).seriesLine, isNull);
   });
 
   test('shows the tracking status only while a request is waiting', () {
