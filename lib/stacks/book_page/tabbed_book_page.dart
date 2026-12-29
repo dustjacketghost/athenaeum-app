@@ -382,7 +382,7 @@ class SeriesLinks extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 5),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.auto_stories_rounded, size: 15, color: accent),
+                Icon(Icons.collections_bookmark_rounded, size: 15, color: accent),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(

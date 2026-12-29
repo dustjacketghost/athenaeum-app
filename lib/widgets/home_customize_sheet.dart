@@ -57,7 +57,7 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
 
   static const _sectionIcons = {
     'continue-listening': Icons.play_circle_outline_rounded,
-    'continue-series': Icons.auto_stories_rounded,
+    'continue-series': Icons.collections_bookmark_rounded,
     'recently-added': Icons.new_releases_outlined,
     'listen-again': Icons.replay_rounded,
     'discover': Icons.explore_outlined,

@@ -229,7 +229,7 @@ class SeriesResultCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Center(
-                    child: Icon(Icons.auto_stories_rounded,
+                    child: Icon(Icons.collections_bookmark_rounded,
                         size: 22, color: cs.onSecondaryContainer.withValues(alpha: 0.7)),
                   ),
                 ),

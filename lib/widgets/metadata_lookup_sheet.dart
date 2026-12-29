@@ -673,7 +673,7 @@ class _MetadataLookupSheetState extends State<MetadataLookupSheet>
               Wrap(spacing: 6, runSpacing: 4, children: [
                 if (year.isNotEmpty) _miniChip(Icons.calendar_today_rounded, year, cs),
                 if (publisher.isNotEmpty) _miniChip(Icons.business_rounded, publisher, cs),
-                if (series.isNotEmpty) _miniChip(Icons.auto_stories_rounded, series, cs),
+                if (series.isNotEmpty) _miniChip(Icons.collections_bookmark_rounded, series, cs),
               ]),
               if (desc.isNotEmpty) ...[
                 const SizedBox(height: 4),

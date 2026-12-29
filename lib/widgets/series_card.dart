@@ -211,7 +211,7 @@ class _StackedCovers extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.auto_stories_rounded, size: 9, color: cs.onPrimaryContainer),
+                          Icon(Icons.collections_bookmark_rounded, size: 9, color: cs.onPrimaryContainer),
                           const SizedBox(width: 2),
                           Text(booksFinished > 0 && booksFinished < numBooks
                               ? '$booksFinished/$numBooks'
@@ -247,7 +247,7 @@ class _StackedCovers extends StatelessWidget {
     return Container(
       color: cs.surfaceContainerHighest,
       child: Center(
-        child: Icon(Icons.auto_stories_rounded,
+        child: Icon(Icons.collections_bookmark_rounded,
             size: 24, color: cs.onSurfaceVariant.withValues(alpha: 0.3)),
       ),
     );

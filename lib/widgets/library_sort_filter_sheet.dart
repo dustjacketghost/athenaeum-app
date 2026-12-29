@@ -391,7 +391,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Row(children: [
-                Icon(Icons.auto_stories_rounded, size: 20,
+                Icon(Icons.collections_bookmark_rounded, size: 20,
                   color: _collapseSeries ? cs.primary : cs.onSurfaceVariant),
                 const SizedBox(width: 12),
                 Expanded(
@@ -881,7 +881,7 @@ class _SortFilterSheetState extends State<SortFilterSheet> with SingleTickerProv
     ];
     return [
       SheetOption(
-        icon: Icons.auto_stories_rounded,
+        icon: Icons.collections_bookmark_rounded,
         label: l.libraryTabSeries,
         selected: widget.currentFilter == LibraryFilter.series,
         selectedColor: cs.primary,
