@@ -2702,7 +2702,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           );
         }
         if (!lib.isOffline && !lib.isPodcastLibrary && (auth.isAdmin || auth.isBookOrbit)) {
-          add(Icons.collections_bookmark_rounded, l.addToCollection, () => CollectionPickerSheet.show(context, widget.itemId));
+          add(Icons.create_new_folder_outlined, l.addToCollection, () => CollectionPickerSheet.show(context, widget.itemId));
         }
         // Sending pushes the file elsewhere, which needs the server's own file
         // entry (with ino) - the cache-synthesized fallback can't serve it.

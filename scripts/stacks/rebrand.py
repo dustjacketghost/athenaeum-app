@@ -14,7 +14,8 @@ English text (lib/l10n/app_en.arb):
   text says "BookOrbit" or "Audiobookshelf" (SERVER_NAME);
 - "E-book" becomes "Ebook", the spelling the rest of the app uses.
 
-Some Dart, Kotlin and Android resource literals are swapped too (SOURCE_EDITS).
+Some Dart, Kotlin and Android resource literals are swapped too (SOURCE_EDITS),
+and every loading ring becomes the website's orbit spinner (orbit_spinners).
 Left as Absorb on purpose: the absorb:// sign-in address (servers are set up
 with it), the User-Agent and Android Auto's, Absorb's internal ids and package
 names, the watch link, and the "Built on Absorb" credit in Settings.
@@ -252,7 +253,32 @@ def rebrand_source():
         file.write_text(text.replace(old, new), encoding="utf-8")
 
 
+SPINNER = Path("lib/stacks/brand/orbit_spinner.dart")
+RING = re.compile(r"\bCircularProgressIndicator\(")
+MATERIAL = "import 'package:flutter/material.dart';\n"
+
+
+def orbit_spinners():
+    """Every loading ring in the app becomes the orbit spinner, new Absorb screens
+    included. OrbitSpinner itself keeps the ring where it shows progress."""
+    changed = 0
+    for file in sorted(Path("lib").rglob("*.dart")):
+        if file == SPINNER:
+            continue
+        text = file.read_text(encoding="utf-8")
+        text, rings = RING.subn("OrbitSpinner(", text)
+        if not rings:
+            continue
+        if MATERIAL not in text:
+            raise SystemExit(f"rebrand: cannot add the spinner's import to {file}")
+        text = text.replace(MATERIAL, MATERIAL + "import 'package:absorb/stacks/brand/orbit_spinner.dart';\n", 1)
+        file.write_text(text, encoding="utf-8")
+        changed += rings
+    return changed
+
+
 if __name__ == "__main__":
     count = rebrand_arb()
     rebrand_source()
-    print(f"rebrand: rebranded {count} English strings and {len(SOURCE_EDITS)} source texts")
+    spinners = orbit_spinners()
+    print(f"rebrand: rebranded {count} English strings, {len(SOURCE_EDITS)} source texts and {spinners} spinners")

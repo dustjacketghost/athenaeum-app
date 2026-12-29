@@ -87,7 +87,7 @@ void main() {
     await tester.pumpWidget(host(ReadStatusCoverTag(status: 'reading', busy: true, onTap: () => taps++)));
     await tester.tap(find.byKey(const ValueKey('read-status-cover-tag')));
     expect(taps, 0);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.bySubtype<CircularProgressIndicator>(), findsOneWidget);
   });
 
   testWidgets('status ink darkens on a light theme', (tester) async {

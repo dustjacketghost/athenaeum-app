@@ -108,7 +108,7 @@ void main() {
             child: SceneCountdownRing(seconds: seconds, left: () => left, accent: Colors.purple),
           ),
         );
-    double share(WidgetTester tester) => tester.widget<CircularProgressIndicator>(find.byType(CircularProgressIndicator)).value!;
+    double share(WidgetTester tester) => tester.widget<CircularProgressIndicator>(find.bySubtype<CircularProgressIndicator>().first).value!;
 
     testWidgets('glides with the exact time left, not in whole seconds', (tester) async {
       left = 8;

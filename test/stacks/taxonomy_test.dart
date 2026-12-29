@@ -22,10 +22,10 @@ void main() {
 
   group('genreIconFor', () {
     test('matches a genre whole, then by its words, like the website', () {
-      expect(genreIconFor('Science Fiction'), 'iconoven:galaxy-spiral');
-      expect(genreIconFor(' sci-fi '), 'iconoven:galaxy-spiral');
+      expect(genreIconFor('Science Fiction'), 'keyline-icons:alien');
+      expect(genreIconFor(' sci-fi '), 'keyline-icons:alien');
       expect(genreIconFor('Paranormal Romance'), 'solar:moon-stars-linear');
-      expect(genreIconFor('Crime Fiction'), 'hugeicons:search-01');
+      expect(genreIconFor('Crime Fiction'), 'keyline-icons:fingerprint-pattern');
       expect(genreIconFor('Cookbooks'), isNull);
     });
 
@@ -65,7 +65,7 @@ void main() {
       'id': 2,
       'name': 'Young Adult',
       'ages': 'Ages 12 to 18',
-      'icon': 'hugeicons:cassette-tape',
+      'icon': 'tabler:device-gamepad-2-filled',
       'position': 1,
     });
     expect(group?.name, 'Young Adult');
@@ -76,8 +76,8 @@ void main() {
 
   testWidgets('the age group badge shows the book\'s group, and its icon alone when set to', (tester) async {
     AgeGroupMemory.reset(const [
-      AgeGroup(id: 1, name: 'Middle Grade', icon: 'solar:backpack-linear', position: 0),
-      AgeGroup(id: 2, name: 'Young Adult', icon: 'hugeicons:cassette-tape', position: 1),
+      AgeGroup(id: 1, name: 'Middle Grade', icon: 'tabler:lego-filled', position: 0),
+      AgeGroup(id: 2, name: 'Young Adult', icon: 'tabler:device-gamepad-2-filled', position: 1),
     ]);
     await tester.pumpWidget(_wrap(const AgeGroupBadge(ageGroupId: 2, accent: Colors.purple)));
     expect(find.text('Young Adult'), findsOneWidget);

@@ -3314,7 +3314,7 @@ class _AppShellState extends State<AppShell>
             isPodcast ? Icons.podcasts_outlined : Icons.library_books_outlined,
           ),
           selectedIcon: Icon(
-            isPodcast ? Icons.podcasts_rounded : Icons.library_books_rounded,
+            isPodcast ? Icons.podcasts_rounded : Icons.library_books,
           ),
           label: isPodcast ? l.appShellShowsTab : l.appShellLibraryTab,
           tooltip: '',
@@ -3335,7 +3335,7 @@ class _AppShellState extends State<AppShell>
       if (_statsTabShown)
         NavigationDestination(
           icon: const Icon(Icons.bar_chart_rounded),
-          selectedIcon: const Icon(Icons.bar_chart_rounded),
+          selectedIcon: const Icon(Icons.bar_chart),
           label: l.appShellStatsTab,
           tooltip: '',
         ),

@@ -1582,7 +1582,7 @@ class _StatsScreenState extends State<StatsScreen>
         _yirRow(cs, tt, Icons.flag_outlined, l.statsTimeToFinish,
             l.statsDayCount(n('medianDaysToFinish')!.round())),
       if ((n('started') ?? 0) > 0) ...[
-        _yirRow(cs, tt, Icons.play_arrow_rounded, l.statsBooksStarted, '${n('started')}'),
+        _yirRow(cs, tt, Icons.play_arrow_outlined, l.statsBooksStarted, '${n('started')}'),
         if (n('inProgress') != null)
           _yirRow(cs, tt, Icons.auto_stories_outlined, l.statsBooksInProgress, '${n('inProgress')}'),
         if (n('meanProgress') != null)

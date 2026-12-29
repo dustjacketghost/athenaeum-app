@@ -4,21 +4,21 @@
 /// book sites as free text, so a name is matched whole first and then by the
 /// words in it ("Paranormal Romance" gets the moon). Null when nothing fits.
 const List<(List<String>, String)> _genreIcons = [
-  (['litrpg', 'gamelit'], 'hugeicons:dices'),
+  (['litrpg', 'gamelit'], 'iconoven:dice-d20'),
   (['self-help', 'self help', 'personal growth', 'self-improvement'], 'hugeicons:sprout'),
-  (['non-fiction', 'nonfiction', 'non fiction'], 'hugeicons:brain-02'),
-  (['memoir', 'biography', 'autobiography'], 'iconoven:signature'),
-  (['science fiction', 'sci-fi', 'scifi', 'sf'], 'iconoven:galaxy-spiral'),
-  (['realistic fiction', 'realistic'], 'hugeicons:home-03'),
-  (['literary fiction', 'literary'], 'solar:feather-linear'),
+  (['non-fiction', 'nonfiction', 'non fiction'], 'reicon:lightbulb'),
+  (['memoir', 'biography', 'autobiography'], 'keyline-icons:signature'),
+  (['science fiction', 'sci-fi', 'scifi', 'sf'], 'keyline-icons:alien'),
+  (['realistic fiction', 'realistic'], 'keyline-icons:buildings'),
+  (['literary fiction', 'literary'], 'keyline-icons:feather-2'),
   (['paranormal', 'supernatural'], 'solar:moon-stars-linear'),
   (['fantasy'], 'hugeicons:potion'),
   (['romance', 'romantic'], 'solar:heart-linear'),
-  (['mystery', 'mysteries', 'detective', 'crime'], 'hugeicons:search-01'),
+  (['mystery', 'mysteries', 'detective', 'crime'], 'keyline-icons:fingerprint-pattern'),
   (['thriller', 'thrillers', 'suspense'], 'iconoven:crosshair'),
-  (['horror'], 'hugeicons:knife-01'),
+  (['horror'], 'iconaut:axe'),
   (['historical', 'history'], 'iconoven:column-greek'),
-  (['adventure', 'adventures'], 'hugeicons:hot-air-balloon'),
+  (['adventure', 'adventures'], 'keyline-icons:map'),
 ];
 
 bool _hasWords(String text, String phrase) =>

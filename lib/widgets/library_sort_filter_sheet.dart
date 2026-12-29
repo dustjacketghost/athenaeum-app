@@ -76,7 +76,7 @@ List<(LibrarySort, String, IconData)> librarySortOptions(
         (LibrarySort.fileCreated, l.fileCreated, Icons.event_rounded),
         (LibrarySort.lastModified, l.lastModified, Icons.update_rounded),
         (LibrarySort.progress, l.progressSort, Icons.percent_rounded),
-        (LibrarySort.dateStarted, l.dateStarted, Icons.play_arrow_rounded),
+        (LibrarySort.dateStarted, l.dateStarted, Icons.play_arrow_outlined),
         (LibrarySort.dateFinished, l.dateFinished, Icons.done_all_rounded),
         (LibrarySort.random, l.random, Icons.shuffle_rounded),
       ]..removeWhere((o) => librarySortForServer(o.$1) != o.$1);
