@@ -115,10 +115,18 @@ void main() {
     expect(find.byKey(const ValueKey('font-atkinson')).hitTestable(), findsNothing);
   });
 
-  testWidgets('without a book, or when looking for it fails, there is a sample', (tester) async {
+  testWidgets('without a book there is a sample', (tester) async {
     await _pump(tester, find: () async => null);
     expect(find.text('The title of a book'), findsWidgets);
-    await _pump(tester, find: () => throw Exception('offline'));
+  });
+
+  testWidgets('when looking for the book fails there is a sample', (tester) async {
+    var asked = false;
+    await _pump(tester, find: () {
+      asked = true;
+      throw Exception('offline');
+    });
+    expect(asked, isTrue);
     expect(find.text('The title of a book'), findsWidgets);
     expect(tester.takeException(), isNull);
   });

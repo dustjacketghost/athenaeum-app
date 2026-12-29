@@ -6,7 +6,7 @@
 They are the website's interface fonts (packages/types/src/theme.ts,
 INTERFACE_FONT_IDS), in the Latin and Latin Extended letters Google Fonts
 serves; the phone's own font draws any other. Needs fontTools. Only the names
-inside the files change, since some of the licenses reserve theirs.
+inside the files change, as the licenses ask.
 """
 
 import io
@@ -53,7 +53,8 @@ def main():
             f"{name.replace(' ', '+')}:{','.join(map(str, weights))}&subset=latin,latin-ext"
         ).decode()
         found = dict(re.findall(r"font-weight: (\d+);\s*src: url\(([^)]+\.ttf)\)", css))
-        family = f"Athenaeum UI {number}"
+        # Ubuntu's license wants its name kept, with "derivative X" added.
+        family = "Ubuntu derivative Athenaeum" if key == "ubuntu" else f"Athenaeum UI {number}"
         copyright_line = None
         for weight in weights:
             font = TTFont(io.BytesIO(get(found[str(weight)])))
