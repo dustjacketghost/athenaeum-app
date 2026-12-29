@@ -26,6 +26,7 @@ import '../stacks/requests/request_isbns.dart';
 import '../stacks/requests/request_language_filter.dart';
 import '../stacks/requests/request_narrator.dart';
 import '../stacks/requests/request_sources.dart';
+import '../stacks/requests/release_check.dart';
 import '../stacks/requests/stacks_request_row.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/book_detail_sheet.dart';
@@ -1496,9 +1497,9 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
       statusLabel: (status) => _statusLabel(l, status),
       statusColor: (status) => _statusColor(cs, status),
       outcome: (r) => _outcome(l, r),
-      canTrack: (r) => stacksCanTrack(r,
-          userId: _myId, canManage: widget.access.canManage, canSelfFulfil: widget.access.selfFulfill),
+      canTrack: _canTrack,
       onTrack: _track,
+      onCheckRelease: _checkRelease,
       onOpen: _openDetail,
       busy: _busy,
       step: (r) => _step(l, r),
@@ -1532,6 +1533,23 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
       if (updated != null) _replace(updated);
     });
     if (updated == null) showOverlayToast(context, 'Could not change the tracking status.');
+  }
+
+  bool _canTrack(BookRequest r) => stacksCanTrack(r,
+      userId: _myId, canManage: widget.access.canManage, canSelfFulfil: widget.access.selfFulfill);
+
+  /// Dawson's Stacks: asks the book sites for the release date again.
+  Future<void> _checkRelease(BookRequest r) async {
+    final api = widget.api;
+    if (api is! BookOrbitApiService) return;
+    setState(() => _busy.add(r.id));
+    final updated = await api.stacksCheckRelease(r.id);
+    if (!mounted) return;
+    setState(() {
+      _busy.remove(r.id);
+      if (updated != null) _replace(updated);
+    });
+    showOverlayToast(context, updated?.releaseCheckMessage ?? "Couldn't check the release date");
   }
 
   // ignore: unused_element
@@ -1632,6 +1650,7 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
 
   void _openDetail(BookRequest r) {
     final l = AppLocalizations.of(context)!;
+    final waiting = stacksShowsTracking(r.status, _autoDownloads);
     final mine = _isMine(r);
     final manage = widget.access.canManage;
     final actions = <({String label, IconData icon, VoidCallback run, bool danger})>[
@@ -1659,6 +1678,8 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
           run: () => _findRelease(r),
           danger: false,
         ),
+      if (waiting && r.canCheckRelease && _canTrack(r))
+        (label: 'Check again', icon: SiteIcons.refreshCw, run: () => _checkRelease(r), danger: false),
       if (_canFulfil(r) && r.status == 'needs_review')
         (label: l.breqReviewButton, icon: Icons.fact_check_outlined, run: () => _review(r), danger: false),
       if (manage && canCloseBookRequestWithBook(r.status))
@@ -1771,6 +1792,7 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
                   ),
                 ),
               ),
+            if (waiting) ReleaseCheckAnswers(request: r),
             fact(l.isbnLabel, r.isbn),
             fact(l.breqFactDecidedBy, r.decidedBy),
             fact(l.breqFactNote, r.note),

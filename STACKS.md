@@ -468,6 +468,12 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   (`lib/stacks/requests/request_narrator.dart`). It stays on Any narrator
   until opened, and then lists the recordings the search found. The narrator
   shows on the request and in its details.
+- **Couldn't Check and Check again on book requests** (2026-12-29). A request
+  with no release date says Couldn't Check when a book site refused or didn't
+  answer. The button beside the status asks the sites again, and holding it or
+  opening the request lists what each one said
+  (`lib/stacks/requests/release_check.dart`). Shows only when the server sends
+  `releaseCheck` with a request (website #317).
 
 ## Installing on a phone
 
