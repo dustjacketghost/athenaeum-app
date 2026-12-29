@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:absorb/stacks/account/website_settings_screen.dart';
+import 'package:absorb/stacks/rating/cover_rating_pill.dart';
 import 'package:absorb/stacks/rating/rating_default.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -110,6 +111,20 @@ void main() {
     await tester.tap(find.text('Rate with CAWPILE'));
     await tester.pumpAndSettle();
     expect(selectedScale(tester), {'ten'});
+  });
+
+  testWidgets('library covers follow the CAWPILE switch once it is saved', (tester) async {
+    RatingMemory.reset();
+    addTearDown(RatingMemory.reset);
+    final fake = FakeSettings({'ratingScale': 'ten'})..failSave = true;
+    await pump(tester, fake);
+    await tester.tap(find.text('Rate with CAWPILE'));
+    await tester.pumpAndSettle();
+    expect(RatingMemory.cawpile.value, isFalse);
+    fake.failSave = false;
+    await tester.tap(find.text('Rate with CAWPILE'));
+    await tester.pumpAndSettle();
+    expect(RatingMemory.cawpile.value, isTrue);
   });
 
   testWidgets('a refused CAWPILE default falls back to the scale', (tester) async {

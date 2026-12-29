@@ -381,6 +381,9 @@ class BookOrbitMapper {
         'readStatus': src['readStatus'],
         'readingProgress': src['readingProgress'],
         'rating': src['ratingExact'] ?? src['rating'],
+        // Lists send the score alone, a book's own page all of its CAWPILE.
+        if ((card != null ? card['cawpileScore'] : (detail?['cawpile'] as Map?)?['score']) case final num score)
+          'cawpileScore': score,
         if ((card?['linked'] as Map?)?['memberCount'] case final num count when count > 1) 'editionCount': count.toInt(),
         if (detail != null) ...{
           'personalNote': detail['personalNote'],
