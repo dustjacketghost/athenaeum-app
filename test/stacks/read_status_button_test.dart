@@ -10,6 +10,7 @@ import 'package:absorb/services/progress_sync_service.dart';
 import 'package:absorb/stacks/site_icons.dart';
 import 'package:absorb/stacks/status/read_status_button.dart';
 import 'package:absorb/stacks/status/reading_status.dart';
+import 'package:absorb/stacks/status/series_drop.dart';
 import 'package:absorb/widgets/card_button_config.dart';
 import 'package:absorb/widgets/card_buttons.dart';
 import 'package:flutter/material.dart';
@@ -35,6 +36,8 @@ class FakeServer {
   String status = 'on_hold';
   void Function()? beforeStatusSave;
   Map<String, dynamic> howItEnds = {};
+  Map<String, dynamic> seriesDrop = {};
+  Map<String, dynamic>? seriesUndo = {'restored': []};
 
   late final api = BookOrbitApiService(
     baseUrl: 'http://orbit.test',
@@ -48,7 +51,13 @@ class FakeServer {
         if (failStatus) return http.Response('{"message":"nope"}', 500);
         status = (jsonDecode(req.body) as Map)['status'] as String;
       }
-      final body = req.url.path.endsWith('/books/7')
+      final undoesSeries = req.method == 'DELETE' && req.url.path.endsWith('/series-drop');
+      if (undoesSeries && seriesUndo == null) return http.Response('{"message":"down"}', 500);
+      final body = undoesSeries
+          ? seriesUndo
+          : req.url.path.endsWith('/series-drop')
+          ? seriesDrop
+          : req.url.path.endsWith('/books/7')
           ? {'id': 7, 'readStatus': {'status': status}}
           : req.url.path.endsWith('/how-it-ends')
               ? howItEnds
@@ -205,6 +214,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(server.status, 'reading');
     await settleToasts(tester);
+  });
+
+  testWidgets('abandoning marks the later books of the series, and the undo puts them back', (tester) async {
+    server.seriesDrop = {'seriesName': 'The Saga', 'markedBookIds': [8, 9], 'unfollowed': true};
+    server.seriesUndo = {'restored': [{'bookId': 8, 'status': 'want_to_read'}]};
+    ReadStatusMemory.remember('7', 'reading');
+    await tester.pumpWidget(app(FakeAuth(server.api), lib, button()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('status:reading'));
+    await tester.pumpAndSettle();
+    await pick(tester, 'Abandoned');
+    await tester.pump();
+    expect(ReadStatusMemory.of('8'), 'not_interested');
+    expect(ReadStatusMemory.of('9'), 'not_interested');
+    // Given another status since, so the undo leaves it alone.
+    ReadStatusMemory.remember('9', 'reading');
+    await tester.tap(find.text('Abandoned: 2 later books Not Interested, series unfollowed. Tap to undo'));
+    await tester.pumpAndSettle();
+    expect(server.status, 'reading');
+    expect(ReadStatusMemory.of('8'), 'want_to_read');
+    expect(ReadStatusMemory.of('9'), 'reading');
+    expect(server.calls.indexOf('DELETE /api/v1/books/7/series-drop'),
+        lessThan(server.calls.lastIndexOf('PATCH /api/v1/books/7/status')));
+    await settleToasts(tester);
+  });
+
+  test('later books are asked for again when the series undo could not be confirmed', () async {
+    server.seriesUndo = null;
+    final cleanup = AbandonCleanup(lib, null, api: server.api, previous: 'reading');
+    ReadStatusMemory.remember('7', 'abandoned');
+    ReadStatusMemory.remember('8', 'not_interested', fetched: true, fresh: true);
+    await cleanup.undo('7', server.api, 'reading',
+        account: 'a', relist: false, series: const SeriesDrop(bookIds: ['8']));
+    expect(server.status, 'reading');
+    expect(ReadStatusMemory.of('8'), isNull);
   });
 
   testWidgets('an undo that cannot be saved says so and changes nothing', (tester) async {

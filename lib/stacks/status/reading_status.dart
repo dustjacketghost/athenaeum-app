@@ -21,6 +21,7 @@ import '../../widgets/overlay_toast.dart';
 import '../brand/title_font.dart';
 import '../site_icons.dart';
 import '../story/how_it_ends.dart';
+import 'series_drop.dart';
 
 /// Each status's own color, the website's (Tailwind's violet-500, blue-500,
 /// amber-500, fuchsia-500, emerald-500, cyan-500, rose-400, zinc-500), so a
@@ -290,6 +291,7 @@ class AbandonCleanup {
     // Abandoned again, makes this run's Undo stale.
     final picks = ReadStatusMemory.picks(itemId, account: account);
     debugPrint('[Stacks] abandoned $itemId: nowPlaying=$wasListed download=$hadDownload');
+    final series = _dropSeries(itemId);
 
     unawaited(_stopCast(cast, itemId));
     if (player.currentItemId == itemId) {
@@ -303,7 +305,35 @@ class AbandonCleanup {
     }
     if (hadDownload) await downloads.deleteDownload(itemId, byUser: true);
 
-    unawaited(_askThenTell(itemId, picks, wasListed: wasListed, hadDownload: hadDownload, download: download));
+    unawaited(_askThenTell(itemId, picks,
+        wasListed: wasListed, hadDownload: hadDownload, download: download, series: series));
+  }
+
+  /// Marks the later books of the series Not Interested, and shows them so.
+  Future<SeriesDrop?> _dropSeries(String itemId) async {
+    final api = this.api;
+    if (api is! BookOrbitApiService) return null;
+    final drop = await api.dropRestOfSeries(itemId);
+    for (final id in drop?.bookIds ?? const <String>[]) {
+      ReadStatusMemory.remember(id, 'not_interested', account: account, fetched: true, fresh: true);
+    }
+    return drop;
+  }
+
+  /// Puts the later books back. A server that could not be told still does
+  /// it once the abandoned book has its old status again.
+  Future<void> _undoSeries(String itemId, ApiService api, SeriesDrop drop) async {
+    if (api is! BookOrbitApiService) return;
+    final restored = await api.undoSeriesDrop(itemId);
+    for (final id in drop.bookIds) {
+      // One given another status since keeps it, and is not in the answer.
+      final status = restored?[id];
+      if (status != null) {
+        ReadStatusMemory.remember(id, status, account: account, fetched: true, fresh: true);
+      } else if (restored == null) {
+        ReadStatusMemory.forget(id, account: account);
+      }
+    }
   }
 
   /// The question comes first: the toast would sit out of reach behind it.
@@ -313,6 +343,7 @@ class AbandonCleanup {
     required bool wasListed,
     required bool hadDownload,
     DownloadInfo? download,
+    required Future<SeriesDrop?> series,
   }) async {
     final api = this.api;
     final bookId = int.tryParse(itemId);
@@ -330,7 +361,8 @@ class AbandonCleanup {
       );
     }
 
-    final message = abandonedToastText(removed: wasListed, deleted: hadDownload);
+    final drop = await series;
+    final message = abandonedToastText(removed: wasListed, deleted: hadDownload, series: drop);
     if (message == null || !stillAbandoned()) return;
     final back = previous;
     if (api == null || back == null) {
@@ -342,7 +374,8 @@ class AbandonCleanup {
       '$message. Tap to undo',
       icon: SiteIcons.bookX,
       onTap: () =>
-          unawaited(undo(itemId, api, back, account: account, relist: wasListed, download: download, picks: picks)),
+          unawaited(undo(itemId, api, back,
+              account: account, relist: wasListed, download: download, picks: picks, series: drop)),
     );
   }
 
@@ -359,19 +392,24 @@ class AbandonCleanup {
     required bool relist,
     DownloadInfo? download,
     int? picks,
+    SeriesDrop? series,
   }) async {
     // A status picked since, or another account signed in, wins over the undo.
     bool current() => ReadStatusMemory.accountKey() == account;
     if (!current() || ReadStatusMemory.of(itemId, account: account) != 'abandoned') return;
     final picksNow = ReadStatusMemory.picks(itemId, account: account);
     if (picks != null && picksNow != picks) return;
+    // Before the status, which has the server put the series back by itself
+    // and leaves nothing to answer here.
+    if (series != null) await _undoSeries(itemId, api, series);
     if (!await api.setReadStatus(itemId, back)) {
       showNavigatorOverlayToast(
         navigator,
         "Couldn't undo. Tap to try again",
         icon: SiteIcons.circleAlert,
         onTap: () => unawaited(
-            undo(itemId, api, back, account: account, relist: relist, download: download, picks: picks)),
+            undo(itemId, api, back,
+                account: account, relist: relist, download: download, picks: picks, series: series)),
       );
       return;
     }
@@ -538,7 +576,15 @@ String abandonUndoneToastText({
 }
 
 @visibleForTesting
-String? abandonedToastText({required bool removed, required bool deleted}) {
+String? abandonedToastText({required bool removed, required bool deleted, SeriesDrop? series}) {
+  if (series != null) {
+    final parts = [
+      ...series.toastParts,
+      if (removed) 'off Now Playing',
+      if (deleted) 'download deleted',
+    ];
+    return 'Abandoned: ${parts.join(', ')}';
+  }
   if (removed && deleted) return 'Abandoned: removed from Now Playing and deleted the download';
   if (removed) return 'Abandoned: removed from Now Playing';
   if (deleted) return 'Abandoned: deleted the download';

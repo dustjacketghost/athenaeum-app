@@ -3979,6 +3979,34 @@ class BookOrbitApiService extends ApiService implements BookOrbitTokenSource {
     }
   }
 
+  /// Gives up on the rest of the series of a book just marked Abandoned: its
+  /// later books turn Not Interested and the series is unfollowed. Null when
+  /// nothing changed, or when the server is too old to do it.
+  Future<SeriesDrop?> dropRestOfSeries(String itemId) async {
+    if (int.tryParse(itemId) == null) return null;
+    try {
+      final d = await _boPost('/books/$itemId/series-drop');
+      return d is Map ? SeriesDrop.fromJson(d) : null;
+    } catch (e) {
+      debugPrint('[BookOrbit] series drop error: $e');
+      return null;
+    }
+  }
+
+  /// Takes [dropRestOfSeries] back. The status each book went back to by its
+  /// id, or null when that failed.
+  Future<Map<String, String>?> undoSeriesDrop(String itemId) async {
+    try {
+      final d = await _boDelete('/books/$itemId/series-drop') as Map;
+      return {
+        for (final b in (d['restored'] as List? ?? const []).whereType<Map>()) '${b['bookId']}': '${b['status']}',
+      };
+    } catch (e) {
+      debugPrint('[BookOrbit] series drop undo error: $e');
+      return null;
+    }
+  }
+
   @override
   Future<bool> setPersonalNote(String itemId, String? note) async {
     final text = note?.trim();

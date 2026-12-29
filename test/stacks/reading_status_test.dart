@@ -5,6 +5,7 @@ import 'package:absorb/services/api_service.dart';
 import 'package:absorb/services/player_settings.dart';
 import 'package:absorb/stacks/site_icons.dart';
 import 'package:absorb/stacks/status/reading_status.dart';
+import 'package:absorb/stacks/status/series_drop.dart';
 import 'package:absorb/utils/read_status.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,6 +59,9 @@ void main() {
     expect(abandonedToastText(removed: true, deleted: false), 'Abandoned: removed from Now Playing');
     expect(abandonedToastText(removed: false, deleted: true), 'Abandoned: deleted the download');
     expect(abandonedToastText(removed: false, deleted: false), isNull);
+    expect(abandonedToastText(removed: true, deleted: true, series: const SeriesDrop(bookIds: ['8'], unfollowed: true)),
+        'Abandoned: 1 later book Not Interested, series unfollowed, off Now Playing, download deleted');
+    expect(SeriesDrop.fromJson({'markedBookIds': [], 'unfollowed': false}), isNull);
   });
 
   test('status memory tells listeners about changes only', () {
