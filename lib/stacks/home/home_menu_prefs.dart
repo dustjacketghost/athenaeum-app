@@ -14,7 +14,8 @@ enum HomeMenuEntry {
   bookRequests('book-requests', 'Book Requests', SiteIcons.bookPlus),
   bookDock('book-dock', 'Book Dock', LucideIcons.packageOpen),
   timeline('timeline', 'Timeline', LucideIcons.calendarDays),
-  newReleases('new-releases', 'New Releases', SiteIcons.calendarClock),
+  /// Saved under the name it had before it became Discover.
+  discover('new-releases', 'Discover', LucideIcons.compass),
   pickForMe('pick-for-me', 'Pick for Me', LucideIcons.dices),
   downloads('downloads', 'Downloads', Icons.download_rounded),
   bookmarks('bookmarks', 'Bookmarks', Icons.bookmarks_rounded, startsHidden: true),

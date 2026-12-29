@@ -113,7 +113,7 @@ void main() {
     expect(find.text('3 waiting'), findsOneWidget);
     expect(tester.getTopLeft(_entry(HomeMenuEntry.bookDock)).dy, greaterThan(tester.getTopLeft(_entry(HomeMenuEntry.bookRequests)).dy));
     expect(server.views, unorderedEquals(['needs_action', 'in_progress']));
-    expect(_entry(HomeMenuEntry.newReleases), findsOneWidget);
+    expect(_entry(HomeMenuEntry.discover), findsOneWidget);
     expect(_entry(HomeMenuEntry.pickForMe), findsOneWidget);
     expect(_entry(HomeMenuEntry.bookmarks), findsNothing);
     expect(find.text('Customize'), findsOneWidget);
@@ -125,7 +125,7 @@ void main() {
     expect(_entry(HomeMenuEntry.library), findsNothing);
     expect(_entry(HomeMenuEntry.bookRequests), findsNothing);
     expect(_entry(HomeMenuEntry.bookDock), findsNothing);
-    expect(_entry(HomeMenuEntry.newReleases), findsNothing);
+    expect(_entry(HomeMenuEntry.discover), findsNothing);
     expect(_entry(HomeMenuEntry.pickForMe), findsOneWidget);
   });
 
@@ -139,7 +139,7 @@ void main() {
           canRequest: true,
           bookDock: true,
           timeline: true,
-          newReleases: true,
+          discover: true,
           achievements: achievements,
           downloads: downloads,
         );

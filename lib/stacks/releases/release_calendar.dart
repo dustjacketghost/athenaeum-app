@@ -3,34 +3,17 @@ import 'package:flutter/material.dart';
 import '../brand/title_font.dart';
 import '../site_icons.dart';
 import 'new_releases.dart';
-import 'new_releases_screen.dart';
-import 'release_store_badges.dart';
 
-/// New Releases as a month calendar, like the website's: a number on each day
-/// with books, and the chosen day's books listed underneath.
+/// Coming soon as a month calendar, like the website's: a number on each day
+/// with books, and the chosen day's books underneath. A sliver.
 class ReleaseCalendar extends StatefulWidget {
   final List<NewRelease> items;
-  final String defaultFormat;
-  final Set<int> busy;
   final DateTime? today;
-  final String amazonDomain;
-  final StoreIcons? icons;
-  final void Function(NewRelease, List<String>) onRequest;
-  final void Function(NewRelease, bool) onHide;
-  final void Function(NewRelease, MatchedFollow) onUnfollow;
 
-  const ReleaseCalendar({
-    super.key,
-    required this.items,
-    required this.defaultFormat,
-    required this.onRequest,
-    required this.onHide,
-    required this.onUnfollow,
-    this.busy = const {},
-    this.today,
-    this.amazonDomain = 'amazon.com',
-    this.icons,
-  });
+  /// Draws the books of the chosen day, as a sliver.
+  final Widget Function(String day, List<NewRelease> items) dayBuilder;
+
+  const ReleaseCalendar({super.key, required this.items, required this.dayBuilder, this.today});
 
   @override
   State<ReleaseCalendar> createState() => _ReleaseCalendarState();
@@ -69,9 +52,8 @@ class _ReleaseCalendarState extends State<ReleaseCalendar> {
     final weeks = monthGrid(_month, firstDay);
     final selected = byDay[dayKey(_selected)] ?? const <CalendarEntry>[];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    return SliverMainAxisGroup(slivers: [
+      SliverList.list(children: [
         Row(
           children: [
             Expanded(
@@ -142,51 +124,10 @@ class _ReleaseCalendarState extends State<ReleaseCalendar> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text('Nothing comes out this day.', style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-          )
-        else
-          Card(
-            margin: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (var i = 0; i < selected.length; i++) ...[
-                  if (i > 0) Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.6)),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-                    child: Row(
-                      children: [
-                        for (final f in selected[i].formats) ...[
-                          Icon(
-                            f == 'audiobook' ? SiteIcons.headphones : SiteIcons.bookOpen,
-                            size: 14,
-                            color: cs.primary,
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        Text(
-                          '${selected[i].formatLabel} out this day',
-                          style: tt.labelMedium?.copyWith(color: cs.primary, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                  ),
-                  NewReleaseRow(
-                    item: selected[i].item,
-                    defaultFormat: widget.defaultFormat,
-                    busy: widget.busy.contains(selected[i].item.id),
-                    today: widget.today,
-                    amazonDomain: widget.amazonDomain,
-                    icons: widget.icons,
-                    onRequest: widget.onRequest,
-                    onHide: widget.onHide,
-                    onUnfollow: widget.onUnfollow,
-                  ),
-                ],
-              ],
-            ),
           ),
-      ],
-    );
+      ]),
+      if (selected.isNotEmpty) widget.dayBuilder(dayKey(_selected), [for (final e in selected) e.item]),
+    ]);
   }
 }
 

@@ -36,6 +36,14 @@ class NewRelease {
   final Map<String, String> providerIds;
   final String? isbn13;
 
+  /// What Discover knows the book by. Null on a server without Discover's Coming soon.
+  final String? workKey;
+  final bool squareCover;
+
+  /// The authors' and series' ids in the library, to follow them again after an Undo.
+  final Map<String, int> authorIds;
+  final int? seriesId;
+
   const NewRelease({
     required this.id,
     required this.title,
@@ -50,6 +58,10 @@ class NewRelease {
     this.state,
     this.providerIds = const {},
     this.isbn13,
+    this.workKey,
+    this.squareCover = false,
+    this.authorIds = const {},
+    this.seriesId,
   });
 
   factory NewRelease.fromJson(Map<String, dynamic> j) => NewRelease(
@@ -76,22 +88,13 @@ class NewRelease {
           final String v when v.isNotEmpty => v,
           _ => null,
         },
-      );
-
-  NewRelease withState(String? next) => NewRelease(
-        id: id,
-        title: title,
-        authors: authors,
-        releaseDate: releaseDate,
-        seriesName: seriesName,
-        seriesIndex: seriesIndex,
-        coverUrl: coverUrl,
-        ebookDate: ebookDate,
-        audiobookDate: audiobookDate,
-        matchedFollows: matchedFollows,
-        state: next,
-        providerIds: providerIds,
-        isbn13: isbn13,
+        workKey: j['workKey'] as String?,
+        squareCover: j['coverShape'] == 'square',
+        authorIds: {
+          for (final l in (j['authorLinks'] as List? ?? const []))
+            if (l is Map && l['authorId'] is num) '${l['name']}'.toLowerCase(): (l['authorId'] as num).toInt(),
+        },
+        seriesId: (j['seriesId'] as num?)?.toInt(),
       );
 
   bool get requested => state == 'requested';
@@ -103,18 +106,6 @@ class NewRelease {
     final n = seriesIndex;
     if (n == null) return name;
     return '$name #${n == n.roundToDouble() ? n.toInt() : n}';
-  }
-
-  /// "Authors you follow: Ada Lin, Bo Park", or null when no followed author matches.
-  String? get followedAuthorsLine {
-    final names = [for (final f in matchedFollows) if (f.isAuthor) f.name];
-    return names.isEmpty ? null : 'Author${names.length == 1 ? '' : 's'} you follow: ${names.join(', ')}';
-  }
-
-  /// "Series you follow: Salt Road", or null when no followed series matches.
-  String? get followedSeriesLine {
-    final names = [for (final f in matchedFollows) if (!f.isAuthor) f.name];
-    return names.isEmpty ? null : 'Series you follow: ${names.join(', ')}';
   }
 
   bool isOut([DateTime? today]) => releasedBy(releaseDate, today);
@@ -258,9 +249,6 @@ class NewReleasesOverview {
 
   int get followTotal => followedAuthors + followedSeries;
 
-  String get followSummary => 'Following $followedAuthors author${followedAuthors == 1 ? '' : 's'} '
-      'and $followedSeries series';
-
   List<String> get defaultFormats => formatsFor(defaultFormat);
 }
 
@@ -299,27 +287,6 @@ String dayLabel(String value) {
 
 /// "Monday, December 8, 2026".
 String fullDayLabel(DateTime d) => '${weekdayNames[d.weekday - 1]}, ${monthNames[d.month - 1]} ${d.day}, ${d.year}';
-
-class ReleaseMonth {
-  final String key;
-  final DateTime date;
-  final List<NewRelease> items;
-  ReleaseMonth(this.key, this.date, this.items);
-}
-
-/// Releases grouped by the month they come out. The list arrives soonest first.
-List<ReleaseMonth> groupByMonth(List<NewRelease> items) {
-  final groups = <ReleaseMonth>[];
-  for (final item in items) {
-    final key = item.releaseDate.length >= 7 ? item.releaseDate.substring(0, 7) : item.releaseDate;
-    if (groups.isNotEmpty && groups.last.key == key) {
-      groups.last.items.add(item);
-    } else {
-      groups.add(ReleaseMonth(key, parseReleaseDate('$key-01'), [item]));
-    }
-  }
-  return groups;
-}
 
 /// One book on one calendar day. Both formats share an entry when they come out the same day.
 class CalendarEntry {
@@ -383,9 +350,12 @@ abstract class NewReleasesClient {
   Future<Map<String, dynamic>> follows({String? kind, String? search, int offset = 0, int limit = 50});
   Future<Map<String, dynamic>> followAll(String kind, {bool includeUnfollowed = false});
   Future<void> unfollow(int followId);
+  Future<void> follow(String kind, String name, {int? authorId, int? seriesId});
   Future<Map<String, dynamic>> setAutoRequest(int followId, bool autoRequest);
   Future<void> setHidden(int releaseId, bool hidden);
-  Future<Map<String, dynamic>> request(int releaseId, List<String> formats);
+
+  /// Asks for a book in [formats], or in the server's default ones.
+  Future<Map<String, dynamic>> request(int releaseId, List<String>? formats);
   Future<Map<String, dynamic>> saveSettings(Map<String, dynamic> settings);
 
   /// The Amazon store the server's "Amazon links" setting points to.
@@ -408,12 +378,15 @@ class BookOrbitNewReleasesClient implements NewReleasesClient {
   @override
   Future<void> unfollow(int followId) => api.stacksUnfollowRelease(followId);
   @override
+  Future<void> follow(String kind, String name, {int? authorId, int? seriesId}) =>
+      api.stacksFollow(kind, name, authorId: authorId, seriesId: seriesId);
+  @override
   Future<Map<String, dynamic>> setAutoRequest(int followId, bool autoRequest) =>
       api.stacksSetFollowAutoRequest(followId, autoRequest);
   @override
   Future<void> setHidden(int releaseId, bool hidden) => api.stacksSetReleaseHidden(releaseId, hidden);
   @override
-  Future<Map<String, dynamic>> request(int releaseId, List<String> formats) =>
+  Future<Map<String, dynamic>> request(int releaseId, List<String>? formats) =>
       api.stacksRequestRelease(releaseId, formats);
   @override
   Future<Map<String, dynamic>> saveSettings(Map<String, dynamic> settings) => api.stacksSaveReleaseSettings(settings);

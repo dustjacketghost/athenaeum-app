@@ -4,8 +4,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../../services/scoped_prefs.dart';
 import 'new_releases.dart';
 
-/// One phone alert per followed book and format date on the New Releases
-/// page, on the day it comes out. The background check runs every 15 minutes
+/// One phone alert per followed book and format date on Coming soon, on the day it comes out. The background check runs every 15 minutes
 /// or more and can be held back by the phone, so a release up to two days old
 /// still gets its alert once.
 class ReleaseDayAlert {
@@ -34,7 +33,7 @@ class ReleaseDayAlert {
 
 class ReleaseDayAlerts {
   static const channelId = 'stacks_release_day';
-  static const channelName = 'New Releases';
+  static const channelName = 'Coming soon';
   static const channelDescription = 'A book from an author or series you follow is out';
   static const payload = 'newreleases';
   static const prefsKey = 'stacks_release_day_alerted';
@@ -63,13 +62,13 @@ class ReleaseDayAlerts {
   }
 
   /// What to keep remembering: only keys of books still listed, so the list
-  /// shrinks as releases age off the New Releases page.
+  /// shrinks as releases age off Coming soon.
   static List<String> remembered(Set<String> alerted, List<ReleaseDayAlert> shown, List<NewRelease> items) {
     final listed = {for (final r in items) '${r.id}'};
     return {...alerted, ...shown.map((a) => a.key)}.where((k) => listed.contains(k.split(':').first)).toList();
   }
 
-  /// Background check: reads the New Releases page and shows any release-day
+  /// Background check: reads Coming soon and shows any release-day
   /// alerts. Quiet for people without New Releases access.
   static Future<void> check(
     Future<Map<String, dynamic>> Function() loadOverview, {

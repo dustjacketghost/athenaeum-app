@@ -32,7 +32,7 @@ import 'pick_for_me_button.dart' show showPickForMeSheet;
 class HomeMenuStatus extends ChangeNotifier {
   ApiService? _api;
   bool canRequest = false;
-  bool newReleases = false;
+  bool discover = false;
   bool timeline = false;
   bool achievements = true;
   int? openRequests;
@@ -40,7 +40,7 @@ class HomeMenuStatus extends ChangeNotifier {
   Future<void> follow(ApiService? api) async {
     if (identical(api, _api)) return;
     _api = api;
-    canRequest = newReleases = timeline = false;
+    canRequest = discover = timeline = false;
     achievements = true;
     openRequests = null;
     await _askAccess(api);
@@ -61,15 +61,15 @@ class HomeMenuStatus extends ChangeNotifier {
     if (api is! BookOrbitApiService) return;
     // Off by default in the menu, so mostly not worth a question.
     final wantsAchievements = HomeMenuPrefs.instance.visible.contains(HomeMenuEntry.achievements);
-    final (requests, releases, hasTimeline, awards) = await (
+    final (requests, hasDiscover, hasTimeline, awards) = await (
       api.bookRequestAccess(),
-      api.stacksNewReleasesAvailable(),
+      api.stacksDiscoverAvailable(),
       api.stacksTimelineAvailable(),
       wantsAchievements ? api.achievementsEnabled() : Future.value(null),
     ).wait;
     if (!identical(api, _api)) return;
     canRequest = requests.canRequest;
-    newReleases = releases;
+    discover = hasDiscover;
     timeline = hasTimeline;
     achievements = awards != false;
     _changed();
@@ -98,7 +98,7 @@ List<HomeMenuEntry> homeMenuEntries({
   required bool canRequest,
   required bool bookDock,
   required bool timeline,
-  required bool newReleases,
+  required bool discover,
   required bool achievements,
   required bool downloads,
 }) =>
@@ -109,7 +109,7 @@ List<HomeMenuEntry> homeMenuEntries({
           HomeMenuEntry.bookRequests => canRequest && !offline,
           HomeMenuEntry.bookDock => bookDock && !offline,
           HomeMenuEntry.timeline => timeline && !offline,
-          HomeMenuEntry.newReleases => newReleases && !offline,
+          HomeMenuEntry.discover => discover && !offline,
           HomeMenuEntry.pickForMe => website && !offline && !podcasts,
           HomeMenuEntry.downloads => downloads,
           HomeMenuEntry.bookmarks => true,
@@ -175,7 +175,7 @@ class _HomeMenuButtonState extends State<HomeMenuButton> {
             unawaited(BookDockScreen.open(context));
           case HomeMenuEntry.timeline:
             unawaited(TimelineScreen.open(context));
-          case HomeMenuEntry.newReleases:
+          case HomeMenuEntry.discover:
             StacksNewReleasesHold.open(context, api);
           case HomeMenuEntry.pickForMe:
             if (api is! BookOrbitApiService) return;
@@ -268,7 +268,7 @@ class _HomeMenuCard extends StatelessWidget {
                       canRequest: status.canRequest,
                       bookDock: BookDockWaiting.state.value.available,
                       timeline: status.timeline,
-                      newReleases: status.newReleases,
+                      discover: status.discover,
                       achievements: status.achievements,
                       downloads: !AppPlatform.lacksDownloads,
                     );

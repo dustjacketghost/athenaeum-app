@@ -26,6 +26,7 @@ import '../stacks/requests/request_isbns.dart';
 import '../stacks/requests/request_language_filter.dart';
 import '../stacks/requests/request_narrator.dart';
 import '../stacks/requests/request_sources.dart';
+import '../stacks/requests/request_status.dart';
 import '../stacks/requests/release_check.dart';
 import '../stacks/requests/stacks_request_row.dart';
 import '../widgets/absorb_page_header.dart';
@@ -1348,28 +1349,9 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
     return ok == true ? picked : null;
   }
 
-  String _statusLabel(AppLocalizations l, String status) => switch (status) {
-        'pending' => l.breqStatusPending,
-        'approved' => l.breqStatusApproved,
-        'rejected' => l.breqStatusRejected,
-        'cancelled' => l.breqStatusCancelled,
-        'searching' => l.breqStatusSearching,
-        'grabbed' => l.breqStatusGrabbed,
-        'downloading' => l.breqStatusDownloading,
-        'importing' => l.breqStatusImporting,
-        'needs_review' => l.breqStatusNeedsReview,
-        'available' => l.breqStatusAvailable,
-        'failed' => l.breqStatusFailed,
-        _ => status,
-      };
+  String _statusLabel(AppLocalizations l, String status) => requestStatusLabel(l, status);
 
-  Color _statusColor(ColorScheme cs, String status) => switch (status) {
-        'pending' || 'needs_review' => Colors.orange,
-        'available' => Colors.green,
-        'rejected' || 'failed' => cs.error,
-        'cancelled' => cs.onSurfaceVariant,
-        _ => cs.primary,
-      };
+  Color _statusColor(ColorScheme cs, String status) => requestStatusColor(cs, status);
 
   String _outcome(AppLocalizations l, BookRequest r) => switch (r.status) {
         'pending' => l.breqWaitingApproval,

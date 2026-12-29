@@ -58,6 +58,7 @@ part 'stacks_rating_api.dart';
 part 'stacks_status_api.dart';
 part 'stacks_year_review_api.dart';
 part 'stacks_dashboard_api.dart';
+part 'stacks_discover_api.dart';
 part 'stacks_account_settings_api.dart';
 part 'stacks_taxonomy_api.dart';
 part 'stacks_filters_api.dart';

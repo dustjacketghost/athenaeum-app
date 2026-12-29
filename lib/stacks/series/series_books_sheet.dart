@@ -285,7 +285,7 @@ class _SeriesBooksPopupState extends State<SeriesBooksPopup> {
         body.add(message("Couldn't look up this series. Try again in a moment.",
             action: OutlinedButton(onPressed: _load, child: const Text('Try again'))));
       } else if (result != null && !result.hasSources) {
-        body.add(message('No book sites are turned on for New Releases, so the series cannot be looked up. '
+        body.add(message('No book sites are turned on for Coming soon, so the series cannot be looked up. '
             'An admin can turn on Hardcover or Audible in the metadata settings.'));
       } else {
         body.add(message('The book sites did not list any books for this series.'));
@@ -445,7 +445,7 @@ class _RequestAllButton extends StatelessWidget {
 }
 
 /// Whether the new books of one series are requested as they are announced.
-/// Locked on while the New Releases setting covers every followed series.
+/// Locked on while the Coming soon setting covers every followed series.
 class AutoRequestSwitch extends StatelessWidget {
   final bool value;
   final bool allSeries;
@@ -464,7 +464,7 @@ class AutoRequestSwitch extends StatelessWidget {
     );
     return Tooltip(
       message: allSeries
-          ? 'Your New Releases setting already requests new books in every series you follow'
+          ? 'Your Coming soon setting already requests new books in every series you follow'
           : 'Auto-request new books',
       child: text == null
           ? toggle
