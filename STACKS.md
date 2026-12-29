@@ -468,6 +468,12 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   (`lib/stacks/requests/request_narrator.dart`). It stays on Any narrator
   until opened, and then lists the recordings the search found. The narrator
   shows on the request and in its details.
+- **Series on book requests** (2026-12-29). A request for a book in a series
+  shows "The Expanse #6.5" under its title, in the list and in its details
+  (`seriesLine` in `lib/stacks/requests/stacks_request_row.dart`), like the
+  website. Half numbers are rounded down for a server without
+  `book-request-decimal-series`, which would refuse them (`_requestBody` in
+  `lib/services/stacks_requests_api.dart`).
 
 ## Installing on a phone
 
