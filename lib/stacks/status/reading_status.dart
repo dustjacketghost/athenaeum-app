@@ -74,6 +74,13 @@ class ReadStatusMemory {
   /// or not, so a write can tell that a newer pick came in while it ran.
   static int picks(String itemId, {String? account}) => _picks['${account ?? accountKey()}|$itemId'] ?? 0;
 
+  /// Tells which books were picked after this call, for a request that only
+  /// says which books it changed once it answers.
+  static bool Function(String itemId) watchPicks({required String account}) {
+    final before = Map.of(_picks);
+    return (itemId) => picks(itemId, account: account) != (before['$account|$itemId'] ?? 0);
+  }
+
   /// Remembers [status] for a book. A [fetched] one was only seen, unless it
   /// is also [fresh]: just asked of the server, so newer than a load that
   /// started before it and than the library list's copy.
@@ -313,8 +320,10 @@ class AbandonCleanup {
   Future<SeriesDrop?> _dropSeries(String itemId) async {
     final api = this.api;
     if (api is! BookOrbitApiService) return null;
+    final pickedSince = ReadStatusMemory.watchPicks(account: account);
     final drop = await api.dropRestOfSeries(itemId);
     for (final id in drop?.bookIds ?? const <String>[]) {
+      if (pickedSince(id)) continue;
       ReadStatusMemory.remember(id, 'not_interested', account: account, fetched: true, fresh: true);
     }
     return drop;
@@ -324,8 +333,10 @@ class AbandonCleanup {
   /// it once the abandoned book has its old status again.
   Future<void> _undoSeries(String itemId, ApiService api, SeriesDrop drop) async {
     if (api is! BookOrbitApiService) return;
+    final pickedSince = ReadStatusMemory.watchPicks(account: account);
     final restored = await api.undoSeriesDrop(itemId);
     for (final id in drop.bookIds) {
+      if (pickedSince(id)) continue;
       // One given another status since keeps it, and is not in the answer.
       final status = restored?[id];
       if (status != null) {
@@ -401,7 +412,10 @@ class AbandonCleanup {
     if (picks != null && picksNow != picks) return;
     // Before the status, which has the server put the series back by itself
     // and leaves nothing to answer here.
-    if (series != null) await _undoSeries(itemId, api, series);
+    if (series != null) {
+      await _undoSeries(itemId, api, series);
+      if (ReadStatusMemory.picks(itemId, account: account) != picksNow) return;
+    }
     if (!await api.setReadStatus(itemId, back)) {
       showNavigatorOverlayToast(
         navigator,

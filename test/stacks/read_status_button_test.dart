@@ -38,6 +38,7 @@ class FakeServer {
   Map<String, dynamic> howItEnds = {};
   Map<String, dynamic> seriesDrop = {};
   Map<String, dynamic>? seriesUndo = {'restored': []};
+  void Function()? duringSeriesCall;
 
   late final api = BookOrbitApiService(
     baseUrl: 'http://orbit.test',
@@ -51,6 +52,7 @@ class FakeServer {
         if (failStatus) return http.Response('{"message":"nope"}', 500);
         status = (jsonDecode(req.body) as Map)['status'] as String;
       }
+      if (req.url.path.endsWith('/series-drop')) duringSeriesCall?.call();
       final undoesSeries = req.method == 'DELETE' && req.url.path.endsWith('/series-drop');
       if (undoesSeries && seriesUndo == null) return http.Response('{"message":"down"}', 500);
       final body = undoesSeries
@@ -249,6 +251,37 @@ void main() {
         account: 'a', relist: false, series: const SeriesDrop(bookIds: ['8']));
     expect(server.status, 'reading');
     expect(ReadStatusMemory.of('8'), isNull);
+  });
+
+  test('a status picked while the series is put back wins over the undo', () async {
+    final cleanup = AbandonCleanup(lib, null, api: server.api, previous: 'reading');
+    ReadStatusMemory.remember('7', 'abandoned');
+    server.status = 'want_to_read';
+    server.seriesUndo = {'restored': [{'bookId': 8, 'status': 'unread'}]};
+    server.duringSeriesCall = () {
+      ReadStatusMemory.remember('7', 'want_to_read');
+      ReadStatusMemory.remember('8', 'reading');
+    };
+    await cleanup.undo('7', server.api, 'reading',
+        account: 'a', relist: false, series: const SeriesDrop(bookIds: ['8']));
+    expect(server.status, 'want_to_read');
+    expect(ReadStatusMemory.of('7'), 'want_to_read');
+    expect(ReadStatusMemory.of('8'), 'reading');
+  });
+
+  testWidgets('a later book picked while the series is dropped keeps its pick on screen', (tester) async {
+    server.seriesDrop = {'seriesName': 'The Saga', 'markedBookIds': [8, 9], 'unfollowed': false};
+    server.duringSeriesCall = () => ReadStatusMemory.remember('8', 'reading');
+    ReadStatusMemory.remember('7', 'reading');
+    await tester.pumpWidget(app(FakeAuth(server.api), lib, button()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('status:reading'));
+    await tester.pumpAndSettle();
+    await pick(tester, 'Abandoned');
+    await tester.pump();
+    expect(ReadStatusMemory.of('8'), 'reading');
+    expect(ReadStatusMemory.of('9'), 'not_interested');
+    await settleToasts(tester);
   });
 
   testWidgets('an undo that cannot be saved says so and changes nothing', (tester) async {
