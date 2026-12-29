@@ -4,10 +4,11 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../services/book_requests.dart';
 import '../site_icons.dart';
+import 'release_check.dart';
 
 /// Dawson's Stacks: the fork's request fields Absorb doesn't read.
 extension StacksRequestFields on BookRequest {
-  /// format_not_available, not_yet_released, missing, grabbed, or null.
+  /// One of [stacksTrackingStatuses], the automatic-only check_failed, or null.
   String? get trackingStatus => raw['trackingStatus'] as String?;
 
   /// The tracking status follows the release date rather than a choice.
@@ -20,10 +21,12 @@ extension StacksRequestFields on BookRequest {
   }
 }
 
+/// The statuses that can be set by hand.
 const stacksTrackingStatuses = ['format_not_available', 'not_yet_released', 'missing', 'grabbed'];
 
 String stacksTrackingLabel(String? status) => switch (status) {
       'format_not_available' => 'Format Not Available',
+      'check_failed' => "Couldn't Check",
       'not_yet_released' => 'Not Yet Released',
       'missing' => 'Missing',
       'grabbed' => 'Grabbed',
@@ -76,7 +79,7 @@ Color stacksMediaColor(BuildContext context, String mediaKind) {
 IconData stacksMediaIcon(String mediaKind) =>
     mediaKind == 'audiobook' ? SiteIcons.headphones : SiteIcons.bookOpen;
 
-Color _trackingColor(BuildContext context, String? status) {
+Color stacksTrackingColor(BuildContext context, String? status) {
   final dark = Theme.of(context).brightness == Brightness.dark;
   return switch (status) {
     'format_not_available' => dark ? const Color(0xFFF0B45A) : const Color(0xFFB7791F),
@@ -101,6 +104,9 @@ class StacksRequestRow extends StatelessWidget {
   final String Function(BookRequest r) outcome;
   final bool Function(BookRequest r) canTrack;
   final void Function(BookRequest r, String? choice) onTrack;
+
+  /// Looks a request's release date up again.
+  final void Function(BookRequest r) onCheckRelease;
   final void Function(BookRequest r) onOpen;
   final Set<int> busy;
 
@@ -119,6 +125,7 @@ class StacksRequestRow extends StatelessWidget {
     required this.outcome,
     required this.canTrack,
     required this.onTrack,
+    required this.onCheckRelease,
     required this.onOpen,
     required this.busy,
     required this.step,
@@ -234,7 +241,11 @@ class StacksRequestRow extends StatelessWidget {
         if (busy.contains(h.id))
           const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
         else if (tracking)
-          _TrackingPill(request: h, editable: canTrack(h), onTrack: onTrack)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            _TrackingPill(request: h, editable: canTrack(h), onTrack: onTrack),
+            if (h.releaseDate == null && h.canCheckRelease && canTrack(h))
+              ReleaseCheckButton(request: h, onPressed: () => onCheckRelease(h)),
+          ])
         else
           _Pill(label: statusLabel(h.status), color: statusColor(h.status), dot: true),
         if (downloading) ...[
@@ -328,7 +339,7 @@ class _TrackingPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = request.trackingStatus;
-    final color = _trackingColor(context, status);
+    final color = stacksTrackingColor(context, status);
     final pill = _Pill(
       label: stacksTrackingLabel(status),
       color: color,
