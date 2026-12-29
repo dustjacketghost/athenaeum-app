@@ -43,7 +43,9 @@ class _DiscoverSettingsScreenState extends State<DiscoverSettingsScreen> {
   @override
   void initState() {
     super.initState();
-    if (_sections.length > 1 && _store.overview == null && !_store.overviewLoading) unawaited(_store.loadOverview());
+    if (_sections.length > 1 && (_store.overview == null || _store.overviewFailed) && !_store.overviewLoading) {
+      unawaited(_store.loadOverview());
+    }
   }
 
   @override
@@ -124,42 +126,43 @@ class _SoonSettings extends StatefulWidget {
 class _SoonSettingsState extends State<_SoonSettings> {
   DiscoverStore get _store => widget.env.store;
 
-  /// What was just picked, until the server has it.
+  /// What was picked here, which the server has unless saving it fails.
   int? _days;
   String? _delivery;
   bool _saving = false;
 
-  Future<void> _save(Map<String, dynamic> change) async {
-    setState(() => _saving = true);
+  Future<void> _save(Map<String, dynamic> change, {int? days, String? delivery}) async {
+    final before = (_days, _delivery);
+    setState(() {
+      _saving = true;
+      _days = days ?? _days;
+      _delivery = delivery ?? _delivery;
+    });
     try {
       await _store.client.releases.saveSettings(change);
-      await _store.loadOverview();
+      unawaited(_store.loadOverview());
     } catch (e) {
       debugPrint('[Stacks] coming soon settings: $e');
       if (mounted) {
+        _days = before.$1;
+        _delivery = before.$2;
         showOverlayToast(context, "Couldn't save that setting", icon: Icons.error_outline_rounded);
       }
     } finally {
       if (mounted) {
-        setState(() {
-          _saving = false;
-          _days = null;
-          _delivery = null;
-        });
+        setState(() => _saving = false);
       }
     }
   }
 
   void _pickDays(int d) {
     if (_saving) return;
-    _days = d;
-    _save({'retentionDays': d});
+    _save({'retentionDays': d}, days: d);
   }
 
   void _pickDelivery(String? v) {
     if (v == null || _saving) return;
-    _delivery = v;
-    _save({'delivery': v == 'default' ? null : v});
+    _save({'delivery': v == 'default' ? null : v}, delivery: v);
   }
 
   @override

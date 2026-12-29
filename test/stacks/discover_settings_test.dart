@@ -62,6 +62,14 @@ void main() {
     expect(fake.releases.calls, contains('settings {delivery: request}'));
   });
 
+  testWidgets('a saved setting stays picked when the page cannot be read again', (tester) async {
+    final fake = await pump(tester, DiscoverSection.soon);
+    fake.releases.failOverview = true;
+    await tester.tap(find.text('60 days'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '60 days')).selected, isTrue);
+  });
+
   group('Following', () {
     testWidgets('lists, filters and unfollows', (tester) async {
       final fake = await pump(tester, DiscoverSection.following);
@@ -158,6 +166,34 @@ void main() {
       await tester.tap(find.text('Load more'));
       await tester.pumpAndSettle();
       expect(find.text('Third'), findsOneWidget);
+    });
+
+    testWidgets('restoring every loaded book brings the next page', (tester) async {
+      final fake = FakeDiscover()..hiddenBooks = [hidden('a', 'First'), hidden('b', 'Second'), hidden('c', 'Third')];
+      await pump(tester, DiscoverSection.hidden, fake: fake);
+      await tester.tap(find.bySemanticsLabel('Restore First'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Restore Second'));
+      await tester.pumpAndSettle();
+      expect(find.text('Third'), findsOneWidget);
+      expect(find.text('No hidden books'), findsNothing);
+    });
+
+    testWidgets('hidden names that do not load can be tried again, and the rest still shows', (tester) async {
+      final fake = FakeDiscover()
+        ..failMutes = true
+        ..mutedNames = [
+          {'kind': 'author', 'name': 'Bo Park'}
+        ]
+        ..excluded = [
+          {'bookId': 4, 'title': 'Old Tide', 'author': 'Ada Lin'}
+        ];
+      await pump(tester, DiscoverSection.hidden, fake: fake);
+      expect(find.text('Old Tide'), findsOneWidget);
+      fake.failMutes = false;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bo Park'), findsOneWidget);
     });
 
     testWidgets('Restore all asks first', (tester) async {

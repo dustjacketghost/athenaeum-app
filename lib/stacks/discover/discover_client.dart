@@ -73,8 +73,20 @@ class BookOrbitDiscoverClient implements DiscoverClient {
 
   @override
   Future<DiscoverAccess> access() async {
-    final (releases, status, requests) =
-        await (api.stacksNewReleasesAvailable(), api.stacksDiscoverStatus(), api.bookRequestAccess()).wait;
+    Object? unknown;
+    final (releases, status, requests) = await (
+      api.stacksNewReleasesAvailable(),
+      api.stacksDiscoverStatus().then<Map<String, dynamic>?>((s) => s, onError: (Object e) {
+        unknown = e;
+        return null;
+      }),
+      api.bookRequestAccess(),
+    ).wait;
+    if (unknown case final e?) {
+      debugPrint('[Stacks] discover status: $e');
+      // Coming soon works without it. With nothing else to show, the page offers to try again.
+      if (!releases) throw e;
+    }
     final suggestions = status?['enabled'] == true;
     final (acknowledged, policy) = await (
       suggestions ? _acknowledged() : Future.value(false),

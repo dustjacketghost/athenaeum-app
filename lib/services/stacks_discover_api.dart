@@ -8,17 +8,26 @@ extension StacksDiscoverApi on BookOrbitApiService {
   /// own permission, the rest needs Discover turned on as well.
   Future<bool> stacksDiscoverAvailable() async {
     if (await stacksNewReleasesAvailable()) return true;
-    return (await stacksDiscoverStatus())?['enabled'] == true;
+    try {
+      return (await stacksDiscoverStatus())?['enabled'] == true;
+    } catch (e) {
+      debugPrint('[Stacks] discover status: $e');
+      return false;
+    }
   }
 
   /// `{enabled, sources}`, or null for somebody who may not use suggestions.
+  /// Throws when the server did not say.
   Future<Map<String, dynamic>?> stacksDiscoverStatus() async {
+    if (!await _can('discover_external')) {
+      return _permissions == null ? throw const StacksApiException(0, 'permissions not read', null) : null;
+    }
     try {
-      if (!await _can('discover_external')) return null;
-      return await _boGet('/discover/status') as Map<String, dynamic>;
-    } catch (e) {
-      debugPrint('[Stacks] discover status: $e');
-      return null;
+      return await _stacks(() async => await _boGet('/discover/status') as Map<String, dynamic>);
+    } on StacksApiException catch (e) {
+      // Not allowed after all, or a server from before Discover.
+      if (e.status == 403 || e.status == 404) return null;
+      rethrow;
     }
   }
 

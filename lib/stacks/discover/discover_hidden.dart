@@ -74,6 +74,8 @@ class _HiddenSettingsState extends State<HiddenSettings> {
   /// Null until read.
   List<({String kind, String name})>? _mutes;
   List<({int bookId, String title, String? author})>? _aside;
+  bool _mutesFailed = false;
+  bool _asideFailed = false;
   final _busy = <Object>{};
 
   @override
@@ -81,7 +83,10 @@ class _HiddenSettingsState extends State<HiddenSettings> {
     super.initState();
     if (_store.canRequest) unawaited(_load(_requested));
     unawaited(_load(_hidden));
-    if (_store.access!.suggestions) unawaited(_loadChoices());
+    if (_store.access!.suggestions) {
+      unawaited(_loadMutes());
+      unawaited(_loadAside());
+    }
   }
 
   Future<void> _load(_Paged<dynamic> list, {bool more = false}) async {
@@ -91,23 +96,32 @@ class _HiddenSettingsState extends State<HiddenSettings> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _loadChoices() async {
+  Future<void> _loadMutes() async {
+    setState(() => _mutesFailed = false);
     try {
-      final (mutes, aside) = await (_store.client.mutes(), _store.client.seedExclusions()).wait;
-      if (!mounted) return;
-      setState(() {
-        _mutes = [
-          for (final m in mutes)
-            if (m is Map) (kind: '${m['kind']}', name: '${m['name']}'),
-        ];
-        _aside = [
-          for (final s in aside)
-            if (s is Map && s['bookId'] is num)
-              (bookId: (s['bookId'] as num).toInt(), title: '${s['title']}', author: s['author'] as String?),
-        ];
-      });
+      final mutes = [
+        for (final m in await _store.client.mutes())
+          if (m is Map) (kind: '${m['kind']}', name: '${m['name']}'),
+      ];
+      if (mounted) setState(() => _mutes = mutes);
     } catch (e) {
-      debugPrint('[Stacks] discover choices: $e');
+      debugPrint('[Stacks] discover hidden names: $e');
+      if (mounted) setState(() => _mutesFailed = true);
+    }
+  }
+
+  Future<void> _loadAside() async {
+    setState(() => _asideFailed = false);
+    try {
+      final aside = [
+        for (final s in await _store.client.seedExclusions())
+          if (s is Map && s['bookId'] is num)
+            (bookId: (s['bookId'] as num).toInt(), title: '${s['title']}', author: s['author'] as String?),
+      ];
+      if (mounted) setState(() => _aside = aside);
+    } catch (e) {
+      debugPrint('[Stacks] discover books set aside: $e');
+      if (mounted) setState(() => _asideFailed = true);
     }
   }
 
@@ -142,6 +156,7 @@ class _HiddenSettingsState extends State<HiddenSettings> {
         await _store.client.restoreHidden(b.key);
         _hidden.drop(b);
         _store.noteShown(b.workKey);
+        if (_hidden.items.isEmpty) await _load(_hidden, more: true);
       });
 
   Future<void> _restoreAll() async {
@@ -249,6 +264,10 @@ class _HiddenSettingsState extends State<HiddenSettings> {
                 }),
               ),
           ]),
+      ] else if (_mutesFailed) ...[
+        const SizedBox(height: 24),
+        const SettingsTitle('Hidden authors and series'),
+        _Failed(onRetry: _loadMutes),
       ],
       if (_aside case final aside?) ...[
         const SizedBox(height: 24),
@@ -273,6 +292,10 @@ class _HiddenSettingsState extends State<HiddenSettings> {
                 }),
               ),
           ]),
+      ] else if (_asideFailed) ...[
+        const SizedBox(height: 24),
+        const SettingsTitle('Books not used for suggestions'),
+        _Failed(onRetry: _loadAside),
       ],
     ]);
   }
@@ -286,11 +309,8 @@ class _HiddenSettingsState extends State<HiddenSettings> {
         if (list.items.isNotEmpty)
           SettingsCard([for (final b in list.items) row(b)])
         else if (list.failed)
-          Row(children: [
-            const Expanded(child: _Note("Couldn't load this list")),
-            TextButton(onPressed: () => _load(list), child: const Text('Try again')),
-          ])
-        else if (!list.loaded)
+          _Failed(onRetry: () => _load(list))
+        else if (!list.loaded || list.next != null)
           const Padding(
             padding: EdgeInsets.all(12),
             child: Center(child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5))),
@@ -303,6 +323,17 @@ class _HiddenSettingsState extends State<HiddenSettings> {
                 onPressed: list.loading ? null : () => _load(list, more: true), child: const Text('Load more')),
           ),
       ];
+}
+
+class _Failed extends StatelessWidget {
+  final VoidCallback onRetry;
+  const _Failed({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        const Expanded(child: _Note("Couldn't load this list")),
+        TextButton(onPressed: onRetry, child: const Text('Try again')),
+      ]);
 }
 
 class _Note extends StatelessWidget {

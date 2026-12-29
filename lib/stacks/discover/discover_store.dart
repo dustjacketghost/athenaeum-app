@@ -144,6 +144,11 @@ class DiscoverStore extends ChangeNotifier {
   final _saved = <String, bool>{};
   int? savedCount;
   int _countTurn = 0;
+  final _saving = <String>{};
+
+  /// Changes the server has not answered yet, and whether to count again after them.
+  int _pending = 0;
+  bool _recount = false;
 
   static String _muteId(String kind, String name) => '$kind:${nameKey(name)}';
 
@@ -160,6 +165,9 @@ class DiscoverStore extends ChangeNotifier {
   bool isSetAside(DiscoverReason r) => _setAside.contains(r.bookId);
 
   Future<void> loadSavedCount() async {
+    // A count read now could miss a change that is still on its way.
+    _recount = _pending > 0;
+    if (_recount) return;
     final turn = ++_countTurn;
     try {
       final total = await client.savedCount();
@@ -174,11 +182,16 @@ class DiscoverStore extends ChangeNotifier {
   void _countSaved(int by) {
     _countTurn++;
     final n = savedCount;
-    if (n != null) savedCount = n + by < 0 ? 0 : n + by;
+    if (n != null) {
+      savedCount = n + by < 0 ? 0 : n + by;
+    } else {
+      _recount = true;
+    }
   }
 
   /// Shows a change at once and takes it back when the server refuses it.
   Future<bool> _attempt(String what, VoidCallback apply, Future<void> Function() send, VoidCallback revert) async {
+    _pending++;
     apply();
     _changed();
     try {
@@ -189,10 +202,15 @@ class DiscoverStore extends ChangeNotifier {
       revert();
       _changed();
       return false;
+    } finally {
+      _pending--;
+      if (_recount && _pending == 0 && !_gone) unawaited(loadSavedCount());
     }
   }
 
+  /// One change per book at a time, so a refused one always goes back to what the server has.
   Future<bool> toggleSaved(DiscoverBook b) {
+    if (!_saving.add(b.workKey)) return Future.value(true);
     final next = !isSaved(b);
     return _attempt(
       'save',
@@ -205,7 +223,7 @@ class DiscoverStore extends ChangeNotifier {
         _saved[b.workKey] = !next;
         _countSaved(next ? -1 : 1);
       },
-    );
+    ).whenComplete(() => _saving.remove(b.workKey));
   }
 
   /// Hides a book from its shelf. The server also takes it off the Saved list.
@@ -245,7 +263,9 @@ class DiscoverStore extends ChangeNotifier {
       debugPrint('[Stacks] discover unhide: $e');
       return false;
     }
-    noteShown(b.workKey);
+    _hidden.remove(b.workKey);
+    _changed();
+    if (release != null) unawaited(loadOverview());
     return true;
   }
 
@@ -253,6 +273,8 @@ class DiscoverStore extends ChangeNotifier {
   void noteShown(String? workKey) {
     workKey == null ? _hidden.clear() : _hidden.remove(workKey);
     _changed();
+    // Coming soon leaves hidden books out when it is read.
+    if (overview != null) unawaited(loadOverview());
   }
 
   Future<bool> setMuted(String kind, String name, bool on) {
@@ -283,7 +305,29 @@ class DiscoverStore extends ChangeNotifier {
   final _mine = <String, Set<String>>{};
   final _checked = <String>{};
 
+  /// The requests behind the marks, so cancelling some leaves the other books' marks alone.
+  final _requests = <String, ({DiscoverBook book, Set<int> ids})>{};
+
+  /// Goes up when a request is made or cancelled; an answer asked for before that is out of date.
+  int _marksTurn = 0;
+
+  void _noteRequests(DiscoverBook b, Iterable<int> ids) =>
+      (_requests[b.workKey] ??= (book: b, ids: <int>{})).ids.addAll(ids);
+
+  void _unmark(DiscoverBook b) {
+    requested.remove(b.workKey);
+    _mine.remove(b.workKey);
+    _requests.remove(b.workKey);
+  }
+
   Set<String> requestedFormats(DiscoverBook b) => _mine[b.workKey] ?? const {};
+
+  /// Whether there is a format left this reader could ask for.
+  bool canAskFor(DiscoverBook b) {
+    final asked = requestedFormats(b);
+    if (asked.length == 1 && access?.formatLocked == true) return !asked.containsAll(access!.defaultFormats!);
+    return asked.length < 2;
+  }
 
   /// The formats one tap on Request asks for: the server's default, or the
   /// other one once one is asked for. Null when only the server knows.
@@ -301,6 +345,8 @@ class DiscoverStore extends ChangeNotifier {
       if (res.done) {
         requested.add(b.workKey);
         (_mine[b.workKey] ??= {}).addAll(res.formats);
+        _noteRequests(b, res.requestIds);
+        _marksTurn++;
         if (b.release != null) unawaited(loadOverview());
       }
       return res;
@@ -349,41 +395,40 @@ class DiscoverStore extends ChangeNotifier {
   }
 
   /// Takes requests back. False when the server kept any of them.
-  Future<bool> cancel(List<int> requestIds, {DiscoverBook? book}) async {
-    var ok = false;
+  Future<bool> cancel(List<int> requestIds) async {
+    final kept = {...requestIds};
     try {
-      ok = ((await client.cancelRequests(requestIds))['failed'] as List? ?? const []).isEmpty;
+      final failed = (await client.cancelRequests(requestIds))['failed'] as List? ?? const [];
+      kept.removeWhere((id) => !failed.contains(id));
     } catch (e) {
       debugPrint('[Stacks] discover cancel: $e');
     }
-    if (book != null) {
-      requested.remove(book.workKey);
-      _mine.remove(book.workKey);
-      _checked.remove(book.workKey);
-      // Still standing in part, or asked for by somebody else too: the server says.
-      unawaited(checkRequests([book]));
-    } else {
-      // Cancelled from a list that does not name the work.
-      requested.clear();
-      _mine.clear();
-      _checked.clear();
-      for (final list in _lists.values) {
-        unawaited(checkRequests(list.books));
-      }
+    _marksTurn++;
+    final touched = <DiscoverBook>[];
+    for (final (:book, :ids) in _requests.values.toList()) {
+      if (!ids.any(requestIds.contains)) continue;
+      touched.add(book);
+      ids.removeWhere((id) => requestIds.contains(id) && !kept.contains(id));
+      if (ids.isEmpty) _unmark(book);
     }
+    // Still standing in part, or asked for by somebody else too: the server says.
+    unawaited(checkRequests(touched, again: true));
     if (overview != null) unawaited(loadOverview());
     _changed();
-    return ok;
+    return kept.isEmpty;
   }
 
   /// Marks the books that were asked for already. 25 at a time, as each is
-  /// asked about once per format and the server takes 50 questions.
-  Future<void> checkRequests(List<DiscoverBook> books) async {
+  /// asked about once per format and the server takes 50 questions. With
+  /// [again] the answers replace the marks the books have.
+  Future<void> checkRequests(List<DiscoverBook> books, {bool again = false}) async {
     if (!canRequest) return;
     const kinds = ['ebook', 'audiobook'];
+    if (again) _checked.removeAll([for (final b in books) b.workKey]);
     final open = [for (final b in books) if (_checked.add(b.workKey)) b];
     for (var at = 0; at < open.length; at += 25) {
       final part = open.skip(at).take(25).toList();
+      final turn = _marksTurn;
       try {
         final answers = await client.availability([
           for (final b in part)
@@ -396,12 +441,19 @@ class DiscoverStore extends ChangeNotifier {
                 if (b.links.isNotEmpty) ...{'providerKey': b.links.first.source, 'providerId': b.links.first.id},
               },
         ]);
-        if (answers.length != part.length * kinds.length) return;
+        if (_gone || answers.length != part.length * kinds.length) return;
+        if (turn != _marksTurn) {
+          final rest = open.skip(at).toList();
+          _checked.removeAll([for (final b in rest) b.workKey]);
+          return await checkRequests(rest, again: again);
+        }
         for (final (i, b) in part.indexed) {
+          if (again) _unmark(b);
           for (final (k, kind) in kinds.indexed) {
             final a = answers[i * kinds.length + k];
             if (a is! Map || a['existingRequestId'] == null) continue;
             requested.add(b.workKey);
+            _noteRequests(b, [(a['existingRequestId'] as num).toInt()]);
             if (a['alreadySubscribed'] == true) (_mine[b.workKey] ??= {}).add(kind);
           }
         }

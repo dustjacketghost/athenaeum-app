@@ -160,6 +160,13 @@ class FakeDiscover implements DiscoverClient {
   Set<String> askedFor = {};
   bool failPut = false;
   bool failAccess = false;
+  bool failSearch = false;
+  bool failMutes = false;
+  bool failCancel = false;
+
+  /// Holds these answers back until completed.
+  Completer<void>? holdPut;
+  Completer<void>? holdAvailability;
 
   @override
   Future<DiscoverAccess> access() async {
@@ -183,14 +190,16 @@ class FakeDiscover implements DiscoverClient {
   @override
   Future<int> savedCount() async => savedBooks.length;
   @override
-  Future<List<dynamic>> mutes() async => mutedNames;
+  Future<List<dynamic>> mutes() async => failMutes ? throw Exception('offline') : mutedNames;
   @override
   Future<List<dynamic>> seedExclusions() async => excluded;
 
   @override
   Future<void> put(String path, Map<String, dynamic> change) async {
     calls.add('put $path ${{...change}..remove('work')}');
-    if (failPut) throw Exception('offline');
+    final failing = failPut;
+    await holdPut?.future;
+    if (failing) throw Exception('offline');
   }
 
   @override
@@ -206,6 +215,7 @@ class FakeDiscover implements DiscoverClient {
   @override
   Future<Map<String, dynamic>> cancelRequests(List<int> requestIds) async {
     calls.add('cancel ${requestIds.join(',')}');
+    if (failCancel) throw Exception('offline');
     return {'cancelled': requestIds, 'failed': []};
   }
 
@@ -243,13 +253,17 @@ class FakeDiscover implements DiscoverClient {
       };
 
   @override
-  Future<List<dynamic>> availability(List<Map<String, dynamic>> items) async => [
-        for (final i in items)
-          {
-            'existingRequestId': askedFor.contains(i['title']) ? 5 : null,
-            'alreadySubscribed': askedFor.contains(i['title']),
-          },
-      ];
+  Future<List<dynamic>> availability(List<Map<String, dynamic>> items) async {
+    final answers = [
+      for (final i in items)
+        {
+          'existingRequestId': askedFor.contains(i['title']) ? 5 : null,
+          'alreadySubscribed': askedFor.contains(i['title']),
+        },
+    ];
+    await holdAvailability?.future;
+    return answers;
+  }
 
   @override
   Future<({List<dynamic> collections, List<dynamic> scopes})> seeds() async => (
@@ -262,7 +276,7 @@ class FakeDiscover implements DiscoverClient {
       );
 
   @override
-  Future<List<dynamic>> searchBooks(String query) async => [
+  Future<List<dynamic>> searchBooks(String query) async => failSearch ? throw Exception('offline') : [
         {'id': 21, 'title': 'Glass Harbour', 'libraryName': 'Shelf'},
         {'id': 22, 'title': 'Glass House', 'libraryName': 'Shelf'},
       ];

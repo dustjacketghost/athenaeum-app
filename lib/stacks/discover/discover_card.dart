@@ -461,8 +461,8 @@ class _DiscoverCardState extends State<DiscoverCard> {
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: good)),
           ]),
         ),
-      if (mine.length == 1) const SizedBox(height: 8),
-      if (mine.length < 2)
+      if (mine.isNotEmpty && store.canAskFor(b)) const SizedBox(height: 8),
+      if (store.canAskFor(b))
         _RequestButton(
           words: requestWords(store.formatsToRequest(b)),
           quiet: mine.isNotEmpty,

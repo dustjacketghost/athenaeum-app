@@ -441,7 +441,7 @@ class _SuggestionPage extends StatelessWidget {
       'noMatch' => noMatch,
       'allOwned' => 'Every suggested book is already in your library',
       'empty' => 'No related books found',
-      _ => 'No more suggestions to show',
+      _ => list.hasMore ? null : 'No more suggestions to show',
     };
   }
 
@@ -487,7 +487,7 @@ class _SuggestionPage extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         sliver: SliverMainAxisGroup(slivers: slivers),
       ),
-      if (any || retry)
+      if (any || retry || (list.hasMore && !list.loading))
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 36),

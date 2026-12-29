@@ -7,6 +7,7 @@ import '../site_icons.dart';
 import 'discover.dart';
 import 'discover_client.dart';
 import 'discover_env.dart' show DiscoverSheetTitle;
+import 'discover_tabs.dart' show DiscoverFailed;
 
 /// What For you starts from: the reader's own reading, one of their
 /// collections or Smart Scopes, or books they pick.
@@ -136,6 +137,9 @@ class _BookPickerState extends State<_BookPicker> {
   final _picked = <int, _Found>{};
   List<_Found> _found = const [];
   String _searchedFor = '';
+
+  /// The search that did not come through.
+  String? _failed;
   Timer? _debounce;
   int _turn = 0;
 
@@ -156,6 +160,7 @@ class _BookPickerState extends State<_BookPicker> {
       return setState(() {
         _found = const [];
         _searchedFor = '';
+        _failed = null;
       });
     }
     try {
@@ -163,6 +168,7 @@ class _BookPickerState extends State<_BookPicker> {
       if (!mounted || turn != _turn) return;
       setState(() {
         _searchedFor = q;
+        _failed = null;
         _found = [
           for (final r in rows)
             if (r is Map && r['id'] is num)
@@ -171,6 +177,11 @@ class _BookPickerState extends State<_BookPicker> {
       });
     } catch (e) {
       debugPrint('[Stacks] discover book search: $e');
+      if (!mounted || turn != _turn) return;
+      setState(() {
+        _found = const [];
+        _failed = q;
+      });
     }
   }
 
@@ -216,7 +227,9 @@ class _BookPickerState extends State<_BookPicker> {
             ),
           const SizedBox(height: 6),
           Expanded(
-            child: _found.isEmpty && _searchedFor.isNotEmpty
+            child: _failed != null
+                ? DiscoverFailed(text: "Couldn't search your library", onRetry: () => _search(_failed!))
+                : _found.isEmpty && _searchedFor.isNotEmpty
                 ? Center(child: Text('No books found', style: TextStyle(color: cs.onSurfaceVariant)))
                 : ListView(children: [
                     for (final b in _found)

@@ -68,7 +68,7 @@ class DiscoverEnv {
     if (res.requestIds.isEmpty) {
       _say(nav, text);
     } else {
-      _offerUndo(nav, text, _good, () => store.cancel(res.requestIds, book: b), "Couldn't cancel that request");
+      _offerUndo(nav, text, _good, () => store.cancel(res.requestIds), "Couldn't cancel that request");
     }
     _offerSeries(nav, b);
   }

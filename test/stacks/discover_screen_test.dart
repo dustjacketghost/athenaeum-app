@@ -312,6 +312,20 @@ void main() {
       expect(titled('Paper Moons'), findsOneWidget);
     });
 
+    testWidgets('hiding every loaded book leaves the way to more', (tester) async {
+      final fake = FakeDiscover(allowed: everything)
+        ..lists['library'] = [page([suggestion('a', 'Glass Harbour')], next: 'more')];
+      await pump(tester, fake);
+      await tester.tap(find.text('Show suggestions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Not interested in Glass Harbour'));
+      await tester.pumpAndSettle();
+      expect(titled('Glass Harbour'), findsNothing);
+      expect(find.text('No more suggestions to show'), findsNothing);
+      expect(find.text('More suggestions'), findsOneWidget);
+      await settle(tester);
+    });
+
     testWidgets('a requested book keeps its cover with a check', (tester) async {
       final fake = suggesting();
       await pump(tester, fake);
@@ -390,6 +404,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Choose books'));
       await tester.pumpAndSettle();
+      fake.failSearch = true;
+      await tester.enterText(find.byType(TextField), 'gla');
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(find.text("Couldn't search your library"), findsOneWidget);
+      fake.failSearch = false;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('Glass House'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'glass');
       await tester.pumpAndSettle(const Duration(milliseconds: 400));
       await tester.tap(find.text('Glass House'));
