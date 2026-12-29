@@ -122,7 +122,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           unawaited(_store.loadOverview());
         }
       case DiscoverTab.saved:
-        unawaited(_store.loadSavedCount());
+        if (_store.acknowledged) unawaited(_store.loadSavedCount());
       case null:
     }
   }
@@ -587,18 +587,18 @@ class _SavedTab extends StatefulWidget {
 
 class _SavedTabState extends State<_SavedTab> {
   List<DiscoverBook> _books = const [];
-  int? _next = 0;
+  late int? _next = widget.env.store.acknowledged ? 0 : null;
   bool _loading = false;
   bool _failed = false;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    if (_next != null) _load();
   }
 
   Future<void> _load({bool more = false}) async {
-    if (_loading || (more && _next == null)) return;
+    if (!widget.env.store.acknowledged || _loading || (more && _next == null)) return;
     setState(() => _loading = true);
     try {
       final j = await widget.env.store.client.saved(more ? _next! : 0);

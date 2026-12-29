@@ -256,8 +256,10 @@ void main() {
     testWidgets('says once what is sent to the sites before the first lookup', (tester) async {
       final fake = suggesting(
           allowed: const DiscoverAccess(suggestions: true, sources: ['audible', 'goodreads']));
+      fake.savedBooks = [suggestion('s', 'Kept Book')];
       await pump(tester, fake);
       expect(fake.calls, isEmpty);
+      expect(find.text('Saved'), findsOneWidget);
       await tester.tap(find.text('Show suggestions'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Audible and Goodreads the title and author'), findsOneWidget);
@@ -269,6 +271,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Show suggestions').last);
       await tester.pumpAndSettle();
       expect(fake.calls.take(2), ['acknowledge', 'list library']);
+      expect(find.bySemanticsLabel('Saved, 1'), findsOneWidget);
       expect(titled('Glass Harbour'), findsOneWidget);
     });
 

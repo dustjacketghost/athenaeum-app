@@ -21,7 +21,7 @@ class DiscoverHeader extends StatelessWidget {
       );
 }
 
-/// Tabs with a short line under the open one, sharing the width evenly.
+/// Tabs with a short line under the open one, sharing the width.
 class LineTabs extends StatelessWidget {
   final List<String> labels;
   final int selected;
@@ -47,6 +47,8 @@ class LineTabs extends StatelessWidget {
         child: Row(children: [
           for (final (i, label) in labels.indexed)
             Expanded(
+              // A longer name gets more of the width.
+              flex: label.length + 6,
               child: Semantics(
                 button: true,
                 selected: i == selected,

@@ -57,13 +57,16 @@ class _RatingSheet extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Slider(
-              max: 5,
-              // A tenth of a point on the reader's own scale.
-              divisions: scale.max * 10,
-              value: (filters.minRatings[s] ?? 0).clamp(0, 5),
-              semanticFormatterCallback: (v) => v == 0 ? 'Any rating' : '${scale.site(v)} and up',
-              onChanged: (v) => set(filters.copyWith(minRatings: {...filters.minRatings, s: v})),
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(tickMarkShape: SliderTickMarkShape.noTickMark),
+              child: Slider(
+                max: 5,
+                // A tenth of a point on the reader's own scale.
+                divisions: scale.max * 10,
+                value: (filters.minRatings[s] ?? 0).clamp(0, 5),
+                semanticFormatterCallback: (v) => v == 0 ? 'Any rating' : '${scale.site(v)} and up',
+                onChanged: (v) => set(filters.copyWith(minRatings: {...filters.minRatings, s: v})),
+              ),
             ),
           ),
         ],

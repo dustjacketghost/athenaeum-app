@@ -96,7 +96,7 @@ class _SeedListState extends State<_SeedList> {
       row(LucideIcons.bookOpen, DiscoverSeed.reading),
       ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-        leading: Icon(SiteIcons.bookPlus, size: 21, color: cs.primary),
+        leading: Icon(SiteIcons.search, size: 21, color: cs.primary),
         title: const Text('Choose books'),
         onTap: () => Navigator.pop(context, true),
       ),

@@ -67,7 +67,7 @@ class DiscoverStore extends ChangeNotifier {
       final a = await client.access();
       access = a;
       acknowledged = a.acknowledged;
-      if (a.suggestions) unawaited(loadSavedCount());
+      if (a.suggestions && a.acknowledged) unawaited(loadSavedCount());
     } catch (e) {
       debugPrint('[Stacks] discover access: $e');
       accessFailed = true;
@@ -101,6 +101,7 @@ class DiscoverStore extends ChangeNotifier {
   Future<void> acknowledge() async {
     await client.acknowledge();
     acknowledged = true;
+    unawaited(loadSavedCount());
   }
 
   // Coming soon.

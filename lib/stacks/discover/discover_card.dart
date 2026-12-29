@@ -89,7 +89,10 @@ void showDiscoverHoldMenu(BuildContext page, DiscoverEnv env, DiscoverBook b) {
 
 /// Saved belongs to suggestions, and a book there needs a site to lead back to.
 bool canSave(DiscoverEnv env, DiscoverBook b) =>
-    env.store.access?.suggestions == true && (b.release == null || b.links.isNotEmpty);
+    env.store.access?.suggestions == true &&
+    // The server keeps no list for somebody who has not agreed to lookups yet.
+    env.store.acknowledged &&
+    (b.release == null || b.links.isNotEmpty);
 
 class _SheetRow extends StatelessWidget {
   final IconData icon;
@@ -247,7 +250,8 @@ class _DiscoverCardState extends State<DiscoverCard> {
           left: 0,
           right: 0,
           height: 340,
-          child: ExcludeSemantics(
+          child: _ScrollsAway(
+            scroll: widget.scroll,
             child: ShaderMask(
               blendMode: BlendMode.dstIn,
               shaderCallback: (r) => const LinearGradient(
@@ -473,6 +477,26 @@ class _DiscoverCardState extends State<DiscoverCard> {
           },
         ),
     ];
+  }
+}
+
+/// Moves up with the page it lies behind, so text never ends up over it.
+class _ScrollsAway extends StatelessWidget {
+  final ScrollController? scroll;
+  final Widget child;
+  const _ScrollsAway({required this.scroll, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final still = ExcludeSemantics(child: child);
+    final scroll = this.scroll;
+    if (scroll == null) return still;
+    return AnimatedBuilder(
+      animation: scroll,
+      builder: (_, child) => Transform.translate(
+          offset: Offset(0, scroll.hasClients ? -scroll.offset.clamp(0.0, 400.0) : 0), child: child),
+      child: still,
+    );
   }
 }
 
