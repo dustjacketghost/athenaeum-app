@@ -5,6 +5,7 @@ import 'package:absorb/providers/auth_provider.dart';
 import 'package:absorb/providers/library_provider.dart';
 import 'package:absorb/screens/reading_log_screen.dart';
 import 'package:absorb/services/api_service.dart';
+import 'package:absorb/services/progress_sync_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -36,7 +37,7 @@ BookOrbitApiService _server() {
     token: '',
     httpClient: MockClient((req) async {
       final path = req.url.path.replaceFirst('/api/v1', '');
-      if (req.method == 'DELETE' && path == '/books/42/reading-attempts/8') {
+      if (req.method == 'DELETE' && path.startsWith('/books/42/reading-attempts/8')) {
         attempts.removeWhere((a) => a['id'] == 8);
         return http.Response('', 204);
       }
@@ -90,6 +91,22 @@ void main() {
     return lib;
   }
 
+  // First, as the sync service queues its writes on a future kept from the first test that uses it,
+  // which never completes in a later one.
+  testWidgets('the phone forgets its saved place when the sessions go too', (tester) async {
+    await ProgressSyncService().saveLocal(itemId: '42', currentTime: 900, duration: 3600, speed: 1);
+    await open(tester);
+    await tester.tap(find.text('Attempt 2'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete its sessions too'));
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Attempt 2'), findsNothing);
+    expect(await ProgressSyncService().getLocal('42'), isNull);
+  });
+
   testWidgets('deleting an attempt tells the library the reads changed', (tester) async {
     final lib = await open(tester);
     await tester.tap(find.text('Attempt 2'));
@@ -103,6 +120,18 @@ void main() {
 
     expect(find.text('Attempt 2'), findsNothing);
     expect(lib.changed, ['42']);
+  });
+
+  testWidgets('the phone keeps its saved place when only the attempt goes', (tester) async {
+    await ProgressSyncService().saveLocal(itemId: '42', currentTime: 900, duration: 3600, speed: 1);
+    await open(tester);
+    await tester.tap(find.text('Attempt 2'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    expect(await ProgressSyncService().getLocal('42'), isNotNull);
   });
 
   test('a finished book that was played again is finished once the new read is gone', () async {

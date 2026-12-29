@@ -44,15 +44,35 @@ String? attemptDatesProblem(String? startedOn, String? endedOn) =>
 
 String? _dayOf(Object? v) => v is String && v.length >= 10 ? v.substring(0, 10) : null;
 
+/// Whether a read has sessions to delete with it. One in progress counts none
+/// until its second, though the first belongs to it too.
+bool attemptHasSessions(Map<String, dynamic> attempt) =>
+    ((attempt['totalSessions'] as num?) ?? 0) > 0 || attempt['outcome'] == null;
+
+/// Whether the book's saved place is where this read left it: the read in
+/// progress, or else the one that ended last. Deleting such a read with its
+/// sessions clears the place on the server.
+bool attemptHoldsPlace(List<Map<String, dynamic>> attempts, Map<String, dynamic> attempt) {
+  if (attempt['outcome'] == null) return true;
+  String day(Map<String, dynamic> a) => '${a['endedOn'] ?? a['startedOn'] ?? ''}';
+  int id(Map<String, dynamic> a) => (a['id'] as num?)?.toInt() ?? 0;
+  return attempts.every((other) {
+    if (other['id'] == attempt['id']) return true;
+    if (other['outcome'] == null) return false;
+    final order = day(other).compareTo(day(attempt));
+    return order < 0 || (order == 0 && id(other) < id(attempt));
+  });
+}
+
 /// Opens the sheet that edits or deletes one read of a book. [save] gets
-/// only the changed fields; [delete] is left out for accounts the website
-/// doesn't show its bin to.
+/// only the changed fields; [delete] is told whether the read's sessions go
+/// too, and is left out for accounts the website doesn't show its bin to.
 Future<AttemptEditResult?> showAttemptSheet(
   BuildContext context, {
   required String title,
   required Map<String, dynamic> attempt,
   required Future<void> Function(Map<String, dynamic> patch) save,
-  Future<void> Function()? delete,
+  Future<void> Function(bool withSessions)? delete,
 }) =>
     showModalBottomSheet<AttemptEditResult>(
       context: context,
@@ -66,7 +86,7 @@ class AttemptEditorPanel extends StatefulWidget {
   final String title;
   final Map<String, dynamic> attempt;
   final Future<void> Function(Map<String, dynamic> patch) save;
-  final Future<void> Function()? delete;
+  final Future<void> Function(bool withSessions)? delete;
 
   /// Today, for tests; the phone's date otherwise.
   final DateTime? today;
@@ -147,12 +167,24 @@ class _AttemptEditorPanelState extends State<AttemptEditorPanel> {
   }
 
   Future<void> _delete() async {
+    var withSessions = false;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Delete ${widget.title.toLowerCase()}?'),
-        content: const Text('It comes off this book\'s reading log. A completed read also stops counting in your '
-            'stats and Year in Review. Any reading sessions stay in the log. This can\'t be undone.'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('This can\'t be undone.'),
+          if (attemptHasSessions(widget.attempt))
+            StatefulBuilder(
+              builder: (_, setTick) => CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: const Text('Delete its sessions too'),
+                value: withSessions,
+                onChanged: (v) => setTick(() => withSessions = v ?? false),
+              ),
+            ),
+        ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
@@ -160,7 +192,7 @@ class _AttemptEditorPanelState extends State<AttemptEditorPanel> {
       ),
     );
     if (ok != true || !mounted) return;
-    await _run(widget.delete!, AttemptEditResult.deleted, "Couldn't delete this attempt. Try again.");
+    await _run(() => widget.delete!(withSessions), AttemptEditResult.deleted, "Couldn't delete this attempt. Try again.");
   }
 
   Future<void> _run(Future<void> Function() call, AttemptEditResult result, String failure) async {

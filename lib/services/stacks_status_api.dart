@@ -30,10 +30,16 @@ extension StacksStatusApi on BookOrbitApiService {
         return _stacksStatusAfterAttemptChange(bookId);
       });
 
-  /// Deletes a read, as the bin on the website's Reading log does. Returns
-  /// the book's status afterwards.
-  Future<String?> stacksDeleteAttempt(String bookId, int attemptId) => _stacks(() async {
-        await _boDelete('/books/$bookId/reading-attempts/$attemptId');
+  /// Deletes a read, as the bin on the website's Reading log does, and
+  /// [withSessions] its sessions along with it. Returns the book's status
+  /// afterwards.
+  Future<String?> stacksDeleteAttempt(String bookId, int attemptId, {bool withSessions = false}) => _stacks(() async {
+        await _boDelete('/books/$bookId/reading-attempts/$attemptId${withSessions ? '/with-sessions' : ''}');
+        if (withSessions) {
+          _forgetListeningStats();
+          // The saved place may have gone with it, and its revision too.
+          BookOrbitApiService._revisions.remove(_key(bookId));
+        }
         return _stacksStatusAfterAttemptChange(bookId);
       });
 
