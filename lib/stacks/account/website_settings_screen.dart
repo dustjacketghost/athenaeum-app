@@ -337,17 +337,17 @@ class _WebsiteSettingsScreenState extends State<WebsiteSettingsScreen> {
                 ),
                 if (_mayRequest) ...[
                   const SizedBox(height: 24),
-                  const _GroupLabel('Book requests'),
+                  const _GroupLabel('Book Radar'),
                   _SettingsCard(
                     children: [
                       _SwitchRow(
-                        title: 'Show Book Requests',
+                        title: 'Show Book Radar',
                         hint:
                             'Show request pages, prompts, and settings in this account. '
                             'Existing requests keep running when hidden.',
                         value: showRequests,
                         busy: _saving.contains('showBookRequests'),
-                        onChanged: (on) => _set('showBookRequests', on, 'Could not update Book Requests visibility'),
+                        onChanged: (on) => _set('showBookRequests', on, 'Could not update Book Radar visibility'),
                       ),
                       if (showRequests && _languageLoaded)
                         ListTile(

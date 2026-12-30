@@ -240,7 +240,7 @@ void main() {
   group('book requests', () {
     testWidgets('are left out for an account that cannot request books', (tester) async {
       await pump(tester, FakeSettings({}));
-      expect(find.text('Show Book Requests'), findsNothing);
+      expect(find.text('Show Book Radar'), findsNothing);
       expect(find.text('Request language'), findsNothing);
     });
 
@@ -248,7 +248,7 @@ void main() {
       final fake = FakeSettings({}, may: true, language: 'en');
       await pump(tester, fake);
       expect(find.text('English'), findsOneWidget);
-      await tester.tap(find.text('Show Book Requests'));
+      await tester.tap(find.text('Show Book Radar'));
       await tester.pumpAndSettle();
       expect(fake.saves, [
         {'showBookRequests': false},
@@ -283,7 +283,7 @@ void main() {
     testWidgets('a server without the language setting just leaves that row out', (tester) async {
       final fake = FakeSettings({}, may: true)..languageFails = true;
       await pump(tester, fake);
-      expect(find.text('Show Book Requests'), findsOneWidget);
+      expect(find.text('Show Book Radar'), findsOneWidget);
       expect(find.text('Request language'), findsNothing);
     });
   });

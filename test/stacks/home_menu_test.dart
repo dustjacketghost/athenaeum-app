@@ -159,7 +159,7 @@ void main() {
     expect(find.text('Customize'), findsOneWidget);
   });
 
-  testWidgets('Book Requests opens the list, and its + starts a new one', (tester) async {
+  testWidgets('Book Radar opens the list, and its + starts a new one', (tester) async {
     final server = _Server();
     final lib = _Library(['Shelf']);
     await _openMenu(tester, server, lib);

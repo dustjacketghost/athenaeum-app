@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../l10n/app_localizations.dart';
 import '../services/bookorbit_admin.dart';
 import '../services/wording.dart';
 import '../stacks/releases/new_releases_hold.dart';
-import '../stacks/site_icons.dart';
 
 /// One choice for what holding a nav tab does. The shell maps ids to the
 /// actual actions; the settings dialog only needs ids, icons and labels for
@@ -39,7 +39,7 @@ const navHoldOptions = [
   NavHoldOption('rmabSearch', Icons.auto_stories_rounded),
   NavHoldOption('rmabRequests', Icons.playlist_add_check_rounded),
   NavHoldOption('rmabWeb', Icons.public_rounded),
-  NavHoldOption('bookRequests', SiteIcons.bookPlus),
+  NavHoldOption('bookRequests', LucideIcons.radar),
   NavHoldOption(StacksNewReleasesHold.id, StacksNewReleasesHold.icon),
   NavHoldOption(StacksNewReleasesHold.soonId, StacksNewReleasesHold.soonIcon),
   NavHoldOption('admin', Icons.admin_panel_settings_rounded, isFolder: true),

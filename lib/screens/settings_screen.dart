@@ -105,7 +105,6 @@ import '../widgets/cover_glow.dart';
 import '../widgets/absorbing_card_preview.dart';
 import '../stacks/signin/bookorbit_only.dart';
 import '../stacks/scene_skip/scene_skip.dart' show SceneSkipSettingGroup;
-import '../stacks/site_icons.dart';
 import '../stacks/taxonomy/taxonomy_widgets.dart' show TaxonomyDisplaySettingTile;
 import '../stacks/book_page/book_page_layout.dart' show BookPageLayoutSettingTile;
 import '../stacks/brand/title_font.dart';
@@ -5854,7 +5853,7 @@ class SettingsScreenState extends State<SettingsScreen> {
         children: [
           if (_bookRequestsOn) ...[
             SettingsTile(
-              icon: SiteIcons.bookPlus,
+              icon: LucideIcons.radar,
               title: l.breqTitle,
               subtitle: l.breqSettingsSubtitle,
               trailing: Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant.withValues(alpha: 0.5)),

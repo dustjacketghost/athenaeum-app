@@ -46,8 +46,7 @@
     {
       "file": "lib/screens/settings_screen.dart",
       "text": [
-        "StacksLicensesCard",
-        "site_icons"
+        "StacksLicensesCard"
       ]
     },
     {
@@ -82,5 +81,8 @@
         "athenaeum_icons"
       ]
     }
+  ],
+  "history": [
+    "2026-12-30: no longer checks for `site_icons` in settings_screen.dart. The only icon it drew there, Book Requests, is now the radar icon that book-radar checks (#129)"
   ]
 }

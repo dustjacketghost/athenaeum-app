@@ -634,7 +634,7 @@ void main() {
     }
   });
 
-  testWidgets('a book in a card opens its details, and Out Tuesday opens Book Requests', (tester) async {
+  testWidgets('a book in a card opens its details, and Out Tuesday opens Book Radar', (tester) async {
     final server = FakeServer();
     final prefs = await prefsShowing([DashboardWidgetType.currentlyReading, DashboardWidgetType.upcomingReleases]);
     await tester.pumpWidget(host(StacksDashboard(source: server.source, scope: 'test|ann', prefs: prefs)));
@@ -650,7 +650,7 @@ void main() {
     await tester.tap(tile(DashboardWidgetType.upcomingReleases));
     await tester.pumpAndSettle();
     expect(find.text('In library'), findsOneWidget);
-    await tester.tap(find.text('2 more on Book Requests'));
+    await tester.tap(find.text('2 more on Book Radar'));
     await tester.pumpAndSettle();
     expect(server.requestsOpened, 1);
   });

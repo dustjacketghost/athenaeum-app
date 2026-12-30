@@ -7,11 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../site_icons.dart';
-
 enum HomeMenuEntry {
   library('library', 'Library', Icons.library_books_outlined),
-  bookRequests('book-requests', 'Book Requests', SiteIcons.bookPlus),
+  bookRequests('book-requests', 'Book Radar', LucideIcons.radar),
   bookDock('book-dock', 'Book Dock', LucideIcons.packageOpen),
   timeline('timeline', 'Timeline', LucideIcons.calendarDays),
   /// Saved under the name it had before it became Discover.

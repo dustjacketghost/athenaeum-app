@@ -47,6 +47,9 @@ KEY_TEXT = {
     "Icons include Solar by 480 Design and Font Awesome Free (CC BY 4.0).",
     # Sign-in has no server picker to point at (lib/stacks/signin).
     "authServerIsAudiobookshelf": f"This is an Audiobookshelf server. This app only signs in to {SERVER_NAME} servers.",
+    # The website's name for asking for books (its BookOrbit update of 2026-12-30).
+    "breqTitle": "Book Radar",
+    "navHoldBookRequests": "Book Radar",
     "smartScopeUnsupportedRule": f"This rule can only be changed on the {SERVER_NAME} website. It's kept as it is.",
 }
 
