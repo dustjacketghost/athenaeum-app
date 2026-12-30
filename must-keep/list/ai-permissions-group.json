@@ -1,0 +1,22 @@
+{
+  "id": "ai-permissions-group",
+  "name": "Build story guides sits under AI features",
+  "kind": "decision",
+  "area": "Settings",
+  "what": "The permission shows only in the AI features group, not in Absorb's Library list too.",
+  "since": "2026-12-28",
+  "contains": [
+    {
+      "file": "lib/stacks/admin/fork_permissions.dart",
+      "text": [
+        "'library_generate_story_guide'"
+      ]
+    },
+    {
+      "file": "lib/services/bookorbit_admin.dart",
+      "text": [
+        "// 'library_generate_story_guide' is under AI features"
+      ]
+    }
+  ]
+}

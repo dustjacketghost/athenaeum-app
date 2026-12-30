@@ -1,0 +1,23 @@
+{
+  "id": "library-search-bar",
+  "name": "The whole search bar shows in Library",
+  "kind": "feature",
+  "area": "Library",
+  "what": "The Library header measures its own height so the search box is never cut off.",
+  "prs": [
+    70
+  ],
+  "since": "2026-12-16",
+  "files": [
+    "lib/stacks/layout/measured_height.dart",
+    "test/stacks/measured_height_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/library_screen.dart",
+      "text": [
+        "_headerHeights"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "home-ebook-covers",
+  "name": "Ebook covers on Home widgets",
+  "kind": "feature",
+  "area": "Home",
+  "what": "Currently Reading and Pick for Me show the ebook cover.",
+  "prs": [
+    121
+  ],
+  "since": "2026-12-29",
+  "files": [
+    "lib/stacks/home/dashboard_view.dart",
+    "test/stacks/dashboard_view_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/services/bookorbit_api_service.dart",
+      "text": [
+        "stacksEbookCoverUrl"
+      ]
+    }
+  ]
+}

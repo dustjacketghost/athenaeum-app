@@ -1,0 +1,27 @@
+{
+  "id": "app-icons",
+  "name": "The six temple icons",
+  "kind": "feature",
+  "area": "App itself",
+  "what": "The launcher icon is the temple painting in six colors, with Twilight purple as the default, picked in Settings > App icon.",
+  "prs": [
+    25
+  ],
+  "since": "2026-12-09",
+  "files": [
+    "android/app/src/stacks/res/mipmap-anydpi-v26/ic_launcher_sky.xml",
+    "android/app/src/stacks/res/mipmap-anydpi-v26/ic_launcher_yellow.xml",
+    "lib/stacks/app_icons.dart",
+    "scripts/stacks/make_icons.py",
+    "scripts/stacks/rebrand.py",
+    "test/stacks/app_icons_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/widgets/app_icon_picker.dart",
+      "text": [
+        "String appIconName(AppLocalizations l, String id) => switch (appIconOption(id).id) {"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "id": "book-dock-page",
+  "name": "Book Dock on its own page",
+  "kind": "decision",
+  "area": "Book Dock",
+  "what": "Book Dock has its own page and is left out of the library list, where Absorb puts it.",
+  "prs": [
+    100
+  ],
+  "since": "2026-12-22",
+  "files": [
+    "lib/services/stacks_book_dock_api.dart",
+    "lib/stacks/book_dock/book_dock_counts.dart",
+    "lib/stacks/book_dock/book_dock_row.dart",
+    "lib/stacks/book_dock/book_dock_screen.dart",
+    "lib/stacks/book_dock/book_dock_search.dart",
+    "lib/stacks/book_dock/book_dock_waiting_builder.dart",
+    "test/stacks/book_dock_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/providers/library_provider.dart",
+      "text": [
+        "_pickRestoredLibrary"
+      ]
+    },
+    {
+      "file": "lib/screens/library_screen.dart",
+      "text": [
+        "_bookDockSearch",
+        "_onBookDockFound"
+      ]
+    },
+    {
+      "file": "lib/screens/server_notifications_screen.dart",
+      "text": [
+        "book_dock_screen"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "book_dock"
+      ]
+    },
+    {
+      "file": "lib/services/api_service.dart",
+      "text": [
+        "stacks_book_dock_api"
+      ]
+    },
+    {
+      "file": "lib/services/bookorbit_api_service.dart",
+      "text": [
+        "if (n == 2) return _json({'libraries': await _libraries()});"
+      ]
+    },
+    {
+      "file": "lib/services/bookorbit_mapper.dart",
+      "text": [
+        "holdReason"
+      ]
+    },
+    {
+      "file": "lib/services/server_notifications.dart",
+      "text": [
+        "book-dock"
+      ]
+    }
+  ]
+}

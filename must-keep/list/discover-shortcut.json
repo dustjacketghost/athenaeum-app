@@ -1,0 +1,49 @@
+{
+  "id": "discover-shortcut",
+  "name": "Discover as a tab hold shortcut",
+  "kind": "feature",
+  "area": "Discover",
+  "what": "Holding a tab can open Discover or its Coming soon tab.",
+  "prs": [
+    21,
+    127
+  ],
+  "since": "2026-12-08",
+  "files": [
+    "lib/stacks/discover/discover_covers.dart",
+    "lib/stacks/discover/discover_rows.dart",
+    "lib/stacks/discover/discover_screen.dart",
+    "lib/stacks/messages/screen_reader.dart",
+    "lib/stacks/releases/new_releases_hold.dart",
+    "lib/stacks/releases/release_calendar.dart",
+    "test/stacks/discover_screen_test.dart",
+    "test/stacks/new_releases_hold_test.dart",
+    "test/stacks/top_message_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "android/app/src/main/kotlin/com/barnabas/absorb/MainActivity.kt",
+      "text": [
+        "StacksScreenReader"
+      ]
+    },
+    {
+      "file": "lib/screens/app_shell.dart",
+      "text": [
+        "StacksNewReleasesHold"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "StacksNewReleasesHold"
+      ]
+    },
+    {
+      "file": "lib/widgets/nav_hold_options.dart",
+      "text": [
+        "StacksNewReleasesHold"
+      ]
+    }
+  ]
+}

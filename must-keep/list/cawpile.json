@@ -1,0 +1,42 @@
+{
+  "id": "cawpile",
+  "name": "CAWPILE ratings",
+  "kind": "feature",
+  "area": "Ratings",
+  "what": "Seven scores with the website's icons and rules, half stars, and no star row on the sheet.",
+  "prs": [
+    54,
+    62,
+    103,
+    97
+  ],
+  "since": "2026-12-13",
+  "files": [
+    "lib/services/stacks_rating_api.dart",
+    "lib/stacks/account/website_settings_screen.dart",
+    "lib/stacks/rating/cawpile.dart",
+    "lib/stacks/rating/cawpile_widgets.dart",
+    "lib/stacks/rating/my_rating_display.dart",
+    "lib/stacks/rating/personal_rating_card.dart",
+    "lib/stacks/site_icons.dart",
+    "scripts/stacks/make_site_icons.py",
+    "test/stacks/cawpile_test.dart",
+    "test/stacks/rating_default_test.dart",
+    "test/stacks/website_settings_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/main.dart",
+      "text": [
+        "RatingDefaultPrefs"
+      ]
+    },
+    {
+      "file": "lib/widgets/book_detail_sheet.dart",
+      "text": [
+        "_cawpileFor",
+        "myRating"
+      ]
+    }
+  ]
+}

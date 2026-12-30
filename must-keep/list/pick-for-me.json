@@ -1,0 +1,29 @@
+{
+  "id": "pick-for-me",
+  "name": "Pick for Me",
+  "kind": "feature",
+  "area": "Home",
+  "what": "Pick for Me is a Home widget and a button on Library, with Listen and Read, and follows series order.",
+  "prs": [
+    69
+  ],
+  "since": "2026-12-16",
+  "files": [
+    "lib/services/stacks_dashboard_api.dart",
+    "lib/stacks/home/dashboard_tiles.dart",
+    "lib/stacks/home/dashboard_view.dart",
+    "lib/stacks/home/dashboard_widgets.dart",
+    "lib/stacks/home/pick_for_me_button.dart",
+    "lib/stacks/home/start_book.dart",
+    "test/stacks/dashboard_view_test.dart",
+    "test/stacks/dashboard_widgets_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/library_screen.dart",
+      "text": [
+        "StacksPickForMeButton"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "home-widget-sizes",
+  "name": "Small, Wide and Large Home widgets",
+  "kind": "feature",
+  "area": "Home",
+  "what": "Each Home widget but the streak banner can be Small, Wide or Large.",
+  "prs": [
+    56
+  ],
+  "since": "2026-12-13",
+  "files": [
+    "lib/stacks/home/dashboard_prefs.dart",
+    "lib/stacks/home/dashboard_tiles.dart",
+    "lib/stacks/home/dashboard_view.dart",
+    "lib/stacks/home/widget_customize.dart",
+    "test/stacks/dashboard_view_test.dart",
+    "test/stacks/dashboard_widgets_test.dart"
+  ]
+}

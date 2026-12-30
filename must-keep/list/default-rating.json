@@ -1,0 +1,36 @@
+{
+  "id": "default-rating",
+  "name": "Default rating",
+  "kind": "feature",
+  "area": "Ratings",
+  "what": "Settings > Website settings picks what Rate opens: 5 stars, 10 points or CAWPILE.",
+  "prs": [
+    97
+  ],
+  "since": "2026-12-22",
+  "files": [
+    "lib/stacks/account/website_settings_screen.dart",
+    "lib/stacks/rating/cawpile_widgets.dart",
+    "lib/stacks/rating/my_rating_display.dart",
+    "lib/stacks/rating/personal_rating_card.dart",
+    "lib/stacks/rating/rate_sheet.dart",
+    "lib/stacks/rating/rating_default.dart",
+    "test/stacks/cawpile_test.dart",
+    "test/stacks/rating_default_test.dart",
+    "test/stacks/website_settings_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/main.dart",
+      "text": [
+        "RatingDefaultPrefs"
+      ]
+    },
+    {
+      "file": "lib/widgets/book_detail_sheet.dart",
+      "text": [
+        "myRating"
+      ]
+    }
+  ]
+}

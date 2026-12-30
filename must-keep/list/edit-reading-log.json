@@ -1,0 +1,27 @@
+{
+  "id": "edit-reading-log",
+  "name": "Editing and deleting a read",
+  "kind": "feature",
+  "area": "Reading",
+  "what": "Attempts can be corrected or deleted, together with their sessions if wanted.",
+  "prs": [
+    63,
+    122
+  ],
+  "since": "2026-12-14",
+  "files": [
+    "lib/services/stacks_status_api.dart",
+    "lib/stacks/status/attempt_editor.dart",
+    "test/stacks/attempt_editor_test.dart",
+    "test/stacks/reading_log_attempt_refresh_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/reading_log_screen.dart",
+      "text": [
+        "_statusNow",
+        "_mayDeleteAttempts"
+      ]
+    }
+  ]
+}

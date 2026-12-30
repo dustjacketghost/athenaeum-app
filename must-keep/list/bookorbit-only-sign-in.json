@@ -1,0 +1,60 @@
+{
+  "id": "bookorbit-only-sign-in",
+  "name": "Sign-in is only for the Athenaeum server",
+  "kind": "decision",
+  "area": "Settings",
+  "what": "The sign-in screens don't offer Audiobookshelf or show Absorb's notice about BookOrbit support.",
+  "prs": [
+    33
+  ],
+  "since": "2026-12-10",
+  "files": [
+    "lib/stacks/signin/bookorbit_only.dart",
+    "test/stacks/bookorbit_only_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/providers/auth_provider.dart",
+      "text": [
+        "bookorbit_only"
+      ]
+    },
+    {
+      "file": "lib/screens/login_screen.dart",
+      "text": [
+        "signInBackend",
+        "eligible"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "bookorbit_only"
+      ]
+    },
+    {
+      "file": "lib/services/setup_link_service.dart",
+      "text": [
+        "bookOrbitOnlyMessage"
+      ]
+    },
+    {
+      "file": "lib/tv/tv_login_screen.dart",
+      "text": [
+        "bookorbit_only"
+      ]
+    },
+    {
+      "file": "lib/tv/tv_shell.dart",
+      "text": [
+        "bookorbit_only"
+      ]
+    },
+    {
+      "file": "lib/widgets/setup_link_login.dart",
+      "text": [
+        "setupLinkErrorMessage"
+      ]
+    }
+  ]
+}

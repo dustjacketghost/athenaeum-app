@@ -1,0 +1,38 @@
+{
+  "id": "notification-inbox",
+  "name": "The notification inbox",
+  "kind": "feature",
+  "area": "Notifications",
+  "what": "One line per notification with a floating row of filter icons.",
+  "prs": [
+    93
+  ],
+  "since": "2026-12-22",
+  "files": [
+    "lib/stacks/notifications/header_bell.dart",
+    "lib/stacks/notifications/notification_filters.dart",
+    "lib/stacks/notifications/notification_inbox.dart",
+    "test/stacks/notification_inbox_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/home_screen.dart",
+      "text": [
+        "HeaderNotificationBell"
+      ]
+    },
+    {
+      "file": "lib/screens/server_notifications_screen.dart",
+      "text": [
+        "notification_inbox",
+        "onMarkAllRead"
+      ]
+    },
+    {
+      "file": "lib/services/server_notifications.dart",
+      "text": [
+        "story_guides_imported_needs_review"
+      ]
+    }
+  ]
+}

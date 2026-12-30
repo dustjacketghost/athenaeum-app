@@ -1,0 +1,32 @@
+{
+  "id": "site-rating-chips",
+  "name": "StoryGraph ratings and the Apple Books logo",
+  "kind": "feature",
+  "area": "Ratings",
+  "what": "Site rating chips include StoryGraph, and Apple Books shows its real logo.",
+  "prs": [
+    92,
+    57
+  ],
+  "since": "2026-12-13",
+  "files": [
+    "lib/stacks/provider_icon.dart",
+    "lib/stacks/releases/release_store_badges.dart",
+    "test/stacks/provider_icon_test.dart",
+    "test/stacks/storygraph_rating_chip_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/services/bookorbit_mapper.dart",
+      "text": [
+        "storygraph"
+      ]
+    },
+    {
+      "file": "lib/widgets/book_detail_sheet.dart",
+      "text": [
+        "provider_icon"
+      ]
+    }
+  ]
+}

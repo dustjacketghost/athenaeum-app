@@ -1,0 +1,39 @@
+{
+  "id": "series-popup",
+  "name": "The series pop-up",
+  "kind": "feature",
+  "area": "Book requests",
+  "what": "Every book of a series with Request, Request earlier books, Request all missing and Auto-request.",
+  "prs": [
+    13,
+    114
+  ],
+  "since": "2026-12-07",
+  "files": [
+    "lib/services/stacks_releases_api.dart",
+    "lib/stacks/releases/new_releases.dart",
+    "lib/stacks/series/series_books.dart",
+    "lib/stacks/series/series_books_sheet.dart",
+    "lib/stacks/series/series_offer.dart",
+    "test/stacks/new_releases_test.dart",
+    "test/stacks/series_books_test.dart",
+    "test/stacks/series_client_test.dart",
+    "test/stacks/series_offer_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/book_requests_screen.dart",
+      "text": [
+        "_offerSeries",
+        "_seriesPopup"
+      ]
+    },
+    {
+      "file": "lib/widgets/series_books_sheet.dart",
+      "text": [
+        "_openStacksSeriesPopup",
+        "BookOrbitSeriesBooksClient"
+      ]
+    }
+  ]
+}

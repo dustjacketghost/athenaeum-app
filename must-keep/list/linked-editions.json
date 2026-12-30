@@ -1,0 +1,68 @@
+{
+  "id": "linked-editions",
+  "name": "Linked editions as one book",
+  "kind": "feature",
+  "area": "Library",
+  "what": "Linked editions show as one card with an Editions row on the book's page.",
+  "prs": [
+    37,
+    41
+  ],
+  "since": "2026-12-10",
+  "files": [
+    "lib/stacks/editions/book_editions.dart",
+    "lib/stacks/rating/cover_rating_pill.dart",
+    "lib/stacks/releases/release_day_alerts.dart",
+    "lib/stacks/story/previously.dart",
+    "test/stacks/cover_rating_pill_test.dart",
+    "test/stacks/editions_test.dart",
+    "test/stacks/previously_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/library_screen.dart",
+      "text": [
+        "_onRatingSaved",
+        "RatingMemory"
+      ]
+    },
+    {
+      "file": "lib/services/api_service.dart",
+      "text": [
+        "keepEditions"
+      ]
+    },
+    {
+      "file": "lib/services/bookorbit_api_service.dart",
+      "text": [
+        "collapseLinked",
+        "keepEditions"
+      ]
+    },
+    {
+      "file": "lib/services/bookorbit_mapper.dart",
+      "text": [
+        "editionCount"
+      ]
+    },
+    {
+      "file": "lib/services/episode_notification_service.dart",
+      "text": [
+        "BookOrbitApiService"
+      ]
+    },
+    {
+      "file": "lib/widgets/book_detail_sheet.dart",
+      "text": [
+        "BookOrbitApiService",
+        "_editionsRevision"
+      ]
+    },
+    {
+      "file": "lib/widgets/library_grid_tiles.dart",
+      "text": [
+        "coverRatingBottom"
+      ]
+    }
+  ]
+}

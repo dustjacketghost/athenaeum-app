@@ -1,0 +1,30 @@
+{
+  "id": "release-day-alerts",
+  "name": "Alerts while the app is closed",
+  "kind": "feature",
+  "area": "Notifications",
+  "what": "The app checks every 30 minutes and sends one alert on the day a followed book comes out.",
+  "prs": [
+    38
+  ],
+  "since": "2026-12-10",
+  "files": [
+    "lib/stacks/releases/background_check_default.dart",
+    "lib/stacks/releases/release_day_alerts.dart",
+    "test/stacks/release_day_alerts_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/services/episode_notification_service.dart",
+      "text": [
+        "BookOrbitApiService"
+      ]
+    },
+    {
+      "file": "lib/services/player_settings.dart",
+      "text": [
+        "defaultBackgroundCheckMinutes"
+      ]
+    }
+  ]
+}

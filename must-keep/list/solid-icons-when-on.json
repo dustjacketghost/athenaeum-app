@@ -1,0 +1,52 @@
+{
+  "id": "solid-icons-when-on",
+  "name": "Solid icons for what is on, and the orbit spinner",
+  "kind": "feature",
+  "area": "Icons and look",
+  "what": "Icons are outlined and turn solid when on (the open tab, locks, check marks, play and pause). Loading shows the orbit spinner.",
+  "prs": [
+    117
+  ],
+  "since": "2026-12-28",
+  "files": [
+    "lib/stacks/brand/orbit_spinner.dart",
+    "lib/stacks/taxonomy/taxonomy_icon_bodies.dart",
+    "scripts/stacks/make_icon_outlines.py",
+    "scripts/stacks/rebrand.py",
+    "test/stacks/icon_notices_test.dart",
+    "test/stacks/orbit_spinner_test.dart",
+    "test/stacks/taxonomy_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/app_shell.dart",
+      "text": [
+        "library_books"
+      ]
+    },
+    {
+      "file": "lib/screens/stats_screen.dart",
+      "text": [
+        "play_arrow_outlined"
+      ]
+    },
+    {
+      "file": "lib/widgets/book_detail_sheet.dart",
+      "text": [
+        "create_new_folder_outlined"
+      ]
+    },
+    {
+      "file": "lib/widgets/library_sort_filter_sheet.dart",
+      "text": [
+        "play_arrow_outlined"
+      ]
+    },
+    {
+      "file": "scripts/stacks/rebrand.py",
+      "text": [
+        "CircularProgressIndicator"
+      ]
+    }
+  ]
+}

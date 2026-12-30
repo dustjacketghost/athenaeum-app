@@ -1,0 +1,63 @@
+{
+  "id": "scene-skip-screens",
+  "name": "Scene marks, countdown and list",
+  "kind": "feature",
+  "area": "Story and AI",
+  "what": "The player shades scenes and counts down before a skip, Undo skip and Skip scene work on the lock screen, and found scenes are listed.",
+  "prs": [
+    88,
+    89,
+    94,
+    85,
+    84,
+    86
+  ],
+  "since": "2026-12-21",
+  "files": [
+    "android/app/src/stacks/res/drawable/ic_skip_scene.xml",
+    "android/app/src/stacks/res/drawable/ic_skip_undo.xml",
+    "lib/stacks/scene_skip/model_wait.dart",
+    "lib/stacks/scene_skip/scene_list.dart",
+    "lib/stacks/scene_skip/scene_marks.dart",
+    "lib/stacks/scene_skip/scene_scan.dart",
+    "lib/stacks/scene_skip/scene_skip.dart",
+    "lib/stacks/scene_skip/scene_skip_core.dart",
+    "test/stacks/model_wait_test.dart",
+    "test/stacks/scene_countdown_test.dart",
+    "test/stacks/scene_skip_ready_test.dart",
+    "test/stacks/scene_skip_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/services/audio_player_service.dart",
+      "text": [
+        "SceneSkip",
+        "scene_skip"
+      ]
+    },
+    {
+      "file": "lib/services/read_listen_sync.dart",
+      "text": [
+        "whenModelFree"
+      ]
+    },
+    {
+      "file": "lib/widgets/absorbing_card.dart",
+      "text": [
+        "SceneCountdownCover"
+      ]
+    },
+    {
+      "file": "lib/widgets/card_edge_progress_bar.dart",
+      "text": [
+        "SceneStretches"
+      ]
+    },
+    {
+      "file": "lib/widgets/card_progress_bar.dart",
+      "text": [
+        "SceneStretches"
+      ]
+    }
+  ]
+}

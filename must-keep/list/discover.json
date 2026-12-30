@@ -1,0 +1,69 @@
+{
+  "id": "discover",
+  "name": "Discover with Coming soon",
+  "kind": "feature",
+  "area": "Discover",
+  "what": "The website's Discover page, in place of New Releases, with covers, a list and a calendar.",
+  "prs": [
+    6,
+    15,
+    16,
+    113,
+    126,
+    127
+  ],
+  "since": "2026-12-29",
+  "files": [
+    "lib/stacks/discover/discover.dart",
+    "lib/stacks/discover/discover_card.dart",
+    "lib/stacks/discover/discover_covers.dart",
+    "lib/stacks/discover/discover_hidden.dart",
+    "lib/stacks/discover/discover_rows.dart",
+    "lib/stacks/discover/discover_screen.dart",
+    "lib/stacks/discover/discover_store.dart",
+    "lib/stacks/messages/screen_reader.dart",
+    "test/stacks/discover_screen_test.dart",
+    "test/stacks/discover_settings_test.dart",
+    "test/stacks/new_releases_hold_test.dart",
+    "test/stacks/top_message_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "android/app/src/main/kotlin/com/barnabas/absorb/MainActivity.kt",
+      "text": [
+        "StacksScreenReader"
+      ]
+    },
+    {
+      "file": "lib/screens/book_requests_screen.dart",
+      "text": [
+        "requestStatusLabel"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "_discoverOn",
+        "_loadDiscover"
+      ]
+    },
+    {
+      "file": "lib/services/api_service.dart",
+      "text": [
+        "stacks_discover_api"
+      ]
+    },
+    {
+      "file": "lib/services/episode_notification_service.dart",
+      "text": [
+        "discover_screen"
+      ]
+    },
+    {
+      "file": "lib/widgets/nav_hold_options.dart",
+      "text": [
+        "StacksNewReleasesHold"
+      ]
+    }
+  ]
+}
