@@ -346,32 +346,32 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       onShow: () => _show(list),
       any: books.isNotEmpty,
       slivers: [
-        ..._days(ahead),
+        if (ahead.isNotEmpty) ..._days(ahead),
         if (recent.isNotEmpty) ...[
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: EdgeInsets.only(top: _shownView == DiscoverView.list && ahead.isNotEmpty ? 22 : 0, bottom: 10),
               child: Text('Just out', style: Theme.of(context).textTheme.sectionTitle?.copyWith(fontSize: 19)),
             ),
           ),
-          _books(recent, showDates: true),
+          if (_shownView == DiscoverView.list)
+            SliverBookRows(env: _env, books: recent)
+          else
+            SliverCoverGrid(env: _env, books: recent, showDates: true),
         ],
       ],
     );
   }
 
-  Widget _books(List<DiscoverBook> books, {String? day, bool showDates = false}) =>
-      _shownView == DiscoverView.list
-          ? SliverBookRows(key: ValueKey('rows-$day'), env: _env, books: books, day: day, showDates: showDates)
-          : SliverCoverGrid(key: ValueKey('day-$day'), env: _env, books: books, day: day, showDates: showDates);
-
-  List<Widget> _days(List<DiscoverBook> books) => [
-        for (final (:day, books: group) in byReleaseDay(books)) ...[
-          SliverToBoxAdapter(child: ReleaseDayHeading(day: day, today: _env.today)),
-          _books(group, day: day),
-          const SliverToBoxAdapter(child: SizedBox(height: 8)),
-        ],
-      ];
+  List<Widget> _days(List<DiscoverBook> books) => _shownView == DiscoverView.list
+      ? [SliverBookRows(env: _env, books: books)]
+      : [
+          for (final (:day, books: group) in byReleaseDay(books)) ...[
+            SliverToBoxAdapter(child: ReleaseDayHeading(day: day, today: _env.today)),
+            SliverCoverGrid(key: ValueKey('day-$day'), env: _env, books: group, day: day),
+            const SliverToBoxAdapter(child: SizedBox(height: 8)),
+          ],
+        ];
 
   // Coming soon from followed authors and series.
 
@@ -434,7 +434,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                           env: _env, books: [for (final b in books) if (ids.contains(b.release!.id)) b], day: day);
                     },
                   )
-                : SliverMainAxisGroup(slivers: _days(books)),
+                : SliverMainAxisGroup(slivers: books.isEmpty ? const [] : _days(books)),
           ),
         ],
       ),

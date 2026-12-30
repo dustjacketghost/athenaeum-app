@@ -248,12 +248,10 @@ abstract class BookTile extends StatelessWidget {
     showDiscoverHoldMenu(context, env, book);
   }
 
-  Widget hideButton(BuildContext context, {Color? fill, Color? ink}) => CoverButton(
+  Widget hideButton(BuildContext context) => CoverButton(
         icon: SiteIcons.eyeOff,
         tooltip: 'Not interested',
         label: 'Not interested in ${book.title}',
-        fill: fill,
-        ink: ink,
         onTap: () => env.hide(Navigator.of(context), book),
       );
 
@@ -413,22 +411,22 @@ class _DateChip extends StatelessWidget {
   const _DateChip(this.date, {required this.showDay});
 
   @override
-  Widget build(BuildContext context) => _Chip(child: FormatDay(date, showDay: showDay));
+  Widget build(BuildContext context) => _Chip(child: FormatDay(date, label: showDay ? shortDay(date.day) : null));
 }
 
 /// Which format comes out on a day. The plain Material names are drawn as the
 /// filled book and headphones, which read better this small.
 class FormatDay extends StatelessWidget {
   final ReleaseDay date;
-  final bool showDay;
+  final String? label;
   final Color color;
-  const FormatDay(this.date, {super.key, required this.showDay, this.color = Colors.white});
+  const FormatDay(this.date, {super.key, this.label, this.color = Colors.white});
 
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, spacing: 3, children: [
         if (date.ebook) Icon(Icons.menu_book, size: 13, color: color),
         if (date.audiobook) Icon(Icons.headphones, size: 13, color: color),
-        if (showDay) Text(shortDay(date.day), style: _chipText.copyWith(color: color)),
+        if (label != null) Text(label!, style: _chipText.copyWith(color: color)),
       ]);
 }
 
@@ -436,8 +434,7 @@ class FormatDay extends StatelessWidget {
 class SiteRatings extends StatelessWidget {
   final DiscoverEnv env;
   final List<SiteRating> ratings;
-  final TextStyle style;
-  const SiteRatings({super.key, required this.env, required this.ratings, this.style = _chipText});
+  const SiteRatings({super.key, required this.env, required this.ratings});
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -448,7 +445,7 @@ class SiteRatings extends StatelessWidget {
           return Row(mainAxisSize: MainAxisSize.min, spacing: 3, children: [
             Icon(Icons.star_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
             for (final r in ratings) ...[
-              Text(scale.site(r.rating), style: style),
+              Text(scale.site(r.rating), style: _chipText),
               if (named) SiteLogo(r.source, icons: env.icons, size: 12),
             ],
           ]);
@@ -477,10 +474,6 @@ class CoverButton extends StatelessWidget {
   final VoidCallback onTap;
   final bool filled;
   final bool busy;
-
-  /// For a button that is not over a cover.
-  final Color? fill;
-  final Color? ink;
   const CoverButton({
     super.key,
     required this.icon,
@@ -489,8 +482,6 @@ class CoverButton extends StatelessWidget {
     required this.onTap,
     this.filled = false,
     this.busy = false,
-    this.fill,
-    this.ink,
   });
 
   @override
@@ -511,13 +502,13 @@ class CoverButton extends StatelessWidget {
             child: Container(
               width: 36,
               height: 36,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: fill ?? (filled ? cs.primary : _scrim)),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: filled ? cs.primary : _scrim),
               child: busy
                   ? Padding(
                       padding: const EdgeInsets.all(10),
                       child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary),
                     )
-                  : Icon(icon, size: 18, color: ink ?? (filled ? cs.onPrimary : Colors.white)),
+                  : Icon(icon, size: 18, color: filled ? cs.onPrimary : Colors.white),
             ),
           ),
         ),

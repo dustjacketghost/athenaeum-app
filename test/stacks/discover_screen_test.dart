@@ -226,7 +226,9 @@ void main() {
       expect(find.byType(BookListRow), findsNWidgets(2));
       expect(find.byType(CoverTile), findsNothing);
       expect(find.bySemanticsLabel('The Salt Road, Salt Road #2, Ada Lin, Ebook, Dec 20, Audiobook, Jan 2'), findsOneWidget);
-      expect(find.text('Jan 2'), findsOneWidget);
+      for (final d in ['Dec 20', 'Jan 2', 'Dec 21']) {
+        expect(find.text(d), findsOneWidget);
+      }
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('stacks.newReleases.view'), 'rows');
 
@@ -234,10 +236,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(fake.releases.calls, contains('request 1 ebook+audiobook'));
       expect(find.byType(BookListRow), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Not interested in Glass Harbour'));
-      await tester.pumpAndSettle();
-      expect(find.byType(BookListRow), findsNothing);
       await settle(tester);
+      await tester.tap(find.text('Glass Harbour'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DiscoverCard), findsOneWidget);
+      await settle(tester);
+    });
+
+    testWidgets('the list gives both formats one date, and says what is out', (tester) async {
+      await pump(tester, coming([
+        release(1, 'The Salt Road', '2026-12-07', ebook: '2026-12-07', audio: '2026-12-07'),
+        release(2, 'Glass Harbour', '2026-12-21', ebook: '2026-12-21', audio: '2026-12-21'),
+      ]), prefs: {'stacks.newReleases.view': 'rows'});
+      expect(find.text('Out now'), findsOneWidget);
+      expect(find.text('Dec 21'), findsOneWidget);
     });
 
     testWidgets('the list opens on the saved choice', (tester) async {
