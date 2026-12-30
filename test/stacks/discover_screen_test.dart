@@ -271,6 +271,31 @@ void main() {
       expect(tall.height, tall.width * 1.5);
     });
 
+    testWidgets('the chosen day shows covers or a list, remembered on its own', (tester) async {
+      final prefs = {'stacks.newReleases.view': 'calendar'};
+      await pump(tester, coming([release(1, 'The Salt Road', '2026-12-20', ebook: '2026-12-20')]), prefs: prefs);
+      expect(find.byTooltip('List'), findsNothing, reason: 'no books today');
+      Future<void> pick() async {
+        await tester.tap(find.bySemanticsLabel('Sunday, December 20, 2026, 1 book'));
+        await tester.pumpAndSettle();
+      }
+
+      await pick();
+      expect(find.byType(CoverTile), findsOneWidget);
+      await tester.tap(find.byTooltip('List'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BookListRow), findsOneWidget);
+      final saved = await SharedPreferences.getInstance();
+      expect(saved.getString('stacks.newReleases.view'), 'calendar');
+      expect(saved.getString('stacks.newReleases.dayView'), 'rows');
+
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, coming([release(1, 'The Salt Road', '2026-12-20', ebook: '2026-12-20')]),
+          prefs: {...prefs, 'stacks.newReleases.dayView': 'rows'});
+      await pick();
+      expect(find.byType(BookListRow), findsOneWidget);
+    });
+
     testWidgets('the calendar moves between months and back to today', (tester) async {
       await pump(tester, coming([release(1, 'The Salt Road', '2027-01-02', audio: '2027-01-02')]),
           prefs: {'stacks.newReleases.view': 'calendar'});

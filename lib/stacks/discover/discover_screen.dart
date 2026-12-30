@@ -86,6 +86,7 @@ class DiscoverScreen extends StatefulWidget {
 
 class _DiscoverScreenState extends State<DiscoverScreen> {
   static const _viewKey = 'stacks.newReleases.view';
+  static const _dayViewKey = 'stacks.newReleases.dayView';
 
   late final _store = DiscoverStore(widget.client);
   late final _env = DiscoverEnv(
@@ -93,6 +94,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   late DiscoverTab? _tab = widget.tab;
   DiscoverSeed _seed = DiscoverSeed.reading;
   DiscoverView _view = DiscoverView.covers;
+
+  /// How the calendar shows the chosen day's books.
+  DiscoverView _dayView = DiscoverView.covers;
 
   @override
   void initState() {
@@ -119,10 +123,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   Future<void> _readView() async {
     final saved = await AccountPrefs.getString(_viewKey);
+    final day = await AccountPrefs.getString(_dayViewKey);
     final tall = await PlayerSettings.getRectangleCoversFor(widget.libraryId);
     if (!mounted) return;
     setState(() {
       _env.squareCovers = !tall;
+      _dayView = day == DiscoverView.list.saved ? DiscoverView.list : DiscoverView.covers;
       _view = DiscoverView.values.firstWhere((v) => v.saved == saved, orElse: () => DiscoverView.covers);
     });
   }
@@ -212,6 +218,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   void _setView(DiscoverView view) {
     setState(() => _view = view);
     unawaited(AccountPrefs.setString(_viewKey, view.saved));
+  }
+
+  void _setDayView(DiscoverView view) {
+    setState(() => _dayView = view);
+    unawaited(AccountPrefs.setString(_dayViewKey, view.saved));
   }
 
   Future<void> _openSettings([DiscoverSection? section]) =>
@@ -428,16 +439,57 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 ? ReleaseCalendar(
                     items: [for (final b in books) b.release!],
                     today: _env.today,
+                    dayAction: _DaySwitch(view: _dayView, onPick: _setDayView),
                     dayBuilder: (day, items) {
                       final ids = {for (final i in items) i.id};
-                      return SliverCoverGrid(
-                          env: _env, books: [for (final b in books) if (ids.contains(b.release!.id)) b], day: day);
+                      final shown = [for (final b in books) if (ids.contains(b.release!.id)) b];
+                      return _dayView == DiscoverView.list
+                          ? SliverBookRows(env: _env, books: shown)
+                          : SliverCoverGrid(env: _env, books: shown, day: day);
                     },
                   )
                 : SliverMainAxisGroup(slivers: books.isEmpty ? const [] : _days(books)),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Covers or a list for the calendar's chosen day.
+class _DaySwitch extends StatelessWidget {
+  final DiscoverView view;
+  final ValueChanged<DiscoverView> onPick;
+  const _DaySwitch({required this.view, required this.onPick});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: cs.onSurface.withValues(alpha: 0.05),
+      shape: StadiumBorder(side: BorderSide(color: cs.onSurface.withValues(alpha: 0.12))),
+      clipBehavior: Clip.antiAlias,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final v in const [DiscoverView.covers, DiscoverView.list])
+          Tooltip(
+            message: v.label,
+            excludeFromSemantics: true,
+            child: Semantics(
+              button: true,
+              selected: v == view,
+              label: v.label,
+              child: InkWell(
+                onTap: () => onPick(v),
+                child: Container(
+                  width: 46,
+                  height: 36,
+                  color: v == view ? cs.primary.withValues(alpha: 0.18) : null,
+                  child: Icon(v.icon, size: 18, color: v == view ? cs.primary : cs.onSurfaceVariant),
+                ),
+              ),
+            ),
+          ),
+      ]),
     );
   }
 }

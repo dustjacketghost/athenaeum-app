@@ -380,7 +380,9 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   Covers take the app's cover shape setting, the open library's own one first
   (2026-12-30). A picture of the other shape is shown whole over a soft copy of
   itself, as Discover has one picture per book. Coming soon is shown as covers,
-  a list (`discover_rows.dart`) or a calendar, picked from a menu in the header.
+  a list with a date for each format (`discover_rows.dart`) or a calendar, picked
+  from a menu in the header. The calendar's chosen day has its own switch between
+  covers and the list.
 - **Follow from author and series pages** (2026-12-09). An author's page and a
   series' page have the website's Follow / Following button, which follows the
   name for Coming soon (`lib/stacks/releases/release_follow_button.dart`).
