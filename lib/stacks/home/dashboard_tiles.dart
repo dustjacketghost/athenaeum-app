@@ -345,7 +345,7 @@ class DashboardTile extends StatelessWidget {
         Widget? requests(BuildContext? sheet, int moreCount) => source.openRequests == null
             ? null
             : _SeeAll(
-                moreCount > 0 ? '$moreCount more on Book Requests' : 'Open Book Requests',
+                moreCount > 0 ? '$moreCount more on Book Radar' : 'Open Book Radar',
                 onPressed: () {
                   if (sheet != null) Navigator.of(sheet).pop();
                   source.openRequests!(context);

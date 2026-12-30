@@ -31,7 +31,7 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   titles until then is gone.
   On phones, Home's row is the greeting, search (opens Library with its search
   box ready), a menu and the bell. The menu (`lib/stacks/home/home_menu.dart`)
-  drops down with Library (with more than one), Book Requests (with a + to
+  drops down with Library (with more than one), Book Radar (with a + to
   start one), Book Dock (with the number waiting), Timeline, Discover, Pick for Me and Downloads, and can also hold
   Bookmarks, Achievements, Year in Review and Go Offline. Customize Home's Menu
   tab orders and hides them (`home_menu_prefs.dart`, kept per account). The
@@ -255,7 +255,7 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   name ("Good afternoon, Hads") and shows the website's dashboard widgets: the
   Reading Streak as a banner, the others as small tiles two to a row. Tapping a
   tile opens its fuller card, where the yearly reading goal can be set, books
-  open their details and Out Tuesday opens Book Requests. Shelves sit in the
+  open their details and Out Tuesday opens Book Radar. Shelves sit in the
   website's bordered panels with its icons and a count. Customize Home has a
   Widgets tab beside Shelves to show, hide and reorder them; the choices stay
   on the phone per account, apart from the website's. The numbers come from the
@@ -281,8 +281,8 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   own, because a server older than its December 2026 update turns down a whole
   batch over an id it does not know; such a server shows "Needs the latest
   website update". The wand is Hads' pick for the `dices` Lucide icon.
-- **Out Tuesday follows Book Requests** (2026-12-14). The Out Tuesday widget
-  lists the books you requested or follow on Book Requests that come out on the
+- **Out Tuesday follows Book Radar** (2026-12-14). The Out Tuesday widget
+  lists the books you requested or follow on Book Radar that come out on the
   coming Tuesday (today on a Tuesday), with "In library" once a book has
   arrived, and its button opens My requests. It reads the same widget from the
   server, so it needs the website change that made the switch (website PR #220);
@@ -389,7 +389,7 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   Shown only on BookOrbit with New Releases access.
 - **Website settings from the app** (2026-12-14). Settings > Website settings
   (`lib/stacks/account/website_settings_screen.dart`) changes the account's
-  rating scale, CAWPILE switch, Show Book Requests, request language and
+  rating scale, CAWPILE switch, Show Book Radar, request language and
   reading sharing level, the same settings the website keeps. Requests sent from
   the app now carry the request language when one is set (`_withRequestLanguage`
   in `lib/services/stacks_account_settings_api.dart`). In the admin user editor,
@@ -495,6 +495,11 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   (`lib/stacks/requests/request_narrator.dart`). It stays on Any narrator
   until opened, and then lists the recordings the search found. The narrator
   shows on the request and in its details.
+- **Book Radar** (2026-12-30). Book Requests goes by the name the website took
+  over from BookOrbit, with the website's radar icon (`hugeicons:radar-03`) in
+  Home's menu, Settings and the tab hold shortcuts. Absorb's own text keeps its
+  words in the source; `rebrand.py` renames it at build time. Buttons that ask
+  for a book, single requests and their notifications keep the book with a plus.
 - **Series on book requests** (2026-12-29). A request for a book in a series
   shows "The Expanse #6.5" under its title, in the list and in its details
   (`seriesLine` in `lib/stacks/requests/stacks_request_row.dart`), like the
