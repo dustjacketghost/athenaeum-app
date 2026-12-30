@@ -109,6 +109,18 @@ void main() {
     expect(open2.canAskFor(book), isTrue);
   });
 
+  test('hiding a Coming soon book takes it off Saved as well', () async {
+    final (store, fake) = await open();
+    fake.releases.answer = overview([release(1, 'Lost Lights', '2026-12-29', ebook: '2026-12-29')]);
+    await store.loadOverview();
+    final soon = store.comingSoon.single;
+    await store.toggleSaved(soon);
+    expect(store.savedCount, 1);
+    await store.hide(soon);
+    expect(store.isSaved(soon), isFalse);
+    expect(store.savedCount, 0);
+  });
+
   test('showing a hidden book again reads Coming soon again', () async {
     final (store, fake) = await open();
     await store.loadOverview();

@@ -234,7 +234,6 @@ class DiscoverStore extends ChangeNotifier {
       'hide',
       () {
         _hidden.add(b.workKey);
-        if (release != null) return;
         _saved[b.workKey] = false;
         if (was) _countSaved(-1);
       },
@@ -244,7 +243,6 @@ class DiscoverStore extends ChangeNotifier {
               {'workKey': b.workKey, 'dismissed': true, 'reason': read ? 'read' : 'hidden', 'work': b.toWork()}),
       () {
         _hidden.remove(b.workKey);
-        if (release != null) return;
         _saved[b.workKey] = was;
         if (was) _countSaved(1);
       },
