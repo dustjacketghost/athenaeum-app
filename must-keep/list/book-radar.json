@@ -1,0 +1,78 @@
+{
+  "id": "book-radar",
+  "name": "Book Radar",
+  "kind": "decision",
+  "area": "Book requests",
+  "what": "Book Requests is called Book Radar and has the radar-03 icon, as on the website: in Home's menu, Settings and the tab hold shortcuts. Buttons that ask for a book, single requests and request notifications keep the word request and the book with a plus.",
+  "prs": [
+    129
+  ],
+  "since": "2026-12-30",
+  "contains": [
+    {
+      "file": "scripts/stacks/rebrand.py",
+      "text": [
+        "\"breqTitle\": \"Book Radar\"",
+        "\"navHoldBookRequests\": \"Book Radar\""
+      ]
+    },
+    {
+      "file": "scripts/stacks/icons/choices.json",
+      "text": [
+        "\"radar\": \"hugeicons:radar-03\"",
+        "\"bookPlus\": \"solar:book-plus-linear\""
+      ]
+    },
+    {
+      "file": "lib/stacks/home/home_menu_prefs.dart",
+      "text": [
+        "'Book Radar', LucideIcons.radar"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "icon: LucideIcons.radar, title: l.breqTitle"
+      ]
+    },
+    {
+      "file": "lib/widgets/nav_hold_options.dart",
+      "text": [
+        "NavHoldOption('bookRequests', LucideIcons.radar)"
+      ]
+    },
+    {
+      "file": "lib/stacks/account/website_settings_screen.dart",
+      "text": [
+        "_GroupLabel('Book Radar')",
+        "'Show Book Radar'"
+      ]
+    },
+    {
+      "file": "lib/stacks/home/dashboard_tiles.dart",
+      "text": [
+        "more on Book Radar",
+        "Open Book Radar"
+      ]
+    },
+    {
+      "file": "lib/screens/library_screen.dart",
+      "text": [
+        "SiteIcons.bookPlus"
+      ]
+    },
+    {
+      "file": "lib/screens/server_notifications_screen.dart",
+      "text": [
+        "'bookRequests' => SiteIcons.bookPlus"
+      ]
+    },
+    {
+      "file": "lib/stacks/discover/discover_card.dart",
+      "text": [
+        "SiteIcons.bookPlus"
+      ]
+    }
+  ],
+  "look": "Home's menu, Settings > Tools and the Book Radar page: the name and the radar icon."
+}
