@@ -35,8 +35,8 @@ extension StacksReleasesApi on BookOrbitApiService {
   Future<void> stacksSetReleaseHidden(int releaseId, bool hidden) =>
       _stacks(() async => await _boPut('/new-releases/$releaseId/state', {'state': hidden ? 'dismissed' : null}));
 
-  Future<Map<String, dynamic>> stacksRequestRelease(int releaseId, List<String> formats) => _stacks(() async =>
-      await _boPost('/new-releases/$releaseId/request', {'formats': formats}) as Map<String, dynamic>);
+  Future<Map<String, dynamic>> stacksRequestRelease(int releaseId, List<String>? formats) => _stacks(() async =>
+      await _boPost('/new-releases/$releaseId/request', {if (formats != null) 'formats': formats}) as Map<String, dynamic>);
 
   /// [settings] holds `retentionDays` and/or `delivery` (null follows the server default).
   Future<Map<String, dynamic>> stacksSaveReleaseSettings(Map<String, dynamic> settings) =>

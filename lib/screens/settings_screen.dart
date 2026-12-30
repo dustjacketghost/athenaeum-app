@@ -51,7 +51,7 @@ import '../services/api_service.dart';
 import '../stacks/player/button_shape_setting.dart';
 import '../stacks/notifications/header_bell.dart';
 import '../stacks/notifications/notification_bell.dart';
-import '../stacks/releases/new_releases_screen.dart';
+import '../stacks/discover/discover_screen.dart';
 import '../stacks/releases/new_releases_hold.dart';
 import '../stacks/status/cover_status_badge.dart';
 import '../stacks/updates/update_box.dart';
@@ -471,7 +471,7 @@ class SettingsScreenState extends State<SettingsScreen> {
   bool _includePreReleases = false;
   String? _rmabBaseUrl;
   bool _bookRequestsOn = false;
-  bool _newReleasesOn = false;
+  bool _discoverOn = false;
 
   ApiService? _inboxApi;
   bool _boNotificationsOn = false;
@@ -609,15 +609,15 @@ class SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Future<void> _loadNewReleases() async {
+  Future<void> _loadDiscover() async {
     final api = context.read<AuthProvider>().apiService;
     final on = await StacksNewReleasesHold.refresh(api);
-    if (mounted && on != _newReleasesOn) setState(() => _newReleasesOn = on);
+    if (mounted && on != _discoverOn) setState(() => _discoverOn = on);
   }
 
-  void _openNewReleases() {
+  void _openDiscover() {
     final api = context.read<AuthProvider>().apiService;
-    if (api is BookOrbitApiService) NewReleasesScreen.open(context, api);
+    if (api is BookOrbitApiService) DiscoverScreen.open(context, api);
   }
 
   Future<void> _loadBookRequests() async {
@@ -707,7 +707,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       if (mounted) setState(() => _deleteFinishedElsewhere = on);
     });
     _loadBookRequests();
-    _loadNewReleases();
+    _loadDiscover();
     _loadAdminIssueCount();
     _refreshSyncStatus();
     SocketService().addItemsChangedListener(_onServerItemsChanged);
@@ -5861,13 +5861,13 @@ class SettingsScreenState extends State<SettingsScreen> {
               onTap: () => BookRequestsScreen.open(context, openList: true),
             ),
           ],
-          if (_newReleasesOn)
+          if (_discoverOn)
             SettingsTile(
-              icon: SiteIcons.calendarClock,
-              title: 'New Releases',
-              subtitle: 'Books on the way from authors and series you follow',
+              icon: LucideIcons.compass,
+              title: 'Discover',
+              subtitle: 'New books to read, and books on the way',
               trailing: Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant.withValues(alpha: 0.5)),
-              onTap: _openNewReleases,
+              onTap: _openDiscover,
             ),
           SettingsTile(
             icon: Icons.menu_book_rounded,

@@ -14,7 +14,7 @@ import '../providers/library_provider.dart';
 import '../screens/server_notifications_screen.dart';
 import '../screens/upcoming_releases_screen.dart';
 import '../stacks/notifications/achievement_notes.dart';
-import '../stacks/releases/new_releases_screen.dart';
+import '../stacks/discover/discover_screen.dart';
 import '../stacks/releases/release_day_alerts.dart';
 import '../widgets/episode_list_sheet.dart';
 import 'api_service.dart';
@@ -230,7 +230,7 @@ class EpisodeNotificationService {
           try {
             final api = ctx.read<AuthProvider>().apiService;
             if (api is BookOrbitApiService) {
-              unawaited(NewReleasesScreen.open(ctx, api));
+              unawaited(DiscoverScreen.open(ctx, api, tab: DiscoverTab.soon));
               return;
             }
           } catch (_) {}

@@ -132,7 +132,7 @@ class SeriesBooksResult {
   /// Whether this user follows the series.
   final bool followed;
 
-  /// The user's New Releases setting already requests new books of every series they follow.
+  /// The user's Coming soon setting already requests new books of every series they follow.
   final bool autoRequestsAllSeries;
 
   /// The ids the sites know this series' books by, to follow it with.

@@ -32,7 +32,7 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   On phones, Home's row is the greeting, search (opens Library with its search
   box ready), a menu and the bell. The menu (`lib/stacks/home/home_menu.dart`)
   drops down with Library (with more than one), Book Requests (with a + to
-  start one), Book Dock (with the number waiting), Timeline, New Releases, Pick for Me and Downloads, and can also hold
+  start one), Book Dock (with the number waiting), Timeline, Discover, Pick for Me and Downloads, and can also hold
   Bookmarks, Achievements, Year in Review and Go Offline. Customize Home's Menu
   tab orders and hides them (`home_menu_prefs.dart`, kept per account). The
   offline icon shows on Home only while something is off. The hooks are in
@@ -90,7 +90,7 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   that may edit book details, as on the website. The book's status is asked
   again afterwards, since deleting its only finished read takes it off Read.
 - **Website icons on the Athenaeum screens** (2026-12-11). The screens this
-  fork adds (New Releases, requests, series, ratings, story guides, recaps,
+  fork adds (Discover, requests, series, ratings, story guides, recaps,
   Reading and Listening help, Year in Review) and its entries in Settings, the
   player and the reader draw the website's Lucide icons instead of Material's.
   Lucide fills more of its box, so each one is copied into a small font of its
@@ -208,9 +208,9 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
 - **Phone alerts while the app is closed** (2026-12-10). The background check
   (Settings > Notification settings) is on by default, every 30 minutes, so the
   server's alerts (a requested book arrived, a story guide finished) reach the
-  phone. It also reads New Releases and sends one alert on the day a followed
+  phone. It also reads Coming soon and sends one alert on the day a followed
   book comes out, per format date, up to two days late if the phone held the
-  check back. Tapping it opens New Releases (`lib/stacks/releases/release_day_alerts.dart`).
+  check back. Tapping it opens Coming soon in Discover (`lib/stacks/releases/release_day_alerts.dart`).
 - **No in-app pop-ups for server notifications** (2026-12-22). Absorb shows
   every new BookOrbit notification as a pop-up while the app is open; here they
   only go to the notification list, and the notification bell gives a short
@@ -351,16 +351,31 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   Listening help) and keeps doing so each time Constellations opens, until a
   chapter is picked by hand. Only when the guide was built from this book's EPUB.
 - **Saved per account** (2026-12-11). The Constellations chapter and "Follow my
-  audiobook" choice and the New Releases list/calendar view are kept for the
+  audiobook" choice, Coming soon's covers/calendar view and Discover's filters are kept for the
   signed-in account, not the whole phone (`lib/stacks/account_prefs.dart`;
   choices saved before this are still read until the account saves its own).
-- **New Releases as a tab hold shortcut** (2026-12-09). Settings > Advanced >
-  tab hold shortcuts (and the hold menu) offer "New Releases" when the account
-  has New Releases access (`lib/stacks/releases/new_releases_hold.dart`).
+- **Discover as a tab hold shortcut** (2026-12-09, New Releases until 2026-12-29). Settings > Advanced >
+  tab hold shortcuts (and the hold menu) offer "Discover" when the account may
+  open any part of it; shortcuts picked before keep working (`lib/stacks/releases/new_releases_hold.dart`).
 
+- **Discover** (2026-12-29). The website's Discover page in the app, in place of
+  the New Releases page (`lib/stacks/discover/`; server calls in
+  `lib/services/stacks_discover_api.dart`). Tabs: For you (suggestions from
+  outside the library, by your reading, a collection, a Smart Scope or books you
+  pick, with format, rating and series filters), Coming soon (followed authors
+  and series, grouped by release day, or as a calendar) and Saved. Each tab
+  shows by its own permission. Every cover has a Not interested and a Request
+  button; one tap asks for the server's default formats, with Undo. The date
+  chips show a filled book or headphones, and a date only for a format that
+  comes out on another day. Tapping a cover opens a card with the full summary,
+  holding it a short menu. Discover settings holds what the New Releases page
+  had at its top, the followed names, the last 30 days of requests and what was
+  hidden. Needs the website change that added `/discover-hub` (website PR #323).
+  Two filled icons were added to the icon font on the plain Material names
+  `Icons.menu_book` and `Icons.headphones`, used only in Discover.
 - **Follow from author and series pages** (2026-12-09). An author's page and a
   series' page have the website's Follow / Following button, which follows the
-  name for New Releases (`lib/stacks/releases/release_follow_button.dart`).
+  name for Coming soon (`lib/stacks/releases/release_follow_button.dart`).
   Shown only on BookOrbit with New Releases access.
 - **Website settings from the app** (2026-12-14). Settings > Website settings
   (`lib/stacks/account/website_settings_screen.dart`) changes the account's

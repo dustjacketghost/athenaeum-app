@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:absorb/services/api_service.dart';
-import 'package:absorb/stacks/releases/new_releases_screen.dart';
+import 'package:absorb/stacks/discover/discover_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -16,12 +16,12 @@ void main() {
 
   tearDown(() => StacksNewReleasesHold.available = false);
 
-  test('New Releases is a hold option with its own label', () {
+  test('Discover is a hold option with its own label', () {
     expect(navHoldOptions.map((o) => o.id), contains('newReleases'));
-    expect(navHoldLabel('newReleases', l), 'New Releases');
+    expect(navHoldLabel('newReleases', l), 'Discover');
   });
 
-  test('offered only when the account can open New Releases', () {
+  test('offered only when the account can open Discover', () {
     bool offered() => navHoldAllIds(admin: NavHoldAdmin.none, libraryIds: const []).contains('newReleases');
     expect(offered(), isFalse);
     expect(navHoldIdAvailable('newReleases', admin: NavHoldAdmin.none, rmabConfigured: false, rmabWeb: false), isFalse);
@@ -56,22 +56,34 @@ void main() {
     expect(await StacksNewReleasesHold.refresh(orbit(const [])), isFalse);
   });
 
-  testWidgets('the shortcut opens New Releases on a BookOrbit server only', (tester) async {
+  test('suggestions alone are enough, but only once an admin turned Discover on', () async {
+    BookOrbitApiService server(bool enabled) => BookOrbitApiService(
+          baseUrl: 'http://orbit.test',
+          token: '',
+          httpClient: MockClient((req) async => req.url.path.endsWith('/auth/me')
+              ? http.Response('{"permissions": ["discover_external"]}', 200)
+              : http.Response('{"enabled": $enabled, "sources": ["audible"]}', 200)),
+        );
+    expect(await StacksNewReleasesHold.refresh(server(false)), isFalse);
+    expect(await StacksNewReleasesHold.refresh(server(true)), isTrue);
+  });
+
+  testWidgets('the shortcut opens Discover on a BookOrbit server only', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SizedBox())));
     final ctx = tester.element(find.byType(Scaffold));
 
     StacksNewReleasesHold.open(ctx, null);
     await tester.pumpAndSettle();
-    expect(find.byType(NewReleasesScreen), findsNothing);
+    expect(find.byType(DiscoverScreen), findsNothing);
 
     expect(StacksNewReleasesHold.run(ctx, 'search', orbit(const [])), isFalse);
     await tester.pumpAndSettle();
-    expect(find.byType(NewReleasesScreen), findsNothing);
+    expect(find.byType(DiscoverScreen), findsNothing);
 
     expect(StacksNewReleasesHold.run(ctx, 'newReleases', orbit(const [])), isTrue);
     await tester.pumpAndSettle();
-    expect(find.byType(NewReleasesScreen), findsOneWidget);
+    expect(find.byType(DiscoverScreen), findsOneWidget);
   });
 
   test('an older check finishing last does not overwrite the newer one', () async {
@@ -114,14 +126,15 @@ void main() {
       }),
     );
     await StacksNewReleasesHold.watch(() => api, firstPause: Duration.zero, tries: 2);
-    expect(calls, 2);
+    // Coming soon and suggestions are asked about separately on each try.
+    expect(calls, 4);
 
     calls = 0;
     final older = StacksNewReleasesHold.watch(() => api, firstPause: const Duration(milliseconds: 20));
     await Future<void>.delayed(const Duration(milliseconds: 5));
     final newer = StacksNewReleasesHold.watch(() => orbit(['new_releases_access']), firstPause: Duration.zero);
     await Future.wait([older, newer]);
-    expect(calls, 1);
+    expect(calls, 2);
     expect(StacksNewReleasesHold.available, isTrue);
   });
 

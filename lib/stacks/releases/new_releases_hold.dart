@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../services/api_service.dart';
-import '../site_icons.dart';
-import 'new_releases_screen.dart';
+import '../discover/discover_screen.dart';
 
-/// Athenaeum: New Releases as a nav-tab hold shortcut. Whether the account can
+/// Athenaeum: Discover as a nav-tab hold shortcut. It keeps the saved id it had
+/// as New Releases, so a shortcut picked before still works. Whether the account can
 /// open it is a server check, made when the app shell starts (and retried for
 /// a while if the server could not say yes yet) and remembered here for the synchronous availability test the hold menu and
 /// the settings dropdown use.
 class StacksNewReleasesHold {
   static const id = 'newReleases';
-  static const label = 'New Releases';
-  static const icon = SiteIcons.calendarClock;
+  static const label = 'Discover';
+  static const icon = LucideIcons.compass;
 
   static bool available = false;
 
@@ -21,7 +22,7 @@ class StacksNewReleasesHold {
   /// old account's answer can arrive last and must not replace the new one's.
   static Future<bool> refresh(ApiService? api) async {
     final call = ++_latest;
-    final on = api is BookOrbitApiService && await api.stacksNewReleasesAvailable();
+    final on = api is BookOrbitApiService && await api.stacksDiscoverAvailable();
     if (call == _latest) available = on;
     return on;
   }
@@ -52,7 +53,7 @@ class StacksNewReleasesHold {
   }
 
   static void open(BuildContext context, ApiService? api) {
-    if (api is BookOrbitApiService) NewReleasesScreen.open(context, api);
+    if (api is BookOrbitApiService) DiscoverScreen.open(context, api);
   }
 
   /// Runs the shortcut when [holdId] is this one; false leaves it to Absorb's own actions.

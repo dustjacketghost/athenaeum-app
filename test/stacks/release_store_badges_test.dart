@@ -2,14 +2,13 @@ import 'dart:convert';
 
 import 'package:absorb/services/api_service.dart';
 import 'package:absorb/stacks/releases/new_releases.dart';
-import 'package:absorb/stacks/releases/new_releases_screen.dart';
 import 'package:absorb/stacks/releases/release_store_badges.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'new_releases_test.dart' show FakeReleases, overview, release;
+import 'discover_fixture.dart' show release;
 
 Map<String, dynamic> withLinks(Map<String, dynamic> r, Map<String, String> ids, {String? isbn}) => {
   ...r,
@@ -48,11 +47,11 @@ void main() {
       expect(normalizeAmazonDomain(null), 'amazon.com');
     });
 
-    test('no ids and no ISBN means no badges, and hiding keeps the links', () {
+    test('no ids and no ISBN means no badges', () {
       final bare = NewRelease.fromJson({...release(1, 'A', '2027-01-04'), 'isbn13': '  '});
       expect(bare.storeLinks(), isEmpty);
       final r = NewRelease.fromJson(withLinks(release(2, 'B', '2027-01-04'), {'google': 'g1'}));
-      expect(r.withState('dismissed').storeLinks().single.url, 'https://books.google.com/books?id=g1');
+      expect(r.storeLinks().single.url, 'https://books.google.com/books?id=g1');
     });
 
     test('icon address on the server', () {
@@ -61,33 +60,6 @@ void main() {
         'http://orbit.test/assets/provider-icons/amazon.svg',
       );
     });
-  });
-
-  testWidgets('badges show on a book and use the server Amazon store', (tester) async {
-    tester.view.physicalSize = const Size(1200, 2400);
-    tester.view.devicePixelRatio = 2;
-    addTearDown(tester.view.reset);
-    final fake = FakeReleases(
-      overview([
-        withLinks(release(1, 'Salt Road', '2027-01-04'), {'amazon': 'B0AMZ', 'hardcover': 'salt-road'}),
-        release(2, 'No Links', '2027-01-05'),
-      ]),
-    );
-    await tester.pumpWidget(
-      MaterialApp(
-        home: NewReleasesScreen(client: fake, today: DateTime(2026, 12, 7)),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final badges = tester.widget<ReleaseStoreBadges>(find.byType(ReleaseStoreBadges));
-    expect(badges.links.map((l) => l.url), [
-      'https://www.amazon.co.uk/dp/B0AMZ',
-      'https://hardcover.app/books/salt-road',
-    ]);
-    expect(find.byTooltip('Amazon'), findsOneWidget);
-    expect(find.byTooltip('Hardcover'), findsOneWidget);
-    expect(find.text('H'), findsOneWidget);
   });
 
   testWidgets('tapping a badge opens its page', (tester) async {

@@ -14,7 +14,7 @@ class StoreIcons {
 }
 
 /// Small tappable badges that open a release's page on each book site, like
-/// the ones on the website's New Releases page. A link with no address is a
+/// the ones on the website's Coming soon. A link with no address is a
 /// plain logo.
 class ReleaseStoreBadges extends StatelessWidget {
   final List<StoreLink> links;
