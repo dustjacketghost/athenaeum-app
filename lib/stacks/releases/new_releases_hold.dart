@@ -21,16 +21,20 @@ class StacksNewReleasesHold {
   static const soonIcon = SiteIcons.calendarClock;
 
   static bool available = false;
+  static bool soonAvailable = false;
 
   static int _latest = 0;
 
-  /// Only the newest check may set [available]: after an account switch, the
+  /// Only the newest check may set these: after an account switch, the
   /// old account's answer can arrive last and must not replace the new one's.
   static Future<bool> refresh(ApiService? api) async {
     final call = ++_latest;
-    final on = api is BookOrbitApiService && await api.stacksDiscoverAvailable();
-    if (call == _latest) available = on;
-    return on;
+    final opens = api is BookOrbitApiService ? await api.stacksDiscoverOpens() : (any: false, soon: false);
+    if (call == _latest) {
+      available = opens.any;
+      soonAvailable = opens.soon;
+    }
+    return opens.any;
   }
 
   static int _session = 0;
@@ -47,7 +51,7 @@ class StacksNewReleasesHold {
     int tries = 6,
   }) async {
     final session = ++_session;
-    available = false;
+    available = soonAvailable = false;
     var pause = firstPause;
     for (var i = 0; i < tries; i++) {
       await refresh(api());

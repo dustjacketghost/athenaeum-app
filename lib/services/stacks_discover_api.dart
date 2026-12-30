@@ -6,13 +6,19 @@ part of 'api_service.dart';
 extension StacksDiscoverApi on BookOrbitApiService {
   /// Whether the account can open any part of Discover: Coming soon has its
   /// own permission, the rest needs Discover turned on as well.
-  Future<bool> stacksDiscoverAvailable() async {
-    if (await stacksNewReleasesAvailable()) return true;
+  Future<bool> stacksDiscoverAvailable() async => (await stacksDiscoverOpens()).any;
+
+  /// Whether Discover opens at all, and whether it has Coming soon. Without
+  /// New Releases that comes from Audible.
+  Future<({bool any, bool soon})> stacksDiscoverOpens() async {
+    if (await stacksNewReleasesAvailable()) return (any: true, soon: true);
     try {
-      return (await stacksDiscoverStatus())?['enabled'] == true;
+      final status = await stacksDiscoverStatus();
+      final on = status?['enabled'] == true;
+      return (any: on, soon: on && (status?['sources'] as List? ?? const []).contains('audible'));
     } catch (e) {
       debugPrint('[Stacks] discover status: $e');
-      return false;
+      return (any: false, soon: false);
     }
   }
 

@@ -14,7 +14,7 @@ import 'package:absorb/widgets/nav_hold_options.dart';
 void main() {
   final l = AppLocalizationsEn();
 
-  tearDown(() => StacksNewReleasesHold.available = false);
+  tearDown(() => StacksNewReleasesHold.available = StacksNewReleasesHold.soonAvailable = false);
 
   test('Discover is a hold option with its own label', () {
     expect(navHoldOptions.map((o) => o.id), contains('newReleases'));
@@ -30,7 +30,6 @@ void main() {
 
     StacksNewReleasesHold.available = true;
     expect(offered(), isTrue);
-    expect(navHoldAllIds(admin: NavHoldAdmin.none, libraryIds: const []), contains('discoverSoon'));
     expect(
       navHoldDefaultMenu(admin: NavHoldAdmin.none, rmabConfigured: false, rmabWeb: false),
       contains('newReleases'),
@@ -60,15 +59,22 @@ void main() {
   });
 
   test('suggestions alone are enough, but only once an admin turned Discover on', () async {
-    BookOrbitApiService server(bool enabled) => BookOrbitApiService(
+    BookOrbitApiService server(bool enabled, [String source = 'audible']) => BookOrbitApiService(
           baseUrl: 'http://orbit.test',
           token: '',
           httpClient: MockClient((req) async => req.url.path.endsWith('/auth/me')
               ? http.Response('{"permissions": ["discover_external"]}', 200)
-              : http.Response('{"enabled": $enabled, "sources": ["audible"]}', 200)),
+              : http.Response('{"enabled": $enabled, "sources": ["$source"]}', 200)),
         );
     expect(await StacksNewReleasesHold.refresh(server(false)), isFalse);
     expect(await StacksNewReleasesHold.refresh(server(true)), isTrue);
+
+    bool soon() => navHoldAllIds(admin: NavHoldAdmin.none, libraryIds: const []).contains('discoverSoon');
+    expect(soon(), isTrue);
+    expect(await StacksNewReleasesHold.refresh(server(true, 'goodreads')), isTrue);
+    expect(soon(), isFalse, reason: 'Coming soon comes from Audible there');
+    await StacksNewReleasesHold.refresh(orbit(['new_releases_access']));
+    expect(soon(), isTrue);
   });
 
   testWidgets('the shortcut opens Discover on a BookOrbit server only', (tester) async {

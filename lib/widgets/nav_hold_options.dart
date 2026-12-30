@@ -202,7 +202,8 @@ bool navHoldIdAvailable(
   if (id.startsWith('admin:')) return admin.pages.contains(id.substring(6));
   if (id == 'scan' || id.startsWith('scan:')) return admin.scans;
   if (id == 'bookRequests') return bookRequests;
-  if (id == StacksNewReleasesHold.id || id == StacksNewReleasesHold.soonId) return StacksNewReleasesHold.available;
+  if (id == StacksNewReleasesHold.id) return StacksNewReleasesHold.available;
+  if (id == StacksNewReleasesHold.soonId) return StacksNewReleasesHold.soonAvailable;
   if (id == 'rmabWeb') return rmabWeb;
   if (id.startsWith('rmab')) return rmabConfigured;
   return true;

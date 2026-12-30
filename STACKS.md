@@ -357,7 +357,7 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
 - **Discover as a tab hold shortcut** (2026-12-09, New Releases until 2026-12-29). Settings > Advanced >
   tab hold shortcuts (and the hold menu) offer "Discover" when the account may
   open any part of it; shortcuts picked before keep working (`lib/stacks/releases/new_releases_hold.dart`).
-  "Discover: Coming soon" opens it on that tab (2026-12-30).
+  "Discover: Coming soon" opens it on that tab, for an account that has it (2026-12-30).
 
 - **Discover** (2026-12-29). The website's Discover page in the app, in place of
   the New Releases page (`lib/stacks/discover/`; server calls in
