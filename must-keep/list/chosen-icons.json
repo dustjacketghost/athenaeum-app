@@ -1,0 +1,86 @@
+{
+  "id": "chosen-icons",
+  "name": "The icons Hads chose",
+  "kind": "feature",
+  "area": "Icons and look",
+  "what": "Every icon is redrawn with the design picked on the Icon picks page, and each icon family's license ships with the app.",
+  "prs": [
+    51,
+    52,
+    49,
+    119,
+    102,
+    73
+  ],
+  "since": "2026-12-11",
+  "files": [
+    "lib/stacks/brand/stacks_brand.dart",
+    "lib/stacks/site_icons.dart",
+    "lib/stacks/status/reading_status.dart",
+    "lib/stacks/story/series_recap_card.dart",
+    "lib/stacks/year_review/year_review_screen.dart",
+    "scripts/stacks/icons/NOTICES.txt",
+    "scripts/stacks/icons/choices.json",
+    "scripts/stacks/icons/outlines.json",
+    "scripts/stacks/icons/requirements.txt",
+    "scripts/stacks/make_icon_outlines.py",
+    "scripts/stacks/swap_icons.py",
+    "test/stacks/icon_notices_test.dart",
+    "test/stacks/read_status_button_test.dart",
+    "test/stacks/request_row_test.dart",
+    "test/stacks/site_icons_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/book_requests_screen.dart",
+      "text": [
+        "site_icons"
+      ]
+    },
+    {
+      "file": "lib/screens/home_screen.dart",
+      "text": [
+        "'continue-series': Icons.collections_bookmark_rounded,"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "StacksLicensesCard",
+        "site_icons"
+      ]
+    },
+    {
+      "file": "lib/widgets/book_detail_sheet.dart",
+      "text": [
+        "Icon(Icons.collections_bookmark_rounded, size: 14, color: accent),",
+        "LucideIcons"
+      ]
+    },
+    {
+      "file": "lib/widgets/card_button_config.dart",
+      "text": [
+        "messageCircleQuestionMark"
+      ]
+    },
+    {
+      "file": "lib/widgets/card_buttons.dart",
+      "text": [
+        "messageCircleQuestionMark"
+      ]
+    },
+    {
+      "file": "lib/widgets/ebook_reader_view.dart",
+      "text": [
+        "messageCircleQuestionMark"
+      ]
+    },
+    {
+      "file": "pubspec.yaml",
+      "text": [
+        "licenses",
+        "athenaeum_icons"
+      ]
+    }
+  ]
+}

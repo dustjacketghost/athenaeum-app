@@ -1,0 +1,39 @@
+{
+  "id": "unavailable-books",
+  "name": "Which books are unavailable",
+  "kind": "feature",
+  "area": "Notifications",
+  "what": "The \"book unavailable\" notification lists the books.",
+  "prs": [
+    110
+  ],
+  "since": "2026-12-26",
+  "files": [
+    "lib/services/stacks_unavailable_books_api.dart",
+    "lib/stacks/book_dock/book_dock_row.dart",
+    "lib/stacks/notifications/unavailable_books.dart",
+    "lib/stacks/notifications/unavailable_books_sheet.dart",
+    "lib/stacks/small_cover.dart",
+    "test/stacks/unavailable_books_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/server_notifications_screen.dart",
+      "text": [
+        "unavailableBooks"
+      ]
+    },
+    {
+      "file": "lib/services/api_service.dart",
+      "text": [
+        "stacks_unavailable_books_api"
+      ]
+    },
+    {
+      "file": "lib/services/server_notifications.dart",
+      "text": [
+        "unavailableBooks"
+      ]
+    }
+  ]
+}

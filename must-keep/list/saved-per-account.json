@@ -1,0 +1,29 @@
+{
+  "id": "saved-per-account",
+  "name": "Choices kept per account",
+  "kind": "feature",
+  "area": "Settings",
+  "what": "Constellations, Discover and similar choices belong to the signed-in account, not the whole phone.",
+  "prs": [
+    47
+  ],
+  "since": "2026-12-11",
+  "files": [
+    "lib/stacks/account_prefs.dart",
+    "lib/stacks/dates.dart",
+    "lib/stacks/status/reading_status.dart",
+    "lib/stacks/story/previously.dart",
+    "scripts/stacks/rebrand.py",
+    "test/stacks/account_prefs_test.dart",
+    "test/stacks/previously_test.dart",
+    "test/stacks/read_status_button_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/widgets/book_detail_sheet.dart",
+      "text": [
+        "_showReadStatus"
+      ]
+    }
+  ]
+}

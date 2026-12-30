@@ -1,0 +1,38 @@
+{
+  "id": "story-guides",
+  "name": "Story guides in the app",
+  "kind": "feature",
+  "area": "Story and AI",
+  "what": "A book's page builds, updates and follows its story guide, and says why when it can't load.",
+  "prs": [
+    2,
+    107
+  ],
+  "since": "2026-12-07",
+  "files": [
+    ".github/workflows/stacks.yml",
+    "lib/services/stacks_story_api.dart",
+    "lib/stacks/scene_skip/scene_scan.dart",
+    "lib/stacks/story/story_client.dart",
+    "lib/stacks/story/story_guide_card.dart",
+    "lib/stacks/story/story_guide_status.dart",
+    "test/stacks/book_page_sheet_test.dart",
+    "test/stacks/story_guide_card_test.dart",
+    "test/stacks/story_guide_status_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/services/api_service.dart",
+      "text": [
+        "stacks_story_api"
+      ]
+    },
+    {
+      "file": "lib/widgets/book_detail_sheet.dart",
+      "text": [
+        "BookOrbitStoryClient",
+        "sceneScan"
+      ]
+    }
+  ]
+}

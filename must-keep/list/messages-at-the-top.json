@@ -1,0 +1,40 @@
+{
+  "id": "messages-at-the-top",
+  "name": "Short messages drop in at the top",
+  "kind": "feature",
+  "area": "Icons and look",
+  "what": "Short messages slide in under the clock as a pill, not over the tab bar.",
+  "prs": [
+    105
+  ],
+  "since": "2026-12-23",
+  "files": [
+    "lib/stacks/listening/voice_picker.dart",
+    "lib/stacks/messages/top_message.dart",
+    "lib/stacks/rating/personal_rating_card.dart",
+    "lib/stacks/series/series_books_sheet.dart",
+    "lib/stacks/taxonomy/taxonomy_picker_sheet.dart",
+    "test/stacks/series_books_test.dart",
+    "test/stacks/top_message_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/services/jump_undo.dart",
+      "text": [
+        "bookmark_added_rounded"
+      ]
+    },
+    {
+      "file": "lib/widgets/overlay_toast.dart",
+      "text": [
+        "TopMessage"
+      ]
+    },
+    {
+      "file": "lib/widgets/saved_words_tab.dart",
+      "text": [
+        "delete_outline_rounded"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "id": "constellations",
+  "name": "Constellations",
+  "kind": "feature",
+  "area": "Story and AI",
+  "what": "Characters, their ties and places up to a chosen chapter, able to follow the audiobook.",
+  "prs": [
+    4,
+    18
+  ],
+  "since": "2026-12-07",
+  "files": [
+    "lib/stacks/listening/listening_help_sheet.dart",
+    "lib/stacks/listening/listening_spot.dart",
+    "lib/stacks/listening/read_aloud.dart",
+    "lib/stacks/listening/reading_help_selection.dart",
+    "lib/stacks/listening/where_was_i.dart",
+    "lib/stacks/story/constellations.dart",
+    "lib/stacks/story/constellations_screen.dart",
+    "lib/stacks/story/story_guide_card.dart",
+    "test/stacks/constellations_follow_test.dart",
+    "test/stacks/constellations_test.dart",
+    "test/stacks/listening_spot_test.dart",
+    "test/stacks/read_aloud_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/main.dart",
+      "text": [
+        "where_was_i"
+      ]
+    },
+    {
+      "file": "lib/widgets/book_detail_sheet.dart",
+      "text": [
+        "constellations_screen"
+      ]
+    },
+    {
+      "file": "lib/widgets/ebook_reader_view.dart",
+      "text": [
+        "_readingHelpSelection"
+      ]
+    },
+    {
+      "file": "pubspec.yaml",
+      "text": [
+        "flutter_tts"
+      ]
+    },
+    {
+      "file": "windows/flutter/generated_plugin_registrant.cc",
+      "text": [
+        "FlutterTtsPluginRegisterWithRegistrar"
+      ]
+    },
+    {
+      "file": "windows/flutter/generated_plugins.cmake",
+      "text": [
+        "flutter_tts"
+      ]
+    }
+  ]
+}

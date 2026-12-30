@@ -1,0 +1,46 @@
+{
+  "id": "website-stats",
+  "name": "Stats show the website's numbers",
+  "kind": "decision",
+  "area": "Reading",
+  "what": "Stats reads the website's My Reading numbers. Absorb's own version (_myReadingStats) stays unused, and \"where the time went\" combines both (Hads, December 21).",
+  "prs": [
+    74
+  ],
+  "since": "2026-12-17",
+  "files": [
+    "test/stacks/open_stats_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/services/bookorbit_api_service.dart",
+      "text": [
+        "genreYears",
+        "hourListen"
+      ]
+    },
+    {
+      "file": "lib/services/bookorbit_api_service.dart",
+      "between": [
+        "Future<Map<String, dynamic>> _openStats() async {",
+        "Future<Map<String, dynamic>> _myReadingStats("
+      ],
+      "text": [
+        "'/user-statistics/reading-year'",
+        "'/user-statistics/summary'",
+        "'/user-statistics/finished-books'"
+      ]
+    }
+  ],
+  "absent": [
+    {
+      "file": "lib/services/bookorbit_api_service.dart",
+      "text": [
+        "return _myReadingStats(",
+        "await _myReadingStats(",
+        "=> _myReadingStats("
+      ]
+    }
+  ],
+  "look": "Stats: total time, streaks and the devices list."
+}

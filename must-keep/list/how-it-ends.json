@@ -1,0 +1,28 @@
+{
+  "id": "how-it-ends",
+  "name": "How does it end?",
+  "kind": "feature",
+  "area": "Story and AI",
+  "what": "Abandoning a started book offers a summary of the part not read.",
+  "prs": [
+    96
+  ],
+  "since": "2026-12-22",
+  "files": [
+    "lib/services/stacks_story_api.dart",
+    "lib/stacks/book_page/tabbed_book_page.dart",
+    "lib/stacks/status/reading_status.dart",
+    "lib/stacks/story/how_it_ends.dart",
+    "test/stacks/book_page_sheet_test.dart",
+    "test/stacks/how_it_ends_test.dart",
+    "test/stacks/read_status_button_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/widgets/book_detail_sheet.dart",
+      "text": [
+        "BookOrbitHowItEndsClient"
+      ]
+    }
+  ]
+}

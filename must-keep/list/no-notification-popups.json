@@ -1,0 +1,37 @@
+{
+  "id": "no-notification-popups",
+  "name": "No notification pop-ups inside the app",
+  "kind": "decision",
+  "area": "Notifications",
+  "what": "Server notifications go to the list and the bell wiggles. Absorb's pop-ups stay off.",
+  "prs": [
+    91
+  ],
+  "since": "2026-12-22",
+  "files": [
+    "lib/stacks/notifications/notification_bell.dart",
+    "test/stacks/notification_bell_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/app_shell.dart",
+      "text": [
+        "incoming.listen(nudgeNotificationBells)"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "NotificationBellIcon"
+      ]
+    }
+  ],
+  "absent": [
+    {
+      "file": "lib/screens/app_shell.dart",
+      "text": [
+        "incoming.listen(showIncomingNotificationToast)"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "id": "history-picks",
+  "name": "Picking entries to delete in Playback History",
+  "kind": "feature",
+  "area": "Reading",
+  "what": "The trash can deletes only the ticked entries, never the whole list at once.",
+  "prs": [
+    101
+  ],
+  "since": "2026-12-22",
+  "files": [
+    "lib/stacks/history/history_selection.dart",
+    "test/stacks/history_selection_test.dart",
+    "test/stacks/reading_log_attempt_refresh_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/providers/library_provider.dart",
+      "text": [
+        "readsChanged"
+      ]
+    },
+    {
+      "file": "lib/screens/reading_log_screen.dart",
+      "text": [
+        "readsChanged"
+      ]
+    },
+    {
+      "file": "lib/services/playback_history_service.dart",
+      "text": [
+        "deleteEvents",
+        "ifAbsent"
+      ]
+    },
+    {
+      "file": "lib/widgets/card_buttons.dart",
+      "text": [
+        "_shownEvents",
+        "_selection"
+      ]
+    }
+  ]
+}

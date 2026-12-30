@@ -1,0 +1,61 @@
+{
+  "id": "top-bar-and-home-menu",
+  "name": "Bell on every tab, search and menu on Home",
+  "kind": "feature",
+  "area": "Home",
+  "what": "Every tab but Now Playing has the notification bell. Home has search and a menu Hads can reorder. The small ATHENAEUM line over page titles stays gone.",
+  "prs": [
+    99
+  ],
+  "since": "2026-12-22",
+  "files": [
+    "lib/stacks/home/dashboard_view.dart",
+    "lib/stacks/home/home_menu.dart",
+    "lib/stacks/home/home_menu_customize.dart",
+    "lib/stacks/home/home_menu_prefs.dart",
+    "lib/stacks/home/widget_customize.dart",
+    "lib/stacks/layout/header_pill.dart",
+    "test/stacks/home_menu_test.dart",
+    "test/stacks/page_header_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/home_screen.dart",
+      "text": [
+        "_goOffline",
+        "openSearchGlobal"
+      ]
+    },
+    {
+      "file": "lib/screens/library_screen.dart",
+      "text": [
+        "HeaderNotificationBell"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "HeaderNotificationBell"
+      ]
+    },
+    {
+      "file": "lib/screens/stats_screen.dart",
+      "text": [
+        "HeaderNotificationBell"
+      ]
+    },
+    {
+      "file": "lib/widgets/absorb_page_header.dart",
+      "text": [
+        "besideActions"
+      ]
+    },
+    {
+      "file": "lib/widgets/home_customize_sheet.dart",
+      "text": [
+        "_stacksMenu",
+        "stacksHomeScope"
+      ]
+    }
+  ]
+}

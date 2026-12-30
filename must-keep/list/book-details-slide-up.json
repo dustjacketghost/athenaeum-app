@@ -1,0 +1,29 @@
+{
+  "id": "book-details-slide-up",
+  "name": "Book details slide up from the bottom",
+  "kind": "decision",
+  "area": "Book page",
+  "what": "A book's page opens as the tall sheet everywhere. Now Playing doesn't flip the player card over, as Absorb's does.",
+  "prs": [
+    81
+  ],
+  "since": "2026-12-21",
+  "files": [
+    "test/stacks/book_page_sheet_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/widgets/card_buttons.dart",
+      "text": [
+        "showBookDetailSheet(context, itemId, item: item);"
+      ]
+    },
+    {
+      "file": "lib/widgets/book_detail_sheet.dart",
+      "text": [
+        "void showBookDetailSheet("
+      ]
+    }
+  ],
+  "look": "Now Playing's Book Details button, and a book opened from Library and Home."
+}

@@ -1,0 +1,30 @@
+{
+  "id": "previously-before-books",
+  "name": "\"Previously...\" before later books",
+  "kind": "feature",
+  "area": "Story and AI",
+  "what": "Starting a later book in a series reads the recap aloud first, and it can be skipped or turned off.",
+  "prs": [
+    40
+  ],
+  "since": "2026-12-10",
+  "files": [
+    "lib/services/stacks_story_api.dart",
+    "lib/stacks/story/previously.dart",
+    "test/stacks/previously_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/main.dart",
+      "text": [
+        "previously"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "PreviouslySettingGroup"
+      ]
+    }
+  ]
+}

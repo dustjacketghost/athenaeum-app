@@ -1,0 +1,34 @@
+{
+  "id": "my-rating",
+  "name": "My rating, in quarter steps or typed",
+  "kind": "feature",
+  "area": "Ratings",
+  "what": "A personal rating above the site ratings, on stars or typed out of 10.",
+  "prs": [
+    11,
+    35
+  ],
+  "since": "2026-12-07",
+  "files": [
+    "lib/services/stacks_rating_api.dart",
+    "lib/stacks/rating/my_rating_display.dart",
+    "lib/stacks/rating/personal_rating.dart",
+    "lib/stacks/rating/personal_rating_card.dart",
+    "test/stacks/personal_rating_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/services/api_service.dart",
+      "text": [
+        "stacks_rating_api"
+      ]
+    },
+    {
+      "file": "lib/widgets/book_detail_sheet.dart",
+      "text": [
+        "PersonalRatingController",
+        "_myRatingFor"
+      ]
+    }
+  ]
+}

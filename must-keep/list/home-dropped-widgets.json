@@ -1,0 +1,33 @@
+{
+  "id": "home-dropped-widgets",
+  "name": "Widgets the website dropped stay off Home",
+  "kind": "decision",
+  "area": "Home",
+  "what": "Reading DNA, Neglected Gems, Reading Rhythm, Diversity Score, Library Overview, Year Projection and The Long Wait stay gone. A widget the website loses goes from the app too.",
+  "prs": [
+    68
+  ],
+  "since": "2026-12-16",
+  "contains": [
+    {
+      "file": "lib/stacks/home/dashboard_widgets.dart",
+      "text": [
+        "pickForMe('pick-for-me')"
+      ]
+    }
+  ],
+  "absent": [
+    {
+      "file": "lib/stacks/home/dashboard_widgets.dart",
+      "text": [
+        "'reading-dna'",
+        "'neglected-gems'",
+        "'reading-rhythm'",
+        "'diversity-score'",
+        "'library-overview'",
+        "'year-projection'",
+        "'long-wait'"
+      ]
+    }
+  ]
+}

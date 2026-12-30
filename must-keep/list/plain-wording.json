@@ -1,0 +1,23 @@
+{
+  "id": "plain-wording",
+  "name": "Plain words only",
+  "kind": "decision",
+  "area": "App itself",
+  "what": "Buttons say Play, Now Playing and Finished instead of Absorb's own words, and the Classic wording switch stays hidden.",
+  "prs": [
+    1,
+    43
+  ],
+  "since": "2026-12-07",
+  "files": [
+    "scripts/stacks/rebrand.py"
+  ],
+  "contains": [
+    {
+      "file": "lib/stacks/brand/stacks_brand.dart",
+      "text": [
+        "settingsClassicWording"
+      ]
+    }
+  ]
+}

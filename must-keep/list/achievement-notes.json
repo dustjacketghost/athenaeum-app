@@ -1,0 +1,36 @@
+{
+  "id": "achievement-notes",
+  "name": "Achievement notifications say what they are for",
+  "kind": "feature",
+  "area": "Notifications",
+  "what": "The alert names the achievement and what it was for, and opens it.",
+  "prs": [
+    75
+  ],
+  "since": "2026-12-20",
+  "files": [
+    "lib/stacks/notifications/achievement_notes.dart",
+    "test/stacks/achievement_notes_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/achievements_screen.dart",
+      "text": [
+        "focusKey",
+        "_focused"
+      ]
+    },
+    {
+      "file": "lib/screens/server_notifications_screen.dart",
+      "text": [
+        "openAchievementToast"
+      ]
+    },
+    {
+      "file": "lib/services/episode_notification_service.dart",
+      "text": [
+        "catalogue"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "id": "app-font-choice",
+  "name": "Choosing the app's font",
+  "kind": "feature",
+  "area": "Icons and look",
+  "what": "Settings > Appearance > Fonts changes the font of the whole app, with a preview on the last book.",
+  "prs": [
+    120
+  ],
+  "since": "2026-12-29",
+  "files": [
+    "lib/stacks/brand/app_font.dart",
+    "lib/stacks/fonts/fonts_screen.dart",
+    "lib/stacks/fonts/recent_book.dart",
+    "scripts/stacks/make_ui_fonts.py",
+    "test/stacks/app_font_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/main.dart",
+      "text": [
+        "AppFontPrefs"
+      ]
+    },
+    {
+      "file": "lib/screens/book_edit_screen.dart",
+      "text": [
+        "stacksTitleFont"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "FontsSettingTile"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_search_index.dart",
+      "text": [
+        "app_font"
+      ]
+    },
+    {
+      "file": "lib/services/api_service.dart",
+      "text": [
+        "stacks_recent_book_api"
+      ]
+    },
+    {
+      "file": "lib/widgets/lyrics_overlay.dart",
+      "text": [
+        "AppFontPrefs"
+      ]
+    },
+    {
+      "file": "lib/widgets/stats_charts.dart",
+      "text": [
+        "AppFontPrefs"
+      ]
+    },
+    {
+      "file": "pubspec.yaml",
+      "text": [
+        "ui_font_licenses",
+        "AppSourceSerif"
+      ]
+    }
+  ]
+}

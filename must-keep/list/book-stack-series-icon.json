@@ -1,0 +1,31 @@
+{
+  "id": "book-stack-series-icon",
+  "name": "The book stack stands for a series",
+  "kind": "decision",
+  "area": "Library",
+  "what": "Every screen shows a series with the book stack, never an open book.",
+  "prs": [
+    119
+  ],
+  "since": "2026-12-28",
+  "contains": [
+    {
+      "file": "lib/screens/home_screen.dart",
+      "text": [
+        "'continue-series': Icons.collections_bookmark_rounded"
+      ]
+    },
+    {
+      "file": "lib/widgets/series_card.dart",
+      "text": [
+        "collections_bookmark_rounded"
+      ]
+    },
+    {
+      "file": "lib/widgets/library_grid_tiles.dart",
+      "text": [
+        "collections_bookmark_rounded"
+      ]
+    }
+  ]
+}

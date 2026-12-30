@@ -1,0 +1,23 @@
+{
+  "id": "chapter-save-percent",
+  "name": "Percent while chapters are written",
+  "kind": "feature",
+  "area": "Book Dock",
+  "what": "Saving chapters into an audio file shows how far along it is.",
+  "prs": [
+    111
+  ],
+  "since": "2026-12-26",
+  "files": [
+    "lib/stacks/chapters/chapter_job_overlay.dart",
+    "test/stacks/chapter_job_progress_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/services/bookorbit_api_service.dart",
+      "text": [
+        "void Function(double? progress)? onProgress,"
+      ]
+    }
+  ]
+}

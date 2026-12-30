@@ -1,0 +1,30 @@
+{
+  "id": "series-recaps",
+  "name": "Previously in this series and The story so far",
+  "kind": "feature",
+  "area": "Story and AI",
+  "what": "A book's page shows recaps of the earlier books, with names to tap.",
+  "prs": [
+    3,
+    31
+  ],
+  "since": "2026-12-07",
+  "files": [
+    "lib/services/stacks_story_api.dart",
+    "lib/stacks/story/constellations.dart",
+    "lib/stacks/story/recap_text.dart",
+    "lib/stacks/story/series_recap.dart",
+    "lib/stacks/story/series_recap_card.dart",
+    "lib/stacks/story/story_client.dart",
+    "test/stacks/series_recap_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/widgets/book_detail_sheet.dart",
+      "text": [
+        "_stacksRecapCover",
+        "BookOrbitStoryClient"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "match-word-picks",
+  "name": "Picking single genre and tag words from results",
+  "kind": "feature",
+  "area": "Book page",
+  "what": "Comparing search results lets single genre and tag words be picked from every site.",
+  "prs": [
+    71
+  ],
+  "since": "2026-12-16",
+  "files": [
+    "lib/services/stacks_taxonomy_api.dart",
+    "lib/stacks/taxonomy/match_tags_card.dart",
+    "lib/stacks/taxonomy/match_word_picker.dart",
+    "lib/stacks/taxonomy/match_word_picks.dart",
+    "test/stacks/match_word_picks_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/services/bookorbit_api_service.dart",
+      "text": [
+        "...?(body['metadata'] as Map?)?.cast<String, dynamic>(),"
+      ]
+    },
+    {
+      "file": "lib/services/bookorbit_mapper.dart",
+      "text": [
+        "ageGroupId"
+      ]
+    },
+    {
+      "file": "lib/widgets/bookorbit_match_view.dart",
+      "text": [
+        "currentTags",
+        "wordPicks"
+      ]
+    },
+    {
+      "file": "lib/widgets/edit_metadata_sheet.dart",
+      "text": [
+        "ageGroupId"
+      ]
+    }
+  ]
+}
