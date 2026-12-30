@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../utils/haptics.dart';
 import '../site_icons.dart';
 import 'discover.dart';
-import 'discover_card.dart';
 import 'discover_covers.dart';
 import 'discover_env.dart';
 
@@ -26,43 +24,27 @@ class SliverBookRows extends StatelessWidget {
       );
 }
 
-class BookListRow extends StatelessWidget {
-  final DiscoverEnv env;
-  final DiscoverBook book;
-  final String? day;
-  final bool showDate;
-  const BookListRow({super.key, required this.env, required this.book, this.day, this.showDate = false});
-
-  void _open(BuildContext context) => showDiscoverCard(context, env, book);
-  void _hide(BuildContext context) => env.hide(Navigator.of(context), book);
-  void _request(BuildContext context) => env.request(Navigator.of(context), book);
-  void _hold(BuildContext context) {
-    Haptics.medium();
-    showDiscoverHoldMenu(context, env, book);
-  }
+class BookListRow extends BookTile {
+  const BookListRow({super.key, required super.env, required super.book, super.day, super.showDate});
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final store = env.store;
     final b = book;
-    final asked = store.requested.contains(b.workKey);
-    final saved = store.isSaved(b);
     final small = TextStyle(fontSize: 12.5, height: 1.35, color: cs.onSurfaceVariant);
     final release = b.release;
-    final words = requestWords(store.formatsToRequest(b));
     return Material(
       type: MaterialType.transparency,
       child: Row(children: [
         Expanded(
           child: Semantics(
             button: true,
-            label: bookWords(b, asked: asked, saved: saved, showDate: showDate),
+            label: words,
             child: InkWell(
               borderRadius: BorderRadius.circular(12),
-              onTap: () => _open(context),
-              onLongPress: () => _hold(context),
-              onSecondaryTap: () => _hold(context),
+              onTap: () => open(context),
+              onLongPress: () => hold(context),
+              onSecondaryTap: () => hold(context),
               child: ExcludeSemantics(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 7),
@@ -104,23 +86,8 @@ class BookListRow extends StatelessWidget {
             ),
           ),
         ),
-        CoverButton(
-          icon: SiteIcons.eyeOff,
-          tooltip: 'Not interested',
-          label: 'Not interested in ${b.title}',
-          fill: Colors.transparent,
-          ink: cs.onSurfaceVariant,
-          onTap: () => _hide(context),
-        ),
-        if (store.canRequest && !asked)
-          CoverButton(
-            icon: SiteIcons.bookPlus,
-            tooltip: words,
-            label: '$words: ${b.title}',
-            filled: true,
-            busy: store.sending.contains(b.workKey),
-            onTap: () => _request(context),
-          ),
+        hideButton(context, fill: Colors.transparent, ink: cs.onSurfaceVariant),
+        if (canRequest) requestButton(context),
       ]),
     );
   }

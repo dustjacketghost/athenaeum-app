@@ -214,36 +214,77 @@ class SliverCoverGrid extends StatelessWidget {
 const _scrim = Color(0xD9120B22);
 const askedGreen = Color(0xFF6FD694);
 
-class CoverTile extends StatelessWidget {
+/// One book on a Discover page, with what it can do however it is laid out.
+abstract class BookTile extends StatelessWidget {
   final DiscoverEnv env;
   final DiscoverBook book;
-  final double width;
+
+  /// The day the book stands under, which its formats leave out.
   final String? day;
   final bool showDate;
-  const CoverTile({
-    super.key,
-    required this.env,
-    required this.book,
-    required this.width,
-    this.day,
-    this.showDate = false,
-  });
+  const BookTile({super.key, required this.env, required this.book, this.day, this.showDate = false});
 
-  void _hide(BuildContext context) => env.hide(Navigator.of(context), book);
-  void _request(BuildContext context) => env.request(Navigator.of(context), book);
-  void _open(BuildContext context) => showDiscoverCard(context, env, book);
-  void _hold(BuildContext context) {
+  bool get asked => env.store.requested.contains(book.workKey);
+  bool get saved => env.store.isSaved(book);
+  bool get canRequest => env.store.canRequest && !asked;
+
+  /// All the tile says, for screen readers.
+  String get words => [
+        book.title,
+        if (book.seriesName != null) '${book.seriesName}${book.seriesIndex == null ? '' : ' #${book.seriesIndex}'}',
+        book.authorLine,
+        if (asked) 'Requested',
+        if (saved) 'Saved',
+        if (book.release case final release?)
+          for (final d in releaseDays(release)) formatDayWords(d)
+        else if (showDate && book.releaseDay != null)
+          shortDay(book.releaseDate!),
+        for (final r in book.ratings) ratingWords(r),
+      ].join(', ');
+
+  void open(BuildContext context) => showDiscoverCard(context, env, book);
+  void hold(BuildContext context) {
     Haptics.medium();
     showDiscoverHoldMenu(context, env, book);
   }
 
+  Widget hideButton(BuildContext context, {Color? fill, Color? ink}) => CoverButton(
+        icon: SiteIcons.eyeOff,
+        tooltip: 'Not interested',
+        label: 'Not interested in ${book.title}',
+        fill: fill,
+        ink: ink,
+        onTap: () => env.hide(Navigator.of(context), book),
+      );
+
+  Widget requestButton(BuildContext context) {
+    final text = requestWords(env.store.formatsToRequest(book));
+    return CoverButton(
+      icon: SiteIcons.bookPlus,
+      tooltip: text,
+      label: '$text: ${book.title}',
+      filled: true,
+      busy: env.store.sending.contains(book.workKey),
+      onTap: () => env.request(Navigator.of(context), book),
+    );
+  }
+}
+
+class CoverTile extends BookTile {
+  final double width;
+  const CoverTile({
+    super.key,
+    required super.env,
+    required super.book,
+    required this.width,
+    super.day,
+    super.showDate,
+  });
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final store = env.store;
     final b = book;
-    final asked = store.requested.contains(b.workKey);
-    final saved = store.isSaved(b);
     final small = TextStyle(fontSize: 11.5, height: 1.35, color: cs.onSurfaceVariant);
     final release = b.release;
     final lines = [
@@ -262,11 +303,11 @@ class CoverTile extends StatelessWidget {
         Stack(children: [
           Semantics(
             button: true,
-            label: bookWords(b, asked: asked, saved: saved, showDate: showDate),
+            label: words,
             child: GestureDetector(
-              onTap: () => _open(context),
-              onLongPress: () => _hold(context),
-              onSecondaryTap: () => _hold(context),
+              onTap: () => open(context),
+              onLongPress: () => hold(context),
+              onSecondaryTap: () => hold(context),
               child: DiscoverArt(env: env, url: b.coverUrl, title: b.title, square: b.square, width: width),
             ),
           ),
@@ -296,32 +337,20 @@ class CoverTile extends StatelessWidget {
           PositionedDirectional(
             top: 0,
             end: 0,
-            child: CoverButton(
-              icon: SiteIcons.eyeOff,
-              tooltip: 'Not interested',
-              label: 'Not interested in ${b.title}',
-              onTap: () => _hide(context),
-            ),
+            child: hideButton(context),
           ),
-          if (store.canRequest && !asked)
+          if (canRequest)
             PositionedDirectional(
               bottom: 0,
               end: 0,
-              child: CoverButton(
-                icon: SiteIcons.bookPlus,
-                tooltip: requestWords(store.formatsToRequest(b)),
-                label: '${requestWords(store.formatsToRequest(b))}: ${b.title}',
-                filled: true,
-                busy: store.sending.contains(b.workKey),
-                onTap: () => _request(context),
-              ),
+              child: requestButton(context),
             ),
         ]),
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
-          onTap: () => _open(context),
-          onLongPress: () => _hold(context),
+          onTap: () => open(context),
+          onLongPress: () => hold(context),
           child: ExcludeSemantics(
             child: Padding(
               padding: const EdgeInsets.only(top: 7),
@@ -336,20 +365,6 @@ class CoverTile extends StatelessWidget {
     );
   }
 }
-
-/// All a book's cover or row says, for screen readers.
-String bookWords(DiscoverBook b, {required bool asked, required bool saved, required bool showDate}) => [
-      b.title,
-      if (b.seriesName != null) '${b.seriesName}${b.seriesIndex == null ? '' : ' #${b.seriesIndex}'}',
-      b.authorLine,
-      if (asked) 'Requested',
-      if (saved) 'Saved',
-      if (b.release case final release?)
-        for (final d in releaseDays(release)) formatDayWords(d)
-      else if (showDate && b.releaseDay != null)
-        shortDay(b.releaseDate!),
-      for (final r in b.ratings) ratingWords(r),
-    ].join(', ');
 
 /// "Request both", "Request ebook" or just "Request" when only the server knows.
 String requestWords(List<String>? formats) => switch (formats) {
