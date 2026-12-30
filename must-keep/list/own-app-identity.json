@@ -1,0 +1,84 @@
+{
+  "id": "own-app-identity",
+  "name": "Its own app, name and updates",
+  "kind": "feature",
+  "area": "App itself",
+  "what": "The app keeps its own app id (com.hadsdawson.stacks), installs beside Absorb, is called Athenaeum, and gets its updates from dustjacketghost/athenaeum-app, never from Absorb.",
+  "prs": [
+    1,
+    20,
+    28,
+    9
+  ],
+  "since": "2026-12-07",
+  "files": [
+    ".github/workflows/stacks.yml",
+    "android/app/src/stacks/res/values/colors.xml",
+    "android/stacks-signing/stacks-release.jks.enc",
+    "lib/stacks/listening/listening_help.dart",
+    "scripts/stacks/make_icons.py",
+    "scripts/stacks/rebrand.py",
+    "scripts/stacks/setup-signing",
+    "test/stacks/listening_help_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "android/app/build.gradle.kts",
+      "text": [
+        "stacksImplementation"
+      ]
+    },
+    {
+      "file": "lib/services/player_settings.dart",
+      "text": [
+        "static Future<bool> getClassicWording() => _get('classicWording', true);"
+      ]
+    },
+    {
+      "file": "lib/services/update_checker_service.dart",
+      "text": [
+        "dustjacketghost"
+      ]
+    },
+    {
+      "file": "lib/widgets/whats_new_prompt.dart",
+      "text": [
+        "final tag = 'v${info.version}-$build';",
+        "dustjacketghost"
+      ]
+    },
+    {
+      "file": "android/app/build.gradle.kts",
+      "text": [
+        "create(\"stacks\")",
+        "applicationId = \"com.hadsdawson.stacks\""
+      ]
+    },
+    {
+      "file": "lib/services/update_checker_service.dart",
+      "text": [
+        "_repo = 'dustjacketghost/athenaeum-app'"
+      ]
+    },
+    {
+      "file": "lib/widgets/whats_new_prompt.dart",
+      "text": [
+        "github.com/dustjacketghost/athenaeum-app/releases/tag"
+      ]
+    },
+    {
+      "file": "lib/services/watch_update_service.dart",
+      "text": [
+        "_repo = 'dustjacketghost/athenaeum-app'"
+      ]
+    }
+  ],
+  "absent": [
+    {
+      "file": "lib/services/update_checker_service.dart",
+      "text": [
+        "'pounat/absorb'"
+      ]
+    }
+  ]
+}

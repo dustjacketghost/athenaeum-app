@@ -1,0 +1,29 @@
+{
+  "id": "rating-after-finishing",
+  "name": "Asking for a rating when a book ends",
+  "kind": "feature",
+  "area": "Ratings",
+  "what": "An audiobook that plays to its end asks how it was.",
+  "prs": [
+    53
+  ],
+  "since": "2026-12-13",
+  "files": [
+    "lib/stacks/rating/finished_rating_offer.dart",
+    "test/stacks/finished_rating_offer_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/main.dart",
+      "text": [
+        "finished_rating_offer"
+      ]
+    },
+    {
+      "file": "lib/providers/library_provider.dart",
+      "text": [
+        "_playedToEnd"
+      ]
+    }
+  ]
+}

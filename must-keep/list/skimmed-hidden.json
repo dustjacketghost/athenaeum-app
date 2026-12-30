@@ -1,0 +1,37 @@
+{
+  "id": "skimmed-hidden",
+  "name": "Skimmed stays hidden",
+  "kind": "decision",
+  "area": "Reading",
+  "what": "Skimmed is left out of the status picker and filters. A book that has it keeps it.",
+  "prs": [
+    50
+  ],
+  "since": "2026-12-12",
+  "files": [
+    "lib/stacks/status/reading_status.dart",
+    "test/stacks/read_status_button_test.dart",
+    "test/stacks/read_status_test.dart",
+    "test/stacks/reading_status_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/smart_scope_editor_screen.dart",
+      "text": [
+        "pickableReadStatuses"
+      ]
+    },
+    {
+      "file": "lib/utils/read_status.dart",
+      "text": [
+        "hiddenReadStatuses"
+      ]
+    },
+    {
+      "file": "lib/widgets/library_sort_filter_sheet.dart",
+      "text": [
+        "pickableReadStatuses"
+      ]
+    }
+  ]
+}

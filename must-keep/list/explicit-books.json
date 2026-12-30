@@ -1,0 +1,77 @@
+{
+  "id": "explicit-books",
+  "name": "Explicit books",
+  "kind": "feature",
+  "area": "Library",
+  "what": "A red E sits before an explicit book's title, the filter and the edit switch work, and blocked accounts never see those books.",
+  "prs": [
+    45
+  ],
+  "since": "2026-12-11",
+  "files": [
+    "lib/stacks/explicit/explicit_title.dart",
+    "test/stacks/explicit_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/library_screen.dart",
+      "text": [
+        "LibraryFilter.feedOpen => false,"
+      ]
+    },
+    {
+      "file": "lib/services/bookorbit_mapper.dart",
+      "text": [
+        "explicit_content_blocked"
+      ]
+    },
+    {
+      "file": "lib/widgets/book_card.dart",
+      "text": [
+        "explicitTitleSpan"
+      ]
+    },
+    {
+      "file": "lib/widgets/collection_detail_sheet.dart",
+      "text": [
+        "explicitTitleSpan"
+      ]
+    },
+    {
+      "file": "lib/widgets/edit_metadata_sheet.dart",
+      "text": [
+        "_explicitLoaded"
+      ]
+    },
+    {
+      "file": "lib/widgets/library_grid_tiles.dart",
+      "text": [
+        "explicitTitleSpan"
+      ]
+    },
+    {
+      "file": "lib/widgets/library_search_results.dart",
+      "text": [
+        "explicitTitleSpan"
+      ]
+    },
+    {
+      "file": "lib/widgets/playlist_detail_sheet.dart",
+      "text": [
+        "explicitTitleSpan"
+      ]
+    },
+    {
+      "file": "lib/widgets/section_detail_sheet.dart",
+      "text": [
+        "explicitTitleSpan"
+      ]
+    },
+    {
+      "file": "lib/widgets/series_books_sheet.dart",
+      "text": [
+        "explicitTitleSpan"
+      ]
+    }
+  ]
+}

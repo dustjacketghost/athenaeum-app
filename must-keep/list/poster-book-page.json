@@ -1,0 +1,49 @@
+{
+  "id": "poster-book-page",
+  "name": "The Poster book page",
+  "kind": "feature",
+  "area": "Book page",
+  "what": "A book opens on the Poster layout, with Tabs and Classic in Settings > Appearance > Book page layout.",
+  "prs": [
+    82,
+    78
+  ],
+  "since": "2026-12-20",
+  "files": [
+    "lib/stacks/book_page/book_page_layout.dart",
+    "lib/stacks/book_page/poster_book_page.dart",
+    "lib/stacks/book_page/tabbed_book_page.dart",
+    "lib/stacks/rating/cawpile_widgets.dart",
+    "lib/stacks/rating/my_rating_display.dart",
+    "test/stacks/book_page_sheet_test.dart",
+    "test/stacks/book_page_test.dart",
+    "test/stacks/poster_book_page_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/main.dart",
+      "text": [
+        "BookPageLayoutPrefs"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "BookPageLayoutSettingTile"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_search_index.dart",
+      "text": [
+        "SettingSearchEntry('Appearance', l.sectionAppearance, 'Book page layout', const ['Book details', 'New', 'Classic', 'Tabs']),"
+      ]
+    },
+    {
+      "file": "lib/widgets/book_detail_sheet.dart",
+      "text": [
+        "BookOrbitApiService",
+        "actionItems"
+      ]
+    }
+  ]
+}

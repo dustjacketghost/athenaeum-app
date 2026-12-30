@@ -1,0 +1,60 @@
+{
+  "id": "request-narrator",
+  "name": "Narrator on audiobook requests",
+  "kind": "feature",
+  "area": "Book requests",
+  "what": "An audiobook request can ask for a narrator. It stays on Any narrator until opened.",
+  "prs": [
+    104
+  ],
+  "since": "2026-12-23",
+  "files": [
+    "lib/stacks/timeline/timeline_calendar.dart",
+    "lib/stacks/timeline/timeline_day_card.dart",
+    "lib/stacks/timeline/timeline_models.dart",
+    "lib/stacks/timeline/timeline_screen.dart",
+    "lib/stacks/timeline/timeline_session_form.dart",
+    "lib/stacks/timeline/timeline_sitting_sheet.dart",
+    "test/stacks/home_menu_test.dart",
+    "test/stacks/request_narrator_test.dart",
+    "test/stacks/timeline_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/book_requests_screen.dart",
+      "text": [
+        "recordings"
+      ]
+    },
+    {
+      "file": "lib/screens/stats_screen.dart",
+      "text": [
+        "_onTimelineEdit"
+      ]
+    },
+    {
+      "file": "lib/services/api_service.dart",
+      "text": [
+        "stacks_timeline_api"
+      ]
+    },
+    {
+      "file": "lib/services/bookorbit_api_service.dart",
+      "text": [
+        "book-request-narrator"
+      ]
+    },
+    {
+      "file": "lib/widgets/audible_book_request.dart",
+      "text": [
+        "otherNarrator"
+      ]
+    },
+    {
+      "file": "pubspec.yaml",
+      "text": [
+        "timezone"
+      ]
+    }
+  ]
+}

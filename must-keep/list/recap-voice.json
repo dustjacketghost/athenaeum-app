@@ -1,0 +1,32 @@
+{
+  "id": "recap-voice",
+  "name": "Recap voice and speed",
+  "kind": "feature",
+  "area": "Story and AI",
+  "what": "Recaps and reading help have their own voice and speed, apart from the book's.",
+  "prs": [
+    55,
+    59,
+    76
+  ],
+  "since": "2026-12-13",
+  "files": [
+    "lib/services/stacks_story_api.dart",
+    "lib/stacks/listening/read_aloud.dart",
+    "lib/stacks/listening/recap_voice.dart",
+    "lib/stacks/listening/voice_picker.dart",
+    "lib/stacks/story/previously.dart",
+    "test/stacks/previously_test.dart",
+    "test/stacks/read_aloud_test.dart",
+    "test/stacks/recap_voice_test.dart",
+    "test/stacks/voice_picker_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "RecapVoiceSettingGroup"
+      ]
+    }
+  ]
+}

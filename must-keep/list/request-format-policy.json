@@ -1,0 +1,37 @@
+{
+  "id": "request-format-policy",
+  "name": "The server's request format",
+  "kind": "feature",
+  "area": "Book requests",
+  "what": "Requests start on the server's default format and respect its lock.",
+  "prs": [
+    7
+  ],
+  "since": "2026-12-07",
+  "files": [
+    "lib/services/stacks_requests_api.dart",
+    "lib/stacks/requests/request_format_policy.dart",
+    "test/stacks/request_format_policy_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/book_requests_screen.dart",
+      "text": [
+        "_kindPicked",
+        "RequestFormatPolicy"
+      ]
+    },
+    {
+      "file": "lib/services/api_service.dart",
+      "text": [
+        "request_format_policy"
+      ]
+    },
+    {
+      "file": "lib/widgets/book_files_sheet.dart",
+      "text": [
+        "stacksRequestFormatPolicy"
+      ]
+    }
+  ]
+}

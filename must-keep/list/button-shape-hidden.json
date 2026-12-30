@@ -1,0 +1,23 @@
+{
+  "id": "button-shape-hidden",
+  "name": "Button shape hides when it can't show",
+  "kind": "feature",
+  "area": "Settings",
+  "what": "The Button shape setting is hidden while buttons are Clear and icons only.",
+  "prs": [
+    67
+  ],
+  "since": "2026-12-16",
+  "files": [
+    "lib/stacks/player/button_shape_setting.dart",
+    "test/stacks/button_shape_setting_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "button_shape_setting"
+      ]
+    }
+  ]
+}

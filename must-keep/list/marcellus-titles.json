@@ -1,0 +1,93 @@
+{
+  "id": "marcellus-titles",
+  "name": "Titles in Marcellus",
+  "kind": "feature",
+  "area": "Icons and look",
+  "what": "The ATHENAEUM name, page titles, card titles and big numbers use the Marcellus font.",
+  "prs": [
+    116
+  ],
+  "since": "2026-12-28",
+  "files": [
+    "lib/stacks/brand/title_font.dart",
+    "lib/stacks/rating/cawpile_widgets.dart",
+    "lib/stacks/taxonomy/match_word_picker.dart",
+    "lib/stacks/year_review/year_review_screen.dart",
+    "scripts/stacks/make_title_font.py",
+    "test/stacks/title_font_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/main.dart",
+      "text": [
+        "stacksTitleTextTheme"
+      ]
+    },
+    {
+      "file": "lib/screens/absorbing_screen.dart",
+      "text": [
+        "sectionTitle"
+      ]
+    },
+    {
+      "file": "lib/screens/achievements_screen.dart",
+      "text": [
+        "sectionTitle"
+      ]
+    },
+    {
+      "file": "lib/screens/admin_api_keys_screen.dart",
+      "text": [
+        "sectionTitle"
+      ]
+    },
+    {
+      "file": "lib/screens/admin_email_screen.dart",
+      "text": [
+        "sectionTitle"
+      ]
+    },
+    {
+      "file": "lib/screens/admin_podcasts_screen.dart",
+      "text": [
+        "sectionTitle"
+      ]
+    },
+    {
+      "file": "lib/screens/admin_upload_screen.dart",
+      "text": [
+        "sectionTitle"
+      ]
+    },
+    {
+      "file": "lib/screens/admin_users_screen.dart",
+      "text": [
+        "sectionTitle"
+      ]
+    },
+    {
+      "file": "lib/screens/app_shell.dart",
+      "text": [
+        "sectionTitle"
+      ]
+    },
+    {
+      "file": "lib/screens/book_request_release_screen.dart",
+      "text": [
+        "sectionTitle"
+      ]
+    },
+    {
+      "file": "lib/screens/book_requests_screen.dart",
+      "text": [
+        "sectionTitle"
+      ]
+    },
+    {
+      "file": "lib/screens/bookorbit_api_keys_screen.dart",
+      "text": [
+        "sectionTitle"
+      ]
+    }
+  ]
+}

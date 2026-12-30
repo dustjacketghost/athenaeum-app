@@ -1,0 +1,55 @@
+{
+  "id": "website-settings",
+  "name": "Website settings and people from the app",
+  "kind": "feature",
+  "area": "Settings",
+  "what": "Account settings, permissions, AI limits and explicit content can be changed from the app.",
+  "prs": [
+    58
+  ],
+  "since": "2026-12-13",
+  "files": [
+    "lib/services/stacks_account_settings_api.dart",
+    "lib/stacks/account/request_languages.dart",
+    "lib/stacks/account/website_settings_screen.dart",
+    "lib/stacks/admin/ai_allowance_section.dart",
+    "lib/stacks/admin/ai_settings_screen.dart",
+    "lib/stacks/admin/fork_permissions.dart",
+    "test/stacks/account_settings_api_test.dart",
+    "test/stacks/admin_settings_test.dart",
+    "test/stacks/website_settings_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/bookorbit_admin_screen.dart",
+      "text": [
+        "stacksPermissionGroupLabel"
+      ]
+    },
+    {
+      "file": "lib/screens/bookorbit_users_screen.dart",
+      "text": [
+        "ExplicitContentSwitch",
+        "ai_allowance_section"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "website_settings_screen"
+      ]
+    },
+    {
+      "file": "lib/services/api_service.dart",
+      "text": [
+        "stacks_account_settings_api"
+      ]
+    },
+    {
+      "file": "lib/services/bookorbit_admin.dart",
+      "text": [
+        "stacksAiPermissions"
+      ]
+    }
+  ]
+}

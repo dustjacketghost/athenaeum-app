@@ -1,0 +1,65 @@
+{
+  "id": "website-style-filters",
+  "name": "Website-style library filters",
+  "kind": "feature",
+  "area": "Library",
+  "what": "The Filter tab is the website's panel with stackable filters, including Rated and Not rated.",
+  "prs": [
+    90,
+    36
+  ],
+  "since": "2026-12-10",
+  "files": [
+    "lib/stacks/filters/filter_data.dart",
+    "lib/stacks/filters/filter_fields.dart",
+    "lib/stacks/filters/filter_panel.dart",
+    "lib/stacks/filters/filter_rules.dart",
+    "lib/stacks/filters/filter_sheet_tab.dart",
+    "lib/stacks/filters/filter_values.dart",
+    "test/stacks/library_filter_panel_test.dart",
+    "test/stacks/rated_filter_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/library_screen.dart",
+      "text": [
+        "downloadedPick",
+        "decodeFilterGroup"
+      ]
+    },
+    {
+      "file": "lib/screens/smart_scope_editor_screen.dart",
+      "text": [
+        "filterMode",
+        "_filterScaffold"
+      ]
+    },
+    {
+      "file": "lib/services/api_service.dart",
+      "text": [
+        "stacks_filters_api"
+      ]
+    },
+    {
+      "file": "lib/services/bookorbit_api_service.dart",
+      "text": [
+        "decodeFilterGroup",
+        "myRating"
+      ]
+    },
+    {
+      "file": "lib/widgets/library_books_tab.dart",
+      "text": [
+        "notRated",
+        "LibraryFilter.readStatus ||"
+      ]
+    },
+    {
+      "file": "lib/widgets/library_sort_filter_sheet.dart",
+      "text": [
+        "stacksFilter",
+        "star_outline_rounded"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "id": "update-check",
+  "name": "Update check on every open",
+  "kind": "feature",
+  "area": "Notifications",
+  "what": "The app looks for its own updates on every open and shows an Update ready bubble. A stalled download carries on.",
+  "prs": [
+    95,
+    108
+  ],
+  "since": "2026-12-22",
+  "files": [
+    "lib/stacks/notifications/header_bell.dart",
+    "lib/stacks/notifications/notification_inbox.dart",
+    "lib/stacks/updates/update_box.dart",
+    "lib/stacks/updates/update_bubble.dart",
+    "lib/stacks/updates/update_download.dart",
+    "lib/stacks/updates/update_notice.dart",
+    "test/stacks/update_download_test.dart",
+    "test/stacks/update_notice_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/app_shell.dart",
+      "text": [
+        "update_notice"
+      ]
+    },
+    {
+      "file": "lib/screens/server_notifications_screen.dart",
+      "text": [
+        "UpdateNotice"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "fromServer"
+      ]
+    },
+    {
+      "file": "lib/services/update_checker_service.dart",
+      "text": [
+        "publishedAt",
+        "_lastCheck"
+      ]
+    }
+  ]
+}

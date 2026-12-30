@@ -1,0 +1,92 @@
+{
+  "id": "status-badges",
+  "name": "Reading status on covers",
+  "kind": "feature",
+  "area": "Library",
+  "what": "Library covers show a round status badge in the website's icon and color.",
+  "prs": [
+    24
+  ],
+  "since": "2026-12-09",
+  "files": [
+    "lib/stacks/status/cover_status_badge.dart",
+    "lib/stacks/status/reading_status.dart",
+    "test/stacks/cover_status_badge_test.dart",
+    "test/stacks/read_status_test.dart",
+    "test/stacks/reading_status_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/l10n/app_en.arb",
+      "text": [
+        "showStatusBadgeOffSubtitle"
+      ]
+    },
+    {
+      "file": "lib/main.dart",
+      "text": [
+        "getShowStatusBadge"
+      ]
+    },
+    {
+      "file": "lib/providers/auth_provider.dart",
+      "text": [
+        "getShowStatusBadge"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "StatusBadgeSettingTile"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_search_index.dart",
+      "text": [
+        "showStatusBadgeOffSubtitle"
+      ]
+    },
+    {
+      "file": "lib/services/backup_service.dart",
+      "text": [
+        "showStatusBadge"
+      ]
+    },
+    {
+      "file": "lib/services/player_settings.dart",
+      "text": [
+        "showStatusBadge"
+      ]
+    },
+    {
+      "file": "lib/utils/read_status.dart",
+      "text": [
+        "LucideIcons"
+      ]
+    },
+    {
+      "file": "lib/widgets/library_grid_tiles.dart",
+      "text": [
+        "cover_status_badge"
+      ]
+    },
+    {
+      "file": "lib/widgets/playlist_detail_sheet.dart",
+      "text": [
+        "rememberUnfinished"
+      ]
+    },
+    {
+      "file": "lib/widgets/series_books_sheet.dart",
+      "text": [
+        "ReadStatusMemory"
+      ]
+    },
+    {
+      "file": "pubspec.yaml",
+      "text": [
+        "lucide_icons_flutter"
+      ]
+    }
+  ]
+}

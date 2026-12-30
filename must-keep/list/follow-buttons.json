@@ -1,0 +1,31 @@
+{
+  "id": "follow-buttons",
+  "name": "Follow on author and series pages",
+  "kind": "feature",
+  "area": "Discover",
+  "what": "Authors and series can be followed from their pages.",
+  "prs": [
+    27
+  ],
+  "since": "2026-12-09",
+  "files": [
+    "lib/services/stacks_releases_api.dart",
+    "lib/stacks/releases/release_follow_button.dart",
+    "lib/stacks/series/series_books_sheet.dart",
+    "test/stacks/release_follow_button_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/widgets/author_books_sheet.dart",
+      "text": [
+        "release_follow_button"
+      ]
+    },
+    {
+      "file": "lib/widgets/series_books_sheet.dart",
+      "text": [
+        "release_follow_button"
+      ]
+    }
+  ]
+}

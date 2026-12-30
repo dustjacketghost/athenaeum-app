@@ -1,0 +1,47 @@
+{
+  "id": "genres-tags-age-groups",
+  "name": "Age group, genres with icons, folded tags",
+  "kind": "feature",
+  "area": "Book page",
+  "what": "A book's page shows an age group badge, genres with their icons, and tags folded with a count.",
+  "prs": [
+    65
+  ],
+  "since": "2026-12-14",
+  "files": [
+    "lib/services/stacks_taxonomy_api.dart",
+    "lib/stacks/taxonomy/age_groups.dart",
+    "lib/stacks/taxonomy/genre_icons.dart",
+    "lib/stacks/taxonomy/taxonomy_display.dart",
+    "lib/stacks/taxonomy/taxonomy_icon_bodies.dart",
+    "lib/stacks/taxonomy/taxonomy_widgets.dart",
+    "test/stacks/taxonomy_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "TaxonomyDisplaySettingTile"
+      ]
+    },
+    {
+      "file": "lib/services/api_service.dart",
+      "text": [
+        "stacks_taxonomy_api"
+      ]
+    },
+    {
+      "file": "lib/services/bookorbit_mapper.dart",
+      "text": [
+        "ageGroupId"
+      ]
+    },
+    {
+      "file": "lib/widgets/book_detail_sheet.dart",
+      "text": [
+        "AgeGroupMemory",
+        "ageGroupId"
+      ]
+    }
+  ]
+}

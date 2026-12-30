@@ -1,0 +1,18 @@
+{
+  "id": "out-tuesday-requests",
+  "name": "Out Tuesday follows book requests",
+  "kind": "feature",
+  "area": "Home",
+  "what": "The Out Tuesday widget lists requested books that come out on the coming Tuesday.",
+  "prs": [
+    61
+  ],
+  "since": "2026-12-14",
+  "files": [
+    "lib/stacks/home/dashboard_tiles.dart",
+    "lib/stacks/home/dashboard_view.dart",
+    "lib/stacks/home/dashboard_widgets.dart",
+    "test/stacks/dashboard_view_test.dart",
+    "test/stacks/dashboard_widgets_test.dart"
+  ]
+}

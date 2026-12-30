@@ -1,0 +1,35 @@
+{
+  "id": "site-ratings-scale",
+  "name": "Site ratings on your own scale",
+  "kind": "feature",
+  "area": "Ratings",
+  "what": "Ratings from book sites show out of 10 when the account uses the 10-point scale.",
+  "prs": [
+    98
+  ],
+  "since": "2026-12-22",
+  "files": [
+    "lib/stacks/book_page/poster_book_page.dart",
+    "lib/stacks/book_page/tabbed_book_page.dart",
+    "lib/stacks/filters/filter_fields.dart",
+    "lib/stacks/filters/filter_values.dart",
+    "lib/stacks/rating/personal_rating.dart",
+    "test/stacks/book_page_sheet_test.dart",
+    "test/stacks/library_filter_panel_test.dart",
+    "test/stacks/site_rating_scope_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/smart_scope_editor_screen.dart",
+      "text": [
+        "siteRating"
+      ]
+    },
+    {
+      "file": "lib/widgets/book_detail_sheet.dart",
+      "text": [
+        "_providerBadgeChipOn"
+      ]
+    }
+  ]
+}

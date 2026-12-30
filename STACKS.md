@@ -556,6 +556,12 @@ git merge absorb/main
 Keep fork changes in new files where possible (`scripts/stacks/`,
 `android/app/src/stacks/`, `lib/stacks/`) so merges stay simple.
 
+Everything the app must keep is on a list in `must-keep/list` (2026-12-30), one
+file per feature or decision. GitHub checks it on every pull request and blocks
+the merge while something is missing, and an Absorb update also gets a report of
+what it did to the app's own code. `must-keep/README.md` says how to add an entry
+and how to go through that report. Only Hads takes something off the list.
+
 ## Build tool safety
 
 `stacks.yml` pins every borrowed GitHub Action to an exact commit (the version

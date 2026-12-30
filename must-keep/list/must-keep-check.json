@@ -1,0 +1,29 @@
+{
+  "id": "must-keep-check",
+  "name": "The must-keep check itself",
+  "kind": "feature",
+  "area": "App itself",
+  "what": "Every pull request is checked against this list, and can't merge while something on it is missing. Official updates also get a report of what they did to the fork's own code.",
+  "prs": [],
+  "since": "2026-12-30",
+  "files": [
+    "must-keep/README.md",
+    "must-keep/keep.py",
+    "must-keep/test_keep.py"
+  ],
+  "contains": [
+    {
+      "file": ".github/workflows/stacks.yml",
+      "between": [
+        "name: Build Android app",
+        "name: Work out the version"
+      ],
+      "text": [
+        "fetch-depth: 0",
+        "python3 must-keep/keep.py check --base \"origin/$GITHUB_BASE_REF\"",
+        "python3 must-keep/keep.py sync --base \"origin/$GITHUB_BASE_REF\"",
+        "python3 -m unittest discover -s must-keep"
+      ]
+    }
+  ]
+}

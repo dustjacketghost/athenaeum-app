@@ -1,0 +1,21 @@
+{
+  "id": "play-pause-chosen-icons",
+  "name": "Hads' play and pause icons, with a soft fade",
+  "kind": "decision",
+  "area": "Icons and look",
+  "what": "The big play buttons keep the chosen play and pause icons and fade between them, instead of Absorb's own shape-changing one.",
+  "since": "2026-12-24",
+  "files": [
+    "lib/stacks/player/play_icon.dart",
+    "test/stacks/play_icon_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/widgets/expressive.dart",
+      "text": [
+        "static bool chosenIcons = true;",
+        "if (chosenIcons)"
+      ]
+    }
+  ]
+}

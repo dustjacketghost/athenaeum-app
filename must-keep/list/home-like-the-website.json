@@ -1,0 +1,53 @@
+{
+  "id": "home-like-the-website",
+  "name": "Home looks like the website's dashboard",
+  "kind": "feature",
+  "area": "Home",
+  "what": "Home greets by name and shows the website's widgets, with shelves in bordered panels.",
+  "prs": [
+    48
+  ],
+  "since": "2026-12-11",
+  "files": [
+    "lib/stacks/home/dashboard_prefs.dart",
+    "lib/stacks/home/dashboard_tiles.dart",
+    "lib/stacks/home/dashboard_view.dart",
+    "lib/stacks/home/dashboard_widgets.dart",
+    "lib/stacks/home/shelf_panel.dart",
+    "lib/stacks/home/widget_customize.dart",
+    "test/stacks/dashboard_view_test.dart",
+    "test/stacks/dashboard_widgets_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/home_screen.dart",
+      "text": [
+        "StacksHomeDashboard"
+      ]
+    },
+    {
+      "file": "lib/services/api_service.dart",
+      "text": [
+        "stacks_dashboard_api"
+      ]
+    },
+    {
+      "file": "lib/widgets/absorb_page_header.dart",
+      "text": [
+        "titleWidget"
+      ]
+    },
+    {
+      "file": "lib/widgets/home_customize_sheet.dart",
+      "text": [
+        "_stacksWidgets"
+      ]
+    },
+    {
+      "file": "lib/widgets/home_section.dart",
+      "text": [
+        "StacksShelfHeading"
+      ]
+    }
+  ]
+}

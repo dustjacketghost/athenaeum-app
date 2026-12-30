@@ -1,0 +1,33 @@
+{
+  "id": "taxonomy-picker",
+  "name": "Genre and tag picker, and age group, in the editor",
+  "kind": "feature",
+  "area": "Book page",
+  "what": "The editor's Browse button picks from the approved lists, and the age group can be set.",
+  "prs": [
+    66
+  ],
+  "since": "2026-12-15",
+  "files": [
+    "lib/services/stacks_taxonomy_api.dart",
+    "lib/stacks/taxonomy/age_group_chooser.dart",
+    "lib/stacks/taxonomy/taxonomy_lists.dart",
+    "lib/stacks/taxonomy/taxonomy_picker_sheet.dart",
+    "test/stacks/taxonomy_picker_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/services/bookorbit_api_service.dart",
+      "text": [
+        "ageGroupChanged"
+      ]
+    },
+    {
+      "file": "lib/widgets/edit_metadata_sheet.dart",
+      "text": [
+        "_canManageLists",
+        "_ageGroupLoaded"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "request-release-check",
+  "name": "Couldn't Check and Check again",
+  "kind": "feature",
+  "area": "Book requests",
+  "what": "A request says when a site couldn't be checked, and can be checked again.",
+  "prs": [
+    124
+  ],
+  "since": "2026-12-29",
+  "files": [
+    "lib/services/stacks_requests_api.dart",
+    "lib/stacks/requests/release_check.dart",
+    "lib/stacks/requests/stacks_request_row.dart",
+    "test/stacks/request_release_check_test.dart",
+    "test/stacks/request_row_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/book_requests_screen.dart",
+      "text": [
+        "_checkRelease",
+        "_canTrack"
+      ]
+    }
+  ]
+}

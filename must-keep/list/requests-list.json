@@ -1,0 +1,45 @@
+{
+  "id": "requests-list",
+  "name": "The request list looks like the website's",
+  "kind": "feature",
+  "area": "Book requests",
+  "what": "Paired formats share a row, with tracking status, release dates and the series.",
+  "prs": [
+    5,
+    123
+  ],
+  "since": "2026-12-07",
+  "files": [
+    "lib/services/stacks_requests_api.dart",
+    "lib/stacks/requests/stacks_request_row.dart",
+    "test/stacks/account_settings_api_test.dart",
+    "test/stacks/request_row_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/book_requests_screen.dart",
+      "text": [
+        "_autoDownloads",
+        "BookOrbitApiService"
+      ]
+    },
+    {
+      "file": "lib/services/api_service.dart",
+      "text": [
+        "stacks_requests_api"
+      ]
+    },
+    {
+      "file": "lib/services/book_requests.dart",
+      "text": [
+        "if (index != null && index >= 0) 'seriesIndex': index,"
+      ]
+    },
+    {
+      "file": "lib/services/bookorbit_api_service.dart",
+      "text": [
+        "_requestBody"
+      ]
+    }
+  ]
+}

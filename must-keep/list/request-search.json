@@ -1,0 +1,32 @@
+{
+  "id": "request-search",
+  "name": "ISBNs, source links and languages in request search",
+  "kind": "feature",
+  "area": "Book requests",
+  "what": "Results show an ISBN chip and linked sources, and hide other languages.",
+  "prs": [
+    83,
+    112,
+    64
+  ],
+  "since": "2026-12-14",
+  "files": [
+    "lib/stacks/releases/release_store_badges.dart",
+    "lib/stacks/requests/other_languages_notice.dart",
+    "lib/stacks/requests/request_isbns.dart",
+    "lib/stacks/requests/request_language_filter.dart",
+    "lib/stacks/requests/request_sources.dart",
+    "test/stacks/request_isbns_test.dart",
+    "test/stacks/request_language_filter_test.dart",
+    "test/stacks/request_sources_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/book_requests_screen.dart",
+      "text": [
+        "RequestIsbnChip",
+        "release_store_badges"
+      ]
+    }
+  ]
+}

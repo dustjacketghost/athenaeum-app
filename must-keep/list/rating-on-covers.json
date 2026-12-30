@@ -1,0 +1,44 @@
+{
+  "id": "rating-on-covers",
+  "name": "My rating on covers",
+  "kind": "feature",
+  "area": "Library",
+  "what": "Rated books show a small pill with the rating, or the exact CAWPILE score.",
+  "prs": [
+    34,
+    125
+  ],
+  "since": "2026-12-10",
+  "files": [
+    "lib/services/stacks_rating_api.dart",
+    "lib/stacks/account/website_settings_screen.dart",
+    "lib/stacks/rating/cawpile.dart",
+    "lib/stacks/rating/cover_rating_pill.dart",
+    "lib/stacks/rating/personal_rating.dart",
+    "lib/stacks/rating/personal_rating_card.dart",
+    "test/stacks/cawpile_test.dart",
+    "test/stacks/cover_rating_pill_test.dart",
+    "test/stacks/website_settings_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/app_shell.dart",
+      "text": [
+        "cover_rating_pill"
+      ]
+    },
+    {
+      "file": "lib/services/bookorbit_mapper.dart",
+      "text": [
+        "ratingExact",
+        "cawpileScore"
+      ]
+    },
+    {
+      "file": "lib/widgets/library_grid_tiles.dart",
+      "text": [
+        "cover_rating_pill"
+      ]
+    }
+  ]
+}

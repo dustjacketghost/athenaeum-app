@@ -1,0 +1,82 @@
+{
+  "id": "scene-skip",
+  "name": "Skip sex scenes",
+  "kind": "feature",
+  "area": "Story and AI",
+  "what": "Scenes found by the server are skipped while playing, with a way to hear them.",
+  "prs": [
+    42,
+    80,
+    87
+  ],
+  "since": "2026-12-11",
+  "files": [
+    "lib/services/stacks_story_api.dart",
+    "lib/stacks/scene_skip/scene_listen_check.dart",
+    "lib/stacks/scene_skip/scene_scan.dart",
+    "lib/stacks/scene_skip/scene_skip.dart",
+    "lib/stacks/scene_skip/scene_skip_core.dart",
+    "test/stacks/scene_epub_listen_test.dart",
+    "test/stacks/scene_listen_check_test.dart",
+    "test/stacks/scene_scan_test.dart",
+    "test/stacks/scene_skip_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/main.dart",
+      "text": [
+        "scene_skip"
+      ]
+    },
+    {
+      "file": "lib/providers/auth_provider.dart",
+      "text": [
+        "bookOrbitMayScanScenes"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "SceneSkipSettingGroup"
+      ]
+    },
+    {
+      "file": "lib/services/audio_locator.dart",
+      "text": [
+        "pickAudioChapter",
+        "_anchorIn"
+      ]
+    },
+    {
+      "file": "lib/services/player_settings.dart",
+      "text": [
+        "readstatus"
+      ]
+    },
+    {
+      "file": "lib/widgets/absorbing_card.dart",
+      "text": [
+        "_sceneScan"
+      ]
+    },
+    {
+      "file": "lib/widgets/book_detail_sheet.dart",
+      "text": [
+        "sceneScan"
+      ]
+    },
+    {
+      "file": "lib/widgets/card_button_config.dart",
+      "text": [
+        "scenescan"
+      ]
+    },
+    {
+      "file": "lib/widgets/card_buttons.dart",
+      "text": [
+        "onSceneScanTap",
+        "scenescan"
+      ]
+    }
+  ]
+}

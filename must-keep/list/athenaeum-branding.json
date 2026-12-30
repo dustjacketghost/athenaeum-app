@@ -1,0 +1,74 @@
+{
+  "id": "athenaeum-branding",
+  "name": "Athenaeum's name instead of Absorb's",
+  "kind": "feature",
+  "area": "App itself",
+  "what": "No screen, widget or message shows Absorb's name or wave logo, and Absorb's bug tracker, Discord and email stay out of Settings. New Absorb widgets need a line in rebrand.py.",
+  "prs": [
+    43,
+    47
+  ],
+  "since": "2026-12-10",
+  "files": [
+    "lib/stacks/account_prefs.dart",
+    "lib/stacks/brand/stacks_brand.dart",
+    "lib/stacks/dates.dart",
+    "lib/stacks/status/reading_status.dart",
+    "lib/stacks/story/previously.dart",
+    "scripts/stacks/rebrand.py",
+    "test/stacks/account_prefs_test.dart",
+    "test/stacks/brand_test.dart",
+    "test/stacks/previously_test.dart",
+    "test/stacks/read_status_button_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/login_screen.dart",
+      "text": [
+        "stacks_brand"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "stacks_brand"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_search_index.dart",
+      "text": [
+        "stacksWithoutAbsorbSearch"
+      ]
+    },
+    {
+      "file": "lib/widgets/absorb_wave_icon.dart",
+      "text": [
+        "athenaeum"
+      ]
+    },
+    {
+      "file": "lib/widgets/auth_loading_screen.dart",
+      "text": [
+        "stacks_brand"
+      ]
+    },
+    {
+      "file": "lib/widgets/book_detail_sheet.dart",
+      "text": [
+        "_showReadStatus"
+      ]
+    },
+    {
+      "file": "lib/widgets/welcome_sheet.dart",
+      "text": [
+        "stacks_brand"
+      ]
+    },
+    {
+      "file": "lib/screens/settings_screen.dart",
+      "text": [
+        "stacksWithoutAbsorbSupport(l, ["
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "year-in-review",
+  "name": "Year in Review like the website's",
+  "kind": "feature",
+  "area": "Reading",
+  "what": "Stats opens the website's full Year in Review, beside Absorb's own share picture (Hads kept both).",
+  "prs": [
+    39
+  ],
+  "since": "2026-12-10",
+  "files": [
+    "lib/services/stacks_year_review_api.dart",
+    "lib/stacks/year_review/year_review.dart",
+    "lib/stacks/year_review/year_review_screen.dart",
+    "test/stacks/year_review_test.dart"
+  ],
+  "contains": [
+    {
+      "file": "lib/screens/stats_screen.dart",
+      "text": [
+        "BookOrbitApiService"
+      ]
+    },
+    {
+      "file": "lib/services/api_service.dart",
+      "text": [
+        "stacks_year_review_api"
+      ]
+    },
+    {
+      "file": "lib/screens/stats_screen.dart",
+      "text": [
+        "show YearReviewEntry",
+        "YearReviewEntry("
+      ]
+    }
+  ]
+}
