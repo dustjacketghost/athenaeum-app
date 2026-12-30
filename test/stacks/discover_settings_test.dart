@@ -168,6 +168,19 @@ void main() {
       expect(find.text('Third'), findsOneWidget);
     });
 
+    testWidgets('a book hidden on both shelves comes back as one', (tester) async {
+      final fake = FakeDiscover()
+        ..hiddenBooks = [
+          hidden('a', 'First'),
+          {...hidden('b', 'First'), 'workKey': 'work-a'},
+        ];
+      await pump(tester, DiscoverSection.hidden, fake: fake);
+      await tester.tap(find.bySemanticsLabel('Restore First').first);
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Restore First'), findsNothing);
+      expect(find.text('No hidden books'), findsOneWidget);
+    });
+
     testWidgets('restoring every loaded book brings the next page', (tester) async {
       final fake = FakeDiscover()..hiddenBooks = [hidden('a', 'First'), hidden('b', 'Second'), hidden('c', 'Third')];
       await pump(tester, DiscoverSection.hidden, fake: fake);

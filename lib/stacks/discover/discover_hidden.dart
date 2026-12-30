@@ -154,7 +154,10 @@ class _HiddenSettingsState extends State<HiddenSettings> {
 
   Future<void> _restore(HiddenBook b) => _act(b, () async {
         await _store.client.restoreHidden(b.key);
-        _hidden.drop(b);
+        // Hidden on both shelves it has two rows, and comes back on both.
+        for (final same in [..._hidden.items]) {
+          if (same.workKey == b.workKey) _hidden.drop(same);
+        }
         _store.noteShown(b.workKey);
         if (_hidden.items.isEmpty) await _load(_hidden, more: true);
       });
