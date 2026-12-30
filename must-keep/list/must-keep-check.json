@@ -3,13 +3,19 @@
   "name": "The must-keep check itself",
   "kind": "feature",
   "area": "App itself",
-  "what": "Every pull request is checked against this list, and can't merge while something on it is missing. Official updates also get a report of what they did to the fork's own code.",
-  "prs": [],
+  "what": "Every pull request is checked against this list, and can't merge while something on it is missing. Official updates also get a report of what they did to the fork's own code. Pictures of the main screens are compared too.",
+  "prs": [
+    128
+  ],
   "since": "2026-12-30",
   "files": [
     "must-keep/README.md",
     "must-keep/keep.py",
-    "must-keep/test_keep.py"
+    "must-keep/test_keep.py",
+    "must-keep/screens/app.json",
+    "must-keep/screens/app.py",
+    "must-keep/screens/compare.mjs",
+    "must-keep/screens/shoot-app.mjs"
   ],
   "contains": [
     {
