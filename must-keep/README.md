@@ -26,11 +26,22 @@ The same `keep.py` lives in both repositories (`athenaeum` and `athenaeum-app`):
   "prs": [203],
   "since": "2026-12-12",
   "files": ["a/file/only/the/fork/has.ts"],
-  "contains": [{ "file": "an/official/file.ts", "text": ["the fork's hook in it"] }],
-  "absent": [{ "file": "an/official/file.vue", "text": ["what Hads had removed"] }],
-  "watch": [{ "file": "an/official/screen.vue", "why": "the fork shows its own copy of this screen" }],
+  "contains": [
+    { "file": "an/official/file.ts", "text": ["the fork's hook in it"] }
+  ],
+  "absent": [
+    { "file": "an/official/file.vue", "text": ["what Hads had removed"] }
+  ],
+  "watch": [
+    {
+      "file": "an/official/screen.vue",
+      "why": "the fork shows its own copy of this screen"
+    }
+  ],
   "look": "What to look at on screen, when the code can't tell",
-  "history": ["2027-01-10: now checks the new file, the feature moved there (#340)"]
+  "history": [
+    "2027-01-10: now checks the new file, the feature moved there (#340)"
+  ]
 }
 ```
 
@@ -68,4 +79,4 @@ python3 must-keep/keep.py sync --base origin/main
 - **New code right beside the fork's.** This is where a clean merge can still change what happens: official code that runs before the fork's, or instead of it. Read both.
 - **Official files the fork has its own copy of.** Bring over what the fork's copy needs.
 
-Then compare screenshots of the main screens from before and after, because no text check can see how a page looks.
+Then compare pictures of the main screens from before and after, as [screens/README.md](screens/README.md) says, because no text check can see how a page looks.
