@@ -41,6 +41,7 @@ const navHoldOptions = [
   NavHoldOption('rmabWeb', Icons.public_rounded),
   NavHoldOption('bookRequests', SiteIcons.bookPlus),
   NavHoldOption(StacksNewReleasesHold.id, StacksNewReleasesHold.icon),
+  NavHoldOption(StacksNewReleasesHold.soonId, StacksNewReleasesHold.soonIcon),
   NavHoldOption('admin', Icons.admin_panel_settings_rounded, isFolder: true),
   NavHoldOption('scan', Icons.sync_rounded, isFolder: true),
   NavHoldOption('menu', Icons.apps_rounded),
@@ -158,6 +159,7 @@ String navHoldLabel(
     'rmabWeb' => l.navHoldRmabWeb,
     'bookRequests' => l.navHoldBookRequests,
     StacksNewReleasesHold.id => StacksNewReleasesHold.label,
+    StacksNewReleasesHold.soonId => StacksNewReleasesHold.soonLabel,
     'menu' => l.navHoldMenu,
     'none' => l.navHoldNothing,
     _ => id,
@@ -200,7 +202,7 @@ bool navHoldIdAvailable(
   if (id.startsWith('admin:')) return admin.pages.contains(id.substring(6));
   if (id == 'scan' || id.startsWith('scan:')) return admin.scans;
   if (id == 'bookRequests') return bookRequests;
-  if (id == StacksNewReleasesHold.id) return StacksNewReleasesHold.available;
+  if (id == StacksNewReleasesHold.id || id == StacksNewReleasesHold.soonId) return StacksNewReleasesHold.available;
   if (id == 'rmabWeb') return rmabWeb;
   if (id.startsWith('rmab')) return rmabConfigured;
   return true;

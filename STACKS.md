@@ -351,12 +351,13 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   Listening help) and keeps doing so each time Constellations opens, until a
   chapter is picked by hand. Only when the guide was built from this book's EPUB.
 - **Saved per account** (2026-12-11). The Constellations chapter and "Follow my
-  audiobook" choice, Coming soon's covers/calendar view and Discover's filters are kept for the
+  audiobook" choice, Coming soon's covers/list/calendar view and Discover's filters are kept for the
   signed-in account, not the whole phone (`lib/stacks/account_prefs.dart`;
   choices saved before this are still read until the account saves its own).
 - **Discover as a tab hold shortcut** (2026-12-09, New Releases until 2026-12-29). Settings > Advanced >
   tab hold shortcuts (and the hold menu) offer "Discover" when the account may
   open any part of it; shortcuts picked before keep working (`lib/stacks/releases/new_releases_hold.dart`).
+  "Discover: Coming soon" opens it on that tab (2026-12-30).
 
 - **Discover** (2026-12-29). The website's Discover page in the app, in place of
   the New Releases page (`lib/stacks/discover/`; server calls in
@@ -373,6 +374,10 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   hidden. Needs the website change that added `/discover-hub` (website PR #323).
   Two filled icons were added to the icon font on the plain Material names
   `Icons.menu_book` and `Icons.headphones`, used only in Discover.
+  Covers take the app's cover shape setting, the open library's own one first
+  (2026-12-30). A picture of the other shape is shown whole over a soft copy of
+  itself, as Discover has one picture per book. Coming soon is shown as covers,
+  a list (`discover_rows.dart`) or a calendar, picked from a menu in the header.
 - **Follow from author and series pages** (2026-12-09). An author's page and a
   series' page have the website's Follow / Following button, which follows the
   name for Coming soon (`lib/stacks/releases/release_follow_button.dart`).

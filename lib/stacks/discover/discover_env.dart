@@ -27,6 +27,9 @@ class DiscoverEnv {
   final ValueChanged<DiscoverSeed> onSeed;
   final DateTime? _today;
 
+  /// The app's Cover shape setting, which every cover here takes.
+  bool squareCovers = true;
+
   /// The store the server's Amazon links go to.
   String amazonDomain = 'amazon.com';
 

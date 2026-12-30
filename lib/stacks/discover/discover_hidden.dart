@@ -383,7 +383,7 @@ class _BookRow extends StatelessWidget {
             width: 52,
             child: Center(
               child: DiscoverArt(
-                  url: coverUrl, title: title, square: square, width: square ? 52 : 46, radius: 8, icons: env.icons),
+                  env: env, url: coverUrl, title: title, square: square, width: env.squareCovers ? 52 : 46, radius: 8),
             ),
           ),
         ),

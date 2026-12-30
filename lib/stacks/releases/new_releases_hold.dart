@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../services/api_service.dart';
 import '../discover/discover_screen.dart';
+import '../site_icons.dart';
 
 /// Athenaeum: Discover as a nav-tab hold shortcut. It keeps the saved id it had
 /// as New Releases, so a shortcut picked before still works. Whether the account can
@@ -13,6 +14,11 @@ class StacksNewReleasesHold {
   static const id = 'newReleases';
   static const label = 'Discover';
   static const icon = LucideIcons.compass;
+
+  /// Discover opened on its Coming soon tab.
+  static const soonId = 'discoverSoon';
+  static const soonLabel = 'Discover: Coming soon';
+  static const soonIcon = SiteIcons.calendarClock;
 
   static bool available = false;
 
@@ -52,14 +58,14 @@ class StacksNewReleasesHold {
     }
   }
 
-  static void open(BuildContext context, ApiService? api) {
-    if (api is BookOrbitApiService) DiscoverScreen.open(context, api);
+  static void open(BuildContext context, ApiService? api, {DiscoverTab? tab}) {
+    if (api is BookOrbitApiService) DiscoverScreen.open(context, api, tab: tab);
   }
 
-  /// Runs the shortcut when [holdId] is this one; false leaves it to Absorb's own actions.
+  /// Runs the shortcut when [holdId] is one of these; false leaves it to Absorb's own actions.
   static bool run(BuildContext context, String holdId, ApiService? api) {
-    if (holdId != id) return false;
-    open(context, api);
+    if (holdId != id && holdId != soonId) return false;
+    open(context, api, tab: holdId == soonId ? DiscoverTab.soon : null);
     return true;
   }
 }

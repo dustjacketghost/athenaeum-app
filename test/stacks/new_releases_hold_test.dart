@@ -19,6 +19,8 @@ void main() {
   test('Discover is a hold option with its own label', () {
     expect(navHoldOptions.map((o) => o.id), contains('newReleases'));
     expect(navHoldLabel('newReleases', l), 'Discover');
+    expect(navHoldOptions.map((o) => o.id), contains('discoverSoon'));
+    expect(navHoldLabel('discoverSoon', l), 'Discover: Coming soon');
   });
 
   test('offered only when the account can open Discover', () {
@@ -28,6 +30,7 @@ void main() {
 
     StacksNewReleasesHold.available = true;
     expect(offered(), isTrue);
+    expect(navHoldAllIds(admin: NavHoldAdmin.none, libraryIds: const []), contains('discoverSoon'));
     expect(
       navHoldDefaultMenu(admin: NavHoldAdmin.none, rmabConfigured: false, rmabWeb: false),
       contains('newReleases'),
@@ -83,7 +86,13 @@ void main() {
 
     expect(StacksNewReleasesHold.run(ctx, 'newReleases', orbit(const [])), isTrue);
     await tester.pumpAndSettle();
-    expect(find.byType(DiscoverScreen), findsOneWidget);
+    expect(tester.widget<DiscoverScreen>(find.byType(DiscoverScreen)).tab, isNull);
+    Navigator.pop(ctx);
+    await tester.pumpAndSettle();
+
+    expect(StacksNewReleasesHold.run(ctx, 'discoverSoon', orbit(const [])), isTrue);
+    await tester.pumpAndSettle();
+    expect(tester.widget<DiscoverScreen>(find.byType(DiscoverScreen)).tab, DiscoverTab.soon);
   });
 
   test('an older check finishing last does not overwrite the newer one', () async {
