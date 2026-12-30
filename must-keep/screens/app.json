@@ -1,0 +1,13 @@
+[
+  { "name": "home", "tap": [] },
+  { "name": "home-menu", "tap": ["Menu"] },
+  { "name": "library", "tap": ["Library"] },
+  { "name": "book", "tap": ["Library", "Emma"] },
+  { "name": "stats", "tap": ["Stats"] },
+  { "name": "settings", "tap": ["Settings"] },
+  { "name": "notifications", "tap": ["Notifications"] },
+  { "name": "requests", "tap": ["Menu", "Book Radar|Book Requests"] },
+  { "name": "book-dock", "tap": ["Menu", "Book Dock"] },
+  { "name": "discover", "tap": ["Menu", "Discover"] },
+  { "name": "timeline", "tap": ["Menu", "Timeline"] }
+]
