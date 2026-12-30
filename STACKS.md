@@ -222,7 +222,10 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   (`lib/widgets/overlay_toast.dart`) but draw `lib/stacks/messages/top_message.dart`:
   a pill in the color of a Settings row under the status bar, error-colored for
   the problem icons, put away by a tap or a swipe up. The fork's own screens use
-  it too instead of snack bars. The iOS glass toast is still Absorb's.
+  it too instead of snack bars. The iOS glass toast is still Absorb's. One with
+  an action stays up only for a screen reader, asked of the phone itself
+  (`screen_reader.dart`, `StacksScreenReader.kt`, 2026-12-30): Flutter also says
+  so while a password manager or the like reads the screen.
 - **Notification inbox** (2026-12-22). The notification page
   (`server_notifications_screen.dart` keeps the list and the server calls) is
   drawn by `lib/stacks/notifications/notification_inbox.dart`: flat rows with
