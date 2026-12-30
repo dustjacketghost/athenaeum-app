@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../utils/haptics.dart';
+import '../../widgets/absorbing_shared.dart' show BlurPaddedCover, softCover;
 import '../dates.dart';
 import '../provider_icon.dart';
 import '../rating/cover_rating_pill.dart' show RatingMemory;
@@ -20,25 +21,29 @@ String shortDay(String day) {
   return '${monthNames[d.month - 1].substring(0, 3)} ${d.day}';
 }
 
-/// A book's cover at its own shape, or its title where there is none.
+/// A book's cover in the shape of the app's Cover shape setting, or its title
+/// where there is none. Discover has one picture per book, so one of the other
+/// shape is shown whole over a soft copy of itself instead of cut.
 class DiscoverArt extends StatelessWidget {
+  final DiscoverEnv env;
   final String? url;
   final String title;
+
+  /// The picture's own shape.
   final bool square;
   final double width;
   final double radius;
-  final StoreIcons? icons;
   const DiscoverArt({
     super.key,
+    required this.env,
     required this.url,
     required this.title,
     required this.square,
     required this.width,
     this.radius = 12,
-    this.icons,
   });
 
-  double get height => square ? width : width * 1.5;
+  double get height => env.squareCovers ? width : width * 1.5;
 
   /// Some covers are kept on the server and need the account's sign-in;
   /// the rest come from the sites, which must never get it.
@@ -66,21 +71,30 @@ class DiscoverArt extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
     );
-    final from = source(url, icons);
+    final from = source(url, env.icons);
+    final fits = square == env.squareCovers;
     return ExcludeSemantics(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         child: from == null
             ? blank
-            : CachedNetworkImage(
-                imageUrl: from.$1,
-                httpHeaders: from.$2,
+            : SizedBox(
                 width: width,
                 height: height,
-                fit: BoxFit.cover,
-                memCacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).round(),
-                placeholder: (_, _) => blank,
-                errorWidget: (_, _, _) => blank,
+                child: BlurPaddedCover(
+                  enabled: !fits,
+                  blurChild: softCover(from.$1, headers: from.$2),
+                  child: CachedNetworkImage(
+                    imageUrl: from.$1,
+                    httpHeaders: from.$2,
+                    width: width,
+                    height: height,
+                    fit: fits ? BoxFit.cover : BoxFit.contain,
+                    memCacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).round(),
+                    placeholder: (_, _) => blank,
+                    errorWidget: (_, _, _) => blank,
+                  ),
+                ),
               ),
       ),
     );
@@ -158,8 +172,7 @@ class ReleaseDayHeading extends StatelessWidget {
   }
 }
 
-/// Covers in rows that line up on their bottom edge, so square and tall ones
-/// can sit side by side. Two across on a phone; rows are built as they scroll in.
+/// Covers side by side, two across on a phone. Rows are built as they scroll in.
 class SliverCoverGrid extends StatelessWidget {
   final DiscoverEnv env;
   final List<DiscoverBook> books;
@@ -184,7 +197,7 @@ class SliverCoverGrid extends StatelessWidget {
             itemCount: (books.length / across).ceil(),
             itemBuilder: (context, row) => Padding(
               padding: const EdgeInsets.only(bottom: 16),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.end, spacing: _gap, children: [
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: _gap, children: [
                 for (final b in books.skip(row * across).take(across))
                   SizedBox(
                     key: ValueKey(b.workKey),
@@ -199,38 +212,81 @@ class SliverCoverGrid extends StatelessWidget {
 }
 
 const _scrim = Color(0xD9120B22);
-const _asked = Color(0xFF6FD694);
+const askedGreen = Color(0xFF6FD694);
 
-class CoverTile extends StatelessWidget {
+/// One book on a Discover page, with what it can do however it is laid out.
+abstract class BookTile extends StatelessWidget {
   final DiscoverEnv env;
   final DiscoverBook book;
-  final double width;
+
+  /// The day the book stands under, which its formats leave out.
   final String? day;
   final bool showDate;
-  const CoverTile({
-    super.key,
-    required this.env,
-    required this.book,
-    required this.width,
-    this.day,
-    this.showDate = false,
-  });
+  const BookTile({super.key, required this.env, required this.book, this.day, this.showDate = false});
 
-  void _hide(BuildContext context) => env.hide(Navigator.of(context), book);
-  void _request(BuildContext context) => env.request(Navigator.of(context), book);
-  void _open(BuildContext context) => showDiscoverCard(context, env, book);
-  void _hold(BuildContext context) {
+  bool get asked => env.store.requested.contains(book.workKey);
+  bool get saved => env.store.isSaved(book);
+  bool get canRequest => env.store.canRequest && !asked;
+
+  /// Its dates. A book with no date for either format has its overall one.
+  List<ReleaseDay> get days {
+    final formats = book.release == null ? const <ReleaseDay>[] : releaseDays(book.release!);
+    if (formats.isNotEmpty || !showDate || book.releaseDay == null) return formats;
+    return [(day: book.releaseDate!, ebook: false, audiobook: false)];
+  }
+
+  /// All the tile says, for screen readers.
+  String get words => [
+        book.title,
+        if (book.seriesName != null) '${book.seriesName}${book.seriesIndex == null ? '' : ' #${book.seriesIndex}'}',
+        book.authorLine,
+        if (asked) 'Requested',
+        if (saved) 'Saved',
+        for (final d in days) d.ebook || d.audiobook ? formatDayWords(d) : shortDay(d.day),
+        for (final r in book.ratings) ratingWords(r),
+      ].join(', ');
+
+  void open(BuildContext context) => showDiscoverCard(context, env, book);
+  void hold(BuildContext context) {
     Haptics.medium();
     showDiscoverHoldMenu(context, env, book);
   }
 
+  Widget hideButton(BuildContext context) => CoverButton(
+        icon: SiteIcons.eyeOff,
+        tooltip: 'Not interested',
+        label: 'Not interested in ${book.title}',
+        onTap: () => env.hide(Navigator.of(context), book),
+      );
+
+  Widget requestButton(BuildContext context) {
+    final text = requestWords(env.store.formatsToRequest(book));
+    return CoverButton(
+      icon: SiteIcons.bookPlus,
+      tooltip: text,
+      label: '$text: ${book.title}',
+      filled: true,
+      busy: env.store.sending.contains(book.workKey),
+      onTap: () => env.request(Navigator.of(context), book),
+    );
+  }
+}
+
+class CoverTile extends BookTile {
+  final double width;
+  const CoverTile({
+    super.key,
+    required super.env,
+    required super.book,
+    required this.width,
+    super.day,
+    super.showDate,
+  });
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final store = env.store;
     final b = book;
-    final asked = store.requested.contains(b.workKey);
-    final saved = store.isSaved(b);
     final small = TextStyle(fontSize: 11.5, height: 1.35, color: cs.onSurfaceVariant);
     final release = b.release;
     final lines = [
@@ -249,23 +305,12 @@ class CoverTile extends StatelessWidget {
         Stack(children: [
           Semantics(
             button: true,
-            label: [
-              b.title,
-              if (b.seriesName != null) '${b.seriesName}${b.seriesIndex == null ? '' : ' #${b.seriesIndex}'}',
-              b.authorLine,
-              if (asked) 'Requested',
-              if (saved) 'Saved',
-              if (release != null)
-                for (final d in releaseDays(release)) formatDayWords(d)
-              else if (showDate && b.releaseDay != null)
-                shortDay(b.releaseDate!),
-              for (final r in b.ratings) ratingWords(r),
-            ].join(', '),
+            label: words,
             child: GestureDetector(
-              onTap: () => _open(context),
-              onLongPress: () => _hold(context),
-              onSecondaryTap: () => _hold(context),
-              child: DiscoverArt(url: b.coverUrl, title: b.title, square: b.square, width: width, icons: env.icons),
+              onTap: () => open(context),
+              onLongPress: () => hold(context),
+              onSecondaryTap: () => hold(context),
+              child: DiscoverArt(env: env, url: b.coverUrl, title: b.title, square: b.square, width: width),
             ),
           ),
           PositionedDirectional(
@@ -275,7 +320,7 @@ class CoverTile extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 4, children: [
                 if (asked || saved)
                   Row(spacing: 4, children: [
-                    if (asked) const _Mark(SiteIcons.check, _asked),
+                    if (asked) const _Mark(SiteIcons.check, askedGreen),
                     if (saved) _Mark(Icons.bookmark_rounded, cs.primary),
                   ]),
                 if (release != null)
@@ -289,37 +334,25 @@ class CoverTile extends StatelessWidget {
             PositionedDirectional(
               bottom: 6,
               start: 6,
-              child: _Badges(child: _RatingChip(env: env, ratings: b.ratings)),
+              child: _Badges(child: _Chip(child: SiteRatings(env: env, ratings: b.ratings))),
             ),
           PositionedDirectional(
             top: 0,
             end: 0,
-            child: _RoundButton(
-              icon: SiteIcons.eyeOff,
-              tooltip: 'Not interested',
-              label: 'Not interested in ${b.title}',
-              onTap: () => _hide(context),
-            ),
+            child: hideButton(context),
           ),
-          if (store.canRequest && !asked)
+          if (canRequest)
             PositionedDirectional(
               bottom: 0,
               end: 0,
-              child: _RoundButton(
-                icon: SiteIcons.bookPlus,
-                tooltip: requestWords(store.formatsToRequest(b)),
-                label: '${requestWords(store.formatsToRequest(b))}: ${b.title}',
-                filled: true,
-                busy: store.sending.contains(b.workKey),
-                onTap: () => _request(context),
-              ),
+              child: requestButton(context),
             ),
         ]),
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
-          onTap: () => _open(context),
-          onLongPress: () => _hold(context),
+          onTap: () => open(context),
+          onLongPress: () => hold(context),
           child: ExcludeSemantics(
             child: Padding(
               padding: const EdgeInsets.only(top: 7),
@@ -376,28 +409,36 @@ class _Chip extends StatelessWidget {
       );
 }
 
-/// Which format comes out on a day. The plain Material names are drawn as the
-/// filled book and headphones, which read better this small.
 class _DateChip extends StatelessWidget {
   final ReleaseDay date;
   final bool showDay;
   const _DateChip(this.date, {required this.showDay});
 
   @override
-  Widget build(BuildContext context) => _Chip(
-        child: Row(mainAxisSize: MainAxisSize.min, spacing: 3, children: [
-          if (date.ebook) const Icon(Icons.menu_book, size: 13, color: Colors.white),
-          if (date.audiobook) const Icon(Icons.headphones, size: 13, color: Colors.white),
-          if (showDay) Text(shortDay(date.day), style: _chipText),
-        ]),
-      );
+  Widget build(BuildContext context) => _Chip(child: FormatDay(date, label: showDay ? shortDay(date.day) : null));
+}
+
+/// Which format comes out on a day. The plain Material names are drawn as the
+/// filled book and headphones, which read better this small.
+class FormatDay extends StatelessWidget {
+  final ReleaseDay date;
+  final String? label;
+  final Color color;
+  const FormatDay(this.date, {super.key, this.label, this.color = Colors.white});
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, spacing: 3, children: [
+        if (date.ebook) Icon(Icons.menu_book, size: 13, color: color),
+        if (date.audiobook) Icon(Icons.headphones, size: 13, color: color),
+        if (label != null) Text(label!, style: _chipText.copyWith(color: color)),
+      ]);
 }
 
 /// What each site's readers think. With one site on, its rating stands alone.
-class _RatingChip extends StatelessWidget {
+class SiteRatings extends StatelessWidget {
   final DiscoverEnv env;
   final List<SiteRating> ratings;
-  const _RatingChip({required this.env, required this.ratings});
+  const SiteRatings({super.key, required this.env, required this.ratings});
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -405,15 +446,13 @@ class _RatingChip extends StatelessWidget {
         builder: (context, _) {
           final scale = RatingMemory.scale.value;
           final named = env.store.sources.length > 1;
-          return _Chip(
-            child: Row(mainAxisSize: MainAxisSize.min, spacing: 3, children: [
-              Icon(Icons.star_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
-              for (final r in ratings) ...[
-                Text(scale.site(r.rating), style: _chipText),
-                if (named) SiteLogo(r.source, icons: env.icons, size: 12),
-              ],
-            ]),
-          );
+          return Row(mainAxisSize: MainAxisSize.min, spacing: 3, children: [
+            Icon(Icons.star_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
+            for (final r in ratings) ...[
+              Text(scale.site(r.rating), style: _chipText),
+              if (named) SiteLogo(r.source, icons: env.icons, size: 12),
+            ],
+          ]);
         },
       );
 }
@@ -432,14 +471,15 @@ class _Mark extends StatelessWidget {
       );
 }
 
-class _RoundButton extends StatelessWidget {
+class CoverButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final String label;
   final VoidCallback onTap;
   final bool filled;
   final bool busy;
-  const _RoundButton({
+  const CoverButton({
+    super.key,
     required this.icon,
     required this.tooltip,
     required this.label,

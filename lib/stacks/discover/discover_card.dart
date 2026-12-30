@@ -45,7 +45,7 @@ void showDiscoverHoldMenu(BuildContext page, DiscoverEnv env, DiscoverBook b) {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
             child: Row(children: [
-              DiscoverArt(url: b.coverUrl, title: b.title, square: b.square, width: 52, radius: 8, icons: env.icons),
+              DiscoverArt(env: env, url: b.coverUrl, title: b.title, square: b.square, width: 52, radius: 8),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -291,12 +291,12 @@ class _DiscoverCardState extends State<DiscoverCard> {
               boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 30, offset: Offset(0, 14))],
             ),
             child: DiscoverArt(
+                env: env,
                 url: b.coverUrl,
                 title: b.title,
                 square: b.square,
-                width: b.square ? 184 : 148,
-                radius: 14,
-                icons: env.icons),
+                width: env.squareCovers ? 184 : 148,
+                radius: 14),
           ),
         ),
         const SizedBox(height: 20),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/player_settings.dart';
 import '../site_icons.dart';
+import 'screen_reader.dart';
 
 final _problemIcons = {
   Icons.error_outline_rounded,
@@ -73,9 +74,13 @@ class _TopMessageState extends State<TopMessage> with SingleTickerProviderStateM
     _started = true;
     _still ? _controller.value = 1 : _controller.forward();
     final canTap = widget.onTap != null;
-    // A screen reader's user needs as long as it takes to reach the action.
-    if (canTap && MediaQuery.accessibleNavigationOf(context)) return;
     _timer = Timer(TopMessage.showFor(widget.message, canTap: canTap), _leave);
+    if (canTap) unawaited(_waitForScreenReader());
+  }
+
+  /// A screen reader's user needs as long as it takes to reach the action.
+  Future<void> _waitForScreenReader() async {
+    if (await ScreenReader.isOn(context)) _timer?.cancel();
   }
 
   @override

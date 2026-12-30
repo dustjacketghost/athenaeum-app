@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../services/api_service.dart';
 import '../discover/discover_screen.dart';
+import '../site_icons.dart';
 
 /// Athenaeum: Discover as a nav-tab hold shortcut. It keeps the saved id it had
 /// as New Releases, so a shortcut picked before still works. Whether the account can
@@ -14,17 +15,26 @@ class StacksNewReleasesHold {
   static const label = 'Discover';
   static const icon = LucideIcons.compass;
 
+  /// Discover opened on its Coming soon tab.
+  static const soonId = 'discoverSoon';
+  static const soonLabel = 'Discover: Coming soon';
+  static const soonIcon = SiteIcons.calendarClock;
+
   static bool available = false;
+  static bool soonAvailable = false;
 
   static int _latest = 0;
 
-  /// Only the newest check may set [available]: after an account switch, the
+  /// Only the newest check may set these: after an account switch, the
   /// old account's answer can arrive last and must not replace the new one's.
   static Future<bool> refresh(ApiService? api) async {
     final call = ++_latest;
-    final on = api is BookOrbitApiService && await api.stacksDiscoverAvailable();
-    if (call == _latest) available = on;
-    return on;
+    final opens = api is BookOrbitApiService ? await api.stacksDiscoverOpens() : (any: false, soon: false);
+    if (call == _latest) {
+      available = opens.any;
+      soonAvailable = opens.soon;
+    }
+    return opens.any;
   }
 
   static int _session = 0;
@@ -41,7 +51,7 @@ class StacksNewReleasesHold {
     int tries = 6,
   }) async {
     final session = ++_session;
-    available = false;
+    available = soonAvailable = false;
     var pause = firstPause;
     for (var i = 0; i < tries; i++) {
       await refresh(api());
@@ -52,14 +62,14 @@ class StacksNewReleasesHold {
     }
   }
 
-  static void open(BuildContext context, ApiService? api) {
-    if (api is BookOrbitApiService) DiscoverScreen.open(context, api);
+  static void open(BuildContext context, ApiService? api, {DiscoverTab? tab}) {
+    if (api is BookOrbitApiService) DiscoverScreen.open(context, api, tab: tab);
   }
 
-  /// Runs the shortcut when [holdId] is this one; false leaves it to Absorb's own actions.
+  /// Runs the shortcut when [holdId] is one of these; false leaves it to Absorb's own actions.
   static bool run(BuildContext context, String holdId, ApiService? api) {
-    if (holdId != id) return false;
-    open(context, api);
+    if (holdId != id && holdId != soonId) return false;
+    open(context, api, tab: holdId == soonId ? DiscoverTab.soon : null);
     return true;
   }
 }

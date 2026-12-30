@@ -1,4 +1,5 @@
 import 'package:absorb/services/player_settings.dart';
+import 'package:absorb/stacks/messages/screen_reader.dart';
 import 'package:absorb/stacks/messages/top_message.dart';
 import 'package:absorb/widgets/overlay_toast.dart';
 import 'package:flutter/material.dart';
@@ -88,9 +89,17 @@ void main() {
     expect(find.byType(MessagePill), findsNothing);
   });
 
-  testWidgets('an action waits for a screen reader', (tester) async {
+  /// The screen is being read; [reader] is what the phone says about a screen reader.
+  void screenIsRead(WidgetTester tester, bool? Function() reader) {
     tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(accessibleNavigation: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(ScreenReader.channel, (_) async => reader());
+    addTearDown(() => messenger.setMockMethodCallHandler(ScreenReader.channel, null));
+  }
+
+  testWidgets('an action waits for a screen reader, and where the phone cannot say', (tester) async {
+    screenIsRead(tester, () => null);
     await open(tester);
     showOffer(Navigator.of(page), 'Moved your spot', action: 'Undo', onTap: () {});
     await tester.pump();
@@ -99,6 +108,25 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(find.byType(MessagePill), findsNothing);
+  });
+
+  testWidgets('an action leaves by itself when only another app reads the screen', (tester) async {
+    var reader = false;
+    screenIsRead(tester, () => reader);
+    await open(tester);
+
+    Future<void> offer() async {
+      showOffer(Navigator.of(page), 'Unfollowed Ada Lin', action: 'Undo', onTap: () {});
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+    }
+
+    await offer();
+    expect(find.byType(MessagePill), findsNothing);
+    reader = true;
+    await offer();
+    expect(find.byType(MessagePill), findsOneWidget);
   });
 
   testWidgets('swiping up puts it away without running its action', (tester) async {

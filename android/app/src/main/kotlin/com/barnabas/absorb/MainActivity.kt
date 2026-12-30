@@ -378,6 +378,8 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
 
+        StacksScreenReader.register(this, flutterEngine.dartExecutor.binaryMessenger)
+
         // The phone's time zone, and how far another one (the zone BookOrbit
         // counts days in) is from UTC right now, so the Stats screen can say
         // when the two split days differently.

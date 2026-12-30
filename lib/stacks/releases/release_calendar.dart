@@ -13,7 +13,10 @@ class ReleaseCalendar extends StatefulWidget {
   /// Draws the books of the chosen day, as a sliver.
   final Widget Function(String day, List<NewRelease> items) dayBuilder;
 
-  const ReleaseCalendar({super.key, required this.items, required this.dayBuilder, this.today});
+  /// Sits at the end of the chosen day's heading, when that day has books.
+  final Widget? dayAction;
+
+  const ReleaseCalendar({super.key, required this.items, required this.dayBuilder, this.dayAction, this.today});
 
   @override
   State<ReleaseCalendar> createState() => _ReleaseCalendarState();
@@ -110,14 +113,22 @@ class _ReleaseCalendarState extends State<ReleaseCalendar> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-          child: Text(
-            fullDayLabel(_selected).toUpperCase(),
-            style: tt.labelMedium?.copyWith(
-              color: cs.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.2,
-            ),
+          padding: const EdgeInsetsDirectional.fromSTEB(4, 12, 0, 8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 36),
+            child: Row(children: [
+              Expanded(
+                child: Text(
+                  fullDayLabel(_selected).toUpperCase(),
+                  style: tt.labelMedium?.copyWith(
+                    color: cs.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+              ),
+              if (selected.isNotEmpty) ?widget.dayAction,
+            ]),
           ),
         ),
         if (selected.isEmpty)

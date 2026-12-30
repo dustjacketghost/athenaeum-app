@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
+import '../../providers/library_provider.dart';
 import '../../services/api_service.dart';
+import '../../services/player_settings.dart';
 import '../account_prefs.dart';
 import '../brand/title_font.dart';
 import '../layout/header_pill.dart';
@@ -18,6 +21,7 @@ import 'discover_client.dart';
 import 'discover_covers.dart';
 import 'discover_env.dart';
 import 'discover_filter_sheet.dart';
+import 'discover_rows.dart';
 import 'discover_seed_sheet.dart';
 import 'discover_settings_screen.dart';
 import 'discover_store.dart';
@@ -32,6 +36,19 @@ enum DiscoverTab {
   const DiscoverTab(this.label);
 }
 
+/// How Coming soon is laid out. The covers are saved as `list`, their name
+/// from the New Releases page.
+enum DiscoverView {
+  covers('Covers', Icons.grid_view_rounded, 'list'),
+  list('List', Icons.view_list_rounded, 'rows'),
+  calendar('Calendar', LucideIcons.calendarDays, 'calendar');
+
+  final String label;
+  final IconData icon;
+  final String saved;
+  const DiscoverView(this.label, this.icon, this.saved);
+}
+
 /// The website's Discover: suggestions from outside the library, books on the
 /// way from followed authors and series, and what was saved from either.
 class DiscoverScreen extends StatefulWidget {
@@ -41,20 +58,27 @@ class DiscoverScreen extends StatefulWidget {
 
   /// The tab to open on. Without one it is the first the account has.
   final DiscoverTab? tab;
-  final DateTime? today;
-  const DiscoverScreen({super.key, required this.client, this.icons, this.series, this.tab, this.today});
 
-  static Future<void> open(BuildContext context, BookOrbitApiService api, {DiscoverTab? tab}) => Navigator.push(
-        context,
-        MaterialPageRoute<void>(
-          builder: (_) => DiscoverScreen(
-            client: BookOrbitDiscoverClient(api),
-            icons: StoreIcons(api.baseUrl, api.mediaHeaders),
-            series: BookOrbitSeriesBooksClient(api),
-            tab: tab,
-          ),
+  /// The library whose cover shape the covers take.
+  final String? libraryId;
+  final DateTime? today;
+  const DiscoverScreen({super.key, required this.client, this.icons, this.series, this.tab, this.libraryId, this.today});
+
+  static Future<void> open(BuildContext context, BookOrbitApiService api, {DiscoverTab? tab}) {
+    final libraryId = context.read<LibraryProvider?>()?.selectedLibraryId;
+    return Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => DiscoverScreen(
+          client: BookOrbitDiscoverClient(api),
+          icons: StoreIcons(api.baseUrl, api.mediaHeaders),
+          series: BookOrbitSeriesBooksClient(api),
+          tab: tab,
+          libraryId: libraryId,
         ),
-      );
+      ),
+    );
+  }
 
   @override
   State<DiscoverScreen> createState() => _DiscoverScreenState();
@@ -62,13 +86,17 @@ class DiscoverScreen extends StatefulWidget {
 
 class _DiscoverScreenState extends State<DiscoverScreen> {
   static const _viewKey = 'stacks.newReleases.view';
+  static const _dayViewKey = 'stacks.newReleases.dayView';
 
   late final _store = DiscoverStore(widget.client);
   late final _env = DiscoverEnv(
       store: _store, onSeed: _pickSeed, icons: widget.icons, series: widget.series, today: widget.today);
   late DiscoverTab? _tab = widget.tab;
   DiscoverSeed _seed = DiscoverSeed.reading;
-  bool _calendar = false;
+  DiscoverView _view = DiscoverView.covers;
+
+  /// How the calendar shows the chosen day's books.
+  DiscoverView _dayView = DiscoverView.covers;
 
   @override
   void initState() {
@@ -95,7 +123,14 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   Future<void> _readView() async {
     final saved = await AccountPrefs.getString(_viewKey);
-    if (mounted && saved == 'calendar') setState(() => _calendar = true);
+    final day = await AccountPrefs.getString(_dayViewKey);
+    final tall = await PlayerSettings.getRectangleCoversFor(widget.libraryId);
+    if (!mounted) return;
+    setState(() {
+      _env.squareCovers = !tall;
+      _dayView = day == DiscoverView.list.saved ? DiscoverView.list : DiscoverView.covers;
+      _view = DiscoverView.values.firstWhere((v) => v.saved == saved, orElse: () => DiscoverView.covers);
+    });
   }
 
   List<DiscoverTab> get _tabs {
@@ -172,9 +207,22 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   String _siteNames() => _store.sources.map(discoverSourceName).join(' and ');
 
-  void _toggleCalendar() {
-    setState(() => _calendar = !_calendar);
-    unawaited(AccountPrefs.setString(_viewKey, _calendar ? 'calendar' : 'list'));
+  /// The calendar is drawn from followed books, so only New Releases has it.
+  List<DiscoverView> get _views => [
+        for (final v in DiscoverView.values)
+          if (v != DiscoverView.calendar || _store.access!.releases) v,
+      ];
+
+  DiscoverView get _shownView => _views.contains(_view) ? _view : DiscoverView.covers;
+
+  void _setView(DiscoverView view) {
+    setState(() => _view = view);
+    unawaited(AccountPrefs.setString(_viewKey, view.saved));
+  }
+
+  void _setDayView(DiscoverView view) {
+    setState(() => _dayView = view);
+    unawaited(AccountPrefs.setString(_dayViewKey, view.saved));
   }
 
   Future<void> _openSettings([DiscoverSection? section]) =>
@@ -196,12 +244,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               final current = _current;
               return Column(children: [
                 DiscoverHeader(title: 'Discover', actions: [
-                  if (current == DiscoverTab.soon && _store.access!.releases)
-                    HeaderPill(
-                      tooltip: _calendar ? 'Covers' : 'Calendar',
-                      onTap: _toggleCalendar,
-                      child: Icon(_calendar ? Icons.grid_view_rounded : LucideIcons.calendarDays),
-                    ),
+                  if (current == DiscoverTab.soon) _ViewButton(views: _views, view: _shownView, onPick: _setView),
                   if (current != null)
                     HeaderPill(
                       tooltip: 'Discover settings',
@@ -314,27 +357,32 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       onShow: () => _show(list),
       any: books.isNotEmpty,
       slivers: [
-        ..._days(ahead),
+        if (ahead.isNotEmpty) ..._days(ahead),
         if (recent.isNotEmpty) ...[
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: EdgeInsets.only(top: _shownView == DiscoverView.list && ahead.isNotEmpty ? 22 : 0, bottom: 10),
               child: Text('Just out', style: Theme.of(context).textTheme.sectionTitle?.copyWith(fontSize: 19)),
             ),
           ),
-          SliverCoverGrid(env: _env, books: recent, showDates: true),
+          if (_shownView == DiscoverView.list)
+            SliverBookRows(env: _env, books: recent)
+          else
+            SliverCoverGrid(env: _env, books: recent, showDates: true),
         ],
       ],
     );
   }
 
-  List<Widget> _days(List<DiscoverBook> books) => [
-        for (final (:day, books: group) in byReleaseDay(books)) ...[
-          SliverToBoxAdapter(child: ReleaseDayHeading(day: day, today: _env.today)),
-          SliverCoverGrid(key: ValueKey('day-$day'), env: _env, books: group, day: day),
-          const SliverToBoxAdapter(child: SizedBox(height: 8)),
-        ],
-      ];
+  List<Widget> _days(List<DiscoverBook> books) => _shownView == DiscoverView.list
+      ? [SliverBookRows(env: _env, books: books)]
+      : [
+          for (final (:day, books: group) in byReleaseDay(books)) ...[
+            SliverToBoxAdapter(child: ReleaseDayHeading(day: day, today: _env.today)),
+            SliverCoverGrid(key: ValueKey('day-$day'), env: _env, books: group, day: day),
+            const SliverToBoxAdapter(child: SizedBox(height: 8)),
+          ],
+        ];
 
   // Coming soon from followed authors and series.
 
@@ -347,6 +395,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           : const Center(child: CircularProgressIndicator());
     }
     final books = _store.comingSoon;
+    final calendar = _shownView == DiscoverView.calendar;
     return RefreshIndicator(
       onRefresh: _store.loadOverview,
       child: CustomScrollView(
@@ -373,7 +422,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     ),
                   ]),
                 ),
-              if (books.isEmpty && !_calendar)
+              if (books.isEmpty && !calendar)
                 o.followTotal == 0
                     ? DiscoverEmpty(
                         icon: SiteIcons.calendarClock,
@@ -386,19 +435,96 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           ),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-            sliver: _calendar
+            sliver: calendar
                 ? ReleaseCalendar(
                     items: [for (final b in books) b.release!],
                     today: _env.today,
+                    dayAction: _DaySwitch(view: _dayView, onPick: _setDayView),
                     dayBuilder: (day, items) {
                       final ids = {for (final i in items) i.id};
-                      return SliverCoverGrid(
-                          env: _env, books: [for (final b in books) if (ids.contains(b.release!.id)) b], day: day);
+                      final shown = [for (final b in books) if (ids.contains(b.release!.id)) b];
+                      return _dayView == DiscoverView.list
+                          ? SliverBookRows(env: _env, books: shown)
+                          : SliverCoverGrid(env: _env, books: shown, day: day);
                     },
                   )
-                : SliverMainAxisGroup(slivers: _days(books)),
+                : SliverMainAxisGroup(slivers: books.isEmpty ? const [] : _days(books)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Covers or a list for the calendar's chosen day.
+class _DaySwitch extends StatelessWidget {
+  final DiscoverView view;
+  final ValueChanged<DiscoverView> onPick;
+  const _DaySwitch({required this.view, required this.onPick});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: cs.onSurface.withValues(alpha: 0.05),
+      shape: StadiumBorder(side: BorderSide(color: cs.onSurface.withValues(alpha: 0.12))),
+      clipBehavior: Clip.antiAlias,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final v in const [DiscoverView.covers, DiscoverView.list])
+          Tooltip(
+            message: v.label,
+            excludeFromSemantics: true,
+            child: Semantics(
+              button: true,
+              selected: v == view,
+              label: v.label,
+              child: InkWell(
+                onTap: () => onPick(v),
+                child: Container(
+                  width: 46,
+                  height: 36,
+                  color: v == view ? cs.primary.withValues(alpha: 0.18) : null,
+                  child: Icon(v.icon, size: 18, color: v == view ? cs.primary : cs.onSurfaceVariant),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+class _ViewButton extends StatelessWidget {
+  final List<DiscoverView> views;
+  final DiscoverView view;
+  final ValueChanged<DiscoverView> onPick;
+  const _ViewButton({required this.views, required this.view, required this.onPick});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return MenuAnchor(
+      alignmentOffset: const Offset(-64, 6),
+      style: MenuStyle(
+          shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+      menuChildren: [
+        for (final v in views)
+          Semantics(
+            selected: v == view,
+            child: MenuItemButton(
+              leadingIcon: Icon(v.icon, size: 19, color: v == view ? cs.primary : cs.onSurfaceVariant),
+              onPressed: () => onPick(v),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(end: 16),
+                child: Text(v.label, style: TextStyle(color: v == view ? cs.primary : cs.onSurface)),
+              ),
+            ),
+          ),
+      ],
+      builder: (context, menu, _) => HeaderPill(
+        tooltip: 'View: ${view.label}',
+        onTap: () => menu.isOpen ? menu.close() : menu.open(),
+        child: Icon(view.icon),
       ),
     );
   }
