@@ -8,8 +8,11 @@ const marcellusFont = 'AthenaeumTitles';
 
 /// The font of the titles, the big numbers and the ATHENAEUM name: Marcellus,
 /// or the app's own font when Settings > Appearance > Fonts says titles match.
-/// Null leaves a style in the font it already has.
-String? get stacksTitleFont => AppFontPrefs.titlesMatch.value ? AppFontPrefs.font.value.family : marcellusFont;
+/// Null leaves a style in the font it already has. With Marcellus everywhere,
+/// titles keep the file that Flutter doesn't thicken.
+String? get stacksTitleFont => AppFontPrefs.titlesMatch.value && AppFontPrefs.font.value != AppFont.marcellus
+    ? AppFontPrefs.font.value.family
+    : marcellusFont;
 
 /// Puts every large title in [stacksTitleFont]. titleMedium is left alone,
 /// since buttons and drop-down lists use it too; the titles in that size ask
