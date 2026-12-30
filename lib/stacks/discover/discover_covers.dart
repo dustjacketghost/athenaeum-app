@@ -228,6 +228,13 @@ abstract class BookTile extends StatelessWidget {
   bool get saved => env.store.isSaved(book);
   bool get canRequest => env.store.canRequest && !asked;
 
+  /// Its dates. A book with no date for either format has its overall one.
+  List<ReleaseDay> get days {
+    final formats = book.release == null ? const <ReleaseDay>[] : releaseDays(book.release!);
+    if (formats.isNotEmpty || !showDate || book.releaseDay == null) return formats;
+    return [(day: book.releaseDate!, ebook: false, audiobook: false)];
+  }
+
   /// All the tile says, for screen readers.
   String get words => [
         book.title,
@@ -235,10 +242,7 @@ abstract class BookTile extends StatelessWidget {
         book.authorLine,
         if (asked) 'Requested',
         if (saved) 'Saved',
-        if (book.release case final release?)
-          for (final d in releaseDays(release)) formatDayWords(d)
-        else if (showDate && book.releaseDay != null)
-          shortDay(book.releaseDate!),
+        for (final d in days) d.ebook || d.audiobook ? formatDayWords(d) : shortDay(d.day),
         for (final r in book.ratings) ratingWords(r),
       ].join(', ');
 

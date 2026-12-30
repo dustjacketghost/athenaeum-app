@@ -43,11 +43,11 @@ class BookListRow extends BookTile {
     final small = TextStyle(fontSize: 12, height: 1.35, color: cs.onSurfaceVariant);
     final today = dayKey(env.today);
 
-    Widget date(String day, {bool ebook = false, bool audiobook = false}) {
-      final out = day.compareTo(today) <= 0;
+    Widget date(ReleaseDay d) {
+      final out = d.day.compareTo(today) <= 0;
       return FormatDay(
-        (day: day, ebook: ebook, audiobook: audiobook),
-        label: out ? 'Out now' : shortDay(day),
+        d,
+        label: out ? 'Out now' : shortDay(d.day),
         color: out ? cs.primary : cs.onSurface,
       );
     }
@@ -98,10 +98,7 @@ class BookListRow extends BookTile {
                     ),
                     const SizedBox(width: 8),
                     Column(crossAxisAlignment: CrossAxisAlignment.end, spacing: 4, children: [
-                      if (b.release case final release?)
-                        for (final d in releaseDays(release)) date(d.day, ebook: d.ebook, audiobook: d.audiobook)
-                      else if (b.releaseDay != null)
-                        date(b.releaseDate!),
+                      for (final d in days) date(d),
                     ]),
                   ]),
                 ),

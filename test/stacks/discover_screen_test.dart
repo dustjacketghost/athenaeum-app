@@ -252,6 +252,13 @@ void main() {
       expect(find.text('Dec 21'), findsOneWidget);
     });
 
+    testWidgets('the list falls back to the one date a book has', (tester) async {
+      await pump(tester, coming([release(1, 'The Salt Road', '2026-12-20')]),
+          prefs: {'stacks.newReleases.view': 'rows'});
+      expect(find.text('Dec 20'), findsOneWidget);
+      expect(find.bySemanticsLabel('The Salt Road, Ada Lin, Dec 20'), findsOneWidget);
+    });
+
     testWidgets('the list opens on the saved choice', (tester) async {
       await pump(tester, coming([release(1, 'The Salt Road', '2026-12-20', ebook: '2026-12-20')]),
           prefs: {'stacks.newReleases.view': 'rows'});
