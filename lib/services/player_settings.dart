@@ -9,6 +9,7 @@ import '../stacks/releases/background_check_default.dart';
 import '../utils/app_platform.dart';
 import '../utils/widget_options.dart';
 import '../widgets/card_button_config.dart';
+import '../widgets/card_motion.dart';
 import '../widgets/reduce_motion.dart';
 
 typedef QueueModeSnapshot = ({
@@ -1713,6 +1714,23 @@ class PlayerSettings {
   static Future<void> setCardBackground(String value) {
     cardBackgroundNow = value;
     return _set('cardBackground', value, notify: true);
+  }
+
+  /// What moves on the card of the book that is playing: one of
+  /// [cardMotionKinds], or 'off'. A stored kind this version doesn't have
+  /// reads as off.
+  static final ValueNotifier<String> cardMotion = ValueNotifier('off');
+  static Future<String> getCardMotion() async {
+    final stored = await getCardMotionRaw();
+    return cardMotion.value = cardMotionKinds.contains(stored) ? stored : 'off';
+  }
+
+  /// The stored value, for backup/sync export.
+  static Future<String> getCardMotionRaw() => _get('cardMotion', 'off');
+  static Future<void> setCardMotion(String value) {
+    final kind = cardMotionKinds.contains(value) ? value : 'off';
+    cardMotion.value = kind;
+    return _set('cardMotion', kind, notify: true);
   }
 
   /// How the Absorbing cards move when swiped: 'classic' (side cards squeeze),
