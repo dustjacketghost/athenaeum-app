@@ -27,8 +27,12 @@
       "file": "lib/widgets/book_detail_sheet.dart",
       "text": [
         "PersonalRatingController",
-        "_myRatingFor"
+        "_myRatingFor",
+        "if (!context.read<AuthProvider>().isBookOrbit) unawaited(_serverRatings.load("
       ]
     }
+  ],
+  "history": [
+    "2026-12-31: also checks that Absorb's own star block (1.16.5) stays off this server's books"
   ]
 }
