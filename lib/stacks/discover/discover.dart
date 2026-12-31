@@ -65,6 +65,9 @@ class DiscoverBook {
   final String? seriesIndex;
   final String? coverUrl;
   final bool square;
+
+  /// The same book's cover in the other shape, when a site has one.
+  final String? otherCoverUrl;
   final List<DiscoverLink> links;
   final List<String> narrators;
   final String? description;
@@ -87,6 +90,7 @@ class DiscoverBook {
     this.seriesIndex,
     this.coverUrl,
     this.square = false,
+    this.otherCoverUrl,
     this.links = const [],
     this.narrators = const [],
     this.description,
@@ -150,6 +154,7 @@ class DiscoverBook {
       seriesIndex: r.seriesIndex == null ? null : seriesNumber(r.seriesIndex!),
       coverUrl: _text(r.coverUrl),
       square: r.squareCover,
+      otherCoverUrl: _text(r.otherCoverUrl),
       links: [
         if (audible != null)
           DiscoverLink('audible', audible, 'https://www.audible.com/pd/${Uri.encodeComponent(audible)}'),
@@ -168,6 +173,7 @@ class DiscoverBook {
         seriesIndex: seriesIndex,
         coverUrl: coverUrl,
         square: square,
+        otherCoverUrl: otherCoverUrl,
         links: links,
         narrators: _strings(details['narrators']),
         description: _text(details['description']),
@@ -177,6 +183,12 @@ class DiscoverBook {
       );
 
   String get authorLine => authors.join(', ');
+
+  /// The cover to show where covers are [square] or tall: the book's own of that shape when it has one.
+  ({String? url, bool square}) cover({required bool square}) =>
+      square != this.square && otherCoverUrl != null
+          ? (url: otherCoverUrl, square: square)
+          : (url: coverUrl, square: this.square);
 
   num? get seriesPosition => num.tryParse(RegExp(r'^\d+(\.\d+)?').stringMatch(seriesIndex ?? '') ?? '');
 

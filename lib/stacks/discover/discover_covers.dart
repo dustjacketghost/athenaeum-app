@@ -43,6 +43,12 @@ class DiscoverArt extends StatelessWidget {
     this.radius = 12,
   });
 
+  /// [b]'s cover, of the shape covers are set to when it has one.
+  DiscoverArt.book(DiscoverBook b, {super.key, required this.env, required this.width, this.radius = 12})
+      : url = b.cover(square: env.squareCovers).url,
+        square = b.cover(square: env.squareCovers).square,
+        title = b.title;
+
   double get height => env.squareCovers ? width : width * 1.5;
 
   /// Some covers are kept on the server and need the account's sign-in;
@@ -310,7 +316,7 @@ class CoverTile extends BookTile {
               onTap: () => open(context),
               onLongPress: () => hold(context),
               onSecondaryTap: () => hold(context),
-              child: DiscoverArt(env: env, url: b.coverUrl, title: b.title, square: b.square, width: width),
+              child: DiscoverArt.book(b, env: env, width: width),
             ),
           ),
           PositionedDirectional(

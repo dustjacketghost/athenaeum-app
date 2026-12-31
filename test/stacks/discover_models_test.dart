@@ -31,6 +31,15 @@ void main() {
     expect(merged.first.score, 1);
   });
 
+  test('a book on its way shows the cover of the shape covers are set to, when it has one', () {
+    DiscoverBook of(String? other) => DiscoverBook.ofRelease(NewRelease.fromJson(
+        {...release(1, 'Next', '2027-01-12'), 'coverUrl': 'tall.jpg', 'coverShape': 'portrait', 'otherCoverUrl': other}));
+    final both = of('square.jpg').withDetails(const {});
+    expect(both.cover(square: true), (url: 'square.jpg', square: true));
+    expect(both.cover(square: false), (url: 'tall.jpg', square: false));
+    expect(of(null).cover(square: true), (url: 'tall.jpg', square: false));
+  });
+
   group('filters', () {
     const both = ['audible', 'goodreads'];
     test('format counts only with both sites on', () {
