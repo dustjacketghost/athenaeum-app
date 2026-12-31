@@ -43,7 +43,7 @@ KEY_TEXT = {
     # Credit to the app this one is built on (GPL v3), with its donation link.
     "supportTheDev": "Built on Absorb",
     # Also credits the icon families that ask for it (scripts/stacks/icons/LICENSES.md).
-    "buyMeACoffee": "Athenaeum is a modified copy of the Absorb app. Buy its developer a coffee. "
+    "buyMeACoffee": "Athenaeum is a modified copy of the Absorb app. Buy its developer a book. "
     "Icons include Solar by 480 Design and Font Awesome Free (CC BY 4.0).",
     # Sign-in has no server picker to point at (lib/stacks/signin).
     "authServerIsAudiobookshelf": f"This is an Audiobookshelf server. This app only signs in to {SERVER_NAME} servers.",
@@ -190,10 +190,11 @@ SOURCE_EDITS = [
     ("lib/screens/reading_log_screen.dart", "        _ => 'BookOrbit',\n      };", f'        _ => "{SERVER_NAME}",\n      }};'),
 ]
 
-NAME = re.compile(r"\bAbsorb\b")
+# The Absorb companion is a separate server container, so it keeps its own name.
+NAME = re.compile(r"\bAbsorb\b(?! companion)")
 SERVER = re.compile(r"\b(?:BookOrbit|Audiobookshelf)\b")
 ARTICLE = re.compile(r"\b([Aa])n? (?=(?:BookOrbit|Audiobookshelf)\b)")
-SENTENCE_START = re.compile(r"(^|[.!?] )Absorb\b")
+SENTENCE_START = re.compile(r"(^|[.!?] )Absorb\b(?! companion)")
 # "Ebook" is the spelling most of the app and the website use.
 EBOOK = re.compile(r"\b([Ee])-book")
 
@@ -238,7 +239,7 @@ def rebrand_arb():
             continue
         data[key] = rebrand_text(key, value)
         changed += data[key] != value
-        if key not in KEEP_KEYS and re.search("absorb", data[key], re.I):
+        if key not in KEEP_KEYS and re.search("absorb(?! companion)", data[key], re.I):
             left.append(key)
     ARB.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     for key in left:
