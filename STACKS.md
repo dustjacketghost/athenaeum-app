@@ -378,8 +378,10 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   Two filled icons were added to the icon font on the plain Material names
   `Icons.menu_book` and `Icons.headphones`, used only in Discover.
   Covers take the app's cover shape setting, the open library's own one first
-  (2026-12-30). A picture of the other shape is shown whole over a soft copy of
-  itself, as Discover has one picture per book. Coming soon is shown as covers,
+  (2026-12-30). A book on its way with both formats shows its audiobook cover
+  where covers are square and its ebook cover where they are tall (2026-12-31,
+  needs the website's `otherCoverUrl`). A book with only a picture of the other
+  shape shows it whole over a soft copy of itself. Coming soon is shown as covers,
   a list with a date for each format (`discover_rows.dart`) or a calendar, picked
   from a menu in the header. The calendar's chosen day has its own switch between
   covers and the list.

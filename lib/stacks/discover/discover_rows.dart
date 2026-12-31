@@ -70,13 +70,7 @@ class BookListRow extends BookTile {
                     SizedBox(
                       width: 44,
                       child: Center(
-                        child: DiscoverArt(
-                            env: env,
-                            url: b.coverUrl,
-                            title: b.title,
-                            square: b.square,
-                            width: env.squareCovers ? 44 : 36,
-                            radius: 7),
+                        child: DiscoverArt.book(b, env: env, width: env.squareCovers ? 44 : 36, radius: 7),
                       ),
                     ),
                     const SizedBox(width: 11),

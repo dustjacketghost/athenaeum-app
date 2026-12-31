@@ -40,6 +40,9 @@ class NewRelease {
   final String? workKey;
   final bool squareCover;
 
+  /// The same book's cover in the other shape: the audiobook's beside the ebook's.
+  final String? otherCoverUrl;
+
   /// The authors' and series' ids in the library, to follow them again after an Undo.
   final Map<String, int> authorIds;
   final int? seriesId;
@@ -60,6 +63,7 @@ class NewRelease {
     this.isbn13,
     this.workKey,
     this.squareCover = false,
+    this.otherCoverUrl,
     this.authorIds = const {},
     this.seriesId,
   });
@@ -90,6 +94,7 @@ class NewRelease {
         },
         workKey: j['workKey'] as String?,
         squareCover: j['coverShape'] == 'square',
+        otherCoverUrl: j['otherCoverUrl'] as String?,
         authorIds: {
           for (final l in (j['authorLinks'] as List? ?? const []))
             if (l is Map && l['authorId'] is num) '${l['name']}'.toLowerCase(): (l['authorId'] as num).toInt(),

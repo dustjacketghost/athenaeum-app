@@ -3,7 +3,7 @@
   "name": "Discover with Coming soon",
   "kind": "feature",
   "area": "Discover",
-  "what": "The website's Discover page, in place of New Releases, with covers, a list and a calendar.",
+  "what": "The website's Discover page, in place of New Releases, with covers, a list and a calendar. A book with both formats shows the cover of the shape covers are set to.",
   "prs": [
     6,
     15,
@@ -28,6 +28,18 @@
     "test/stacks/top_message_test.dart"
   ],
   "contains": [
+    {
+      "file": "lib/stacks/discover/discover_covers.dart",
+      "text": [
+        "b.cover(square: env.squareCovers)"
+      ]
+    },
+    {
+      "file": "lib/stacks/releases/new_releases.dart",
+      "text": [
+        "otherCoverUrl"
+      ]
+    },
     {
       "file": "android/app/src/main/kotlin/com/barnabas/absorb/MainActivity.kt",
       "text": [

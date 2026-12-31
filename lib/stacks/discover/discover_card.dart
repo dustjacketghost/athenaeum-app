@@ -45,7 +45,7 @@ void showDiscoverHoldMenu(BuildContext page, DiscoverEnv env, DiscoverBook b) {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
             child: Row(children: [
-              DiscoverArt(env: env, url: b.coverUrl, title: b.title, square: b.square, width: 52, radius: 8),
+              DiscoverArt.book(b, env: env, width: 52, radius: 8),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -230,7 +230,7 @@ class _DiscoverCardState extends State<DiscoverCard> {
     final store = env.store;
     final saved = store.isSaved(b);
     final release = b.release;
-    final glow = DiscoverArt.source(b.coverUrl, env.icons);
+    final glow = DiscoverArt.source(b.cover(square: env.squareCovers).url, env.icons);
     final facts = _facts();
     final day = release == null ? b.releaseDay : null;
     final out = day != null && !day.isAfter(env.today);
@@ -290,13 +290,7 @@ class _DiscoverCardState extends State<DiscoverCard> {
               borderRadius: BorderRadius.circular(14),
               boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 30, offset: Offset(0, 14))],
             ),
-            child: DiscoverArt(
-                env: env,
-                url: b.coverUrl,
-                title: b.title,
-                square: b.square,
-                width: env.squareCovers ? 184 : 148,
-                radius: 14),
+            child: DiscoverArt.book(b, env: env, width: env.squareCovers ? 184 : 148, radius: 14),
           ),
         ),
         const SizedBox(height: 20),
