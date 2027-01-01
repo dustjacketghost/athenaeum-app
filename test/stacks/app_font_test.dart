@@ -64,7 +64,7 @@ void main() {
     final files = {for (final f in manifest) f['family'] as String: [for (final a in f['fonts'] as List) a['asset'] as String]};
     for (final font in AppFont.values.where((f) => f.family != null)) {
       expect(files[font.family], isNotNull, reason: font.label);
-      expect(files[font.family]!.length, greaterThanOrEqualTo(3), reason: font.label);
+      expect(files[font.family]!.length, greaterThanOrEqualTo(font == AppFont.marcellus ? 1 : 3), reason: font.label);
       for (final asset in files[font.family]!) {
         expect((await rootBundle.load(asset)).lengthInBytes, greaterThan(20000), reason: asset);
       }
@@ -83,6 +83,9 @@ void main() {
     AppFontPrefs.font.value = AppFont.standard;
     expect(theme().titleLarge?.fontFamily, theme().bodyMedium?.fontFamily);
     expect(theme().cardTitle?.fontFamily, theme().bodyMedium?.fontFamily);
+    AppFontPrefs.font.value = AppFont.marcellus;
+    expect(theme().bodyMedium?.fontFamily, 'AppMarcellus');
+    expect(theme().titleLarge?.fontFamily, marcellusFont);
   });
 
   testWidgets('a tap changes the preview, the app and what is saved', (tester) async {

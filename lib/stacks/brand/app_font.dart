@@ -10,6 +10,7 @@ enum AppFont {
   googleSans('google-sans', 'Google Sans', 'AppGoogleSans'),
   lexend('lexend', 'Lexend', 'AppLexend'),
   manrope('manrope', 'Manrope', 'AppManrope'),
+  marcellus('marcellus', 'Marcellus', 'AppMarcellus'),
   montserrat('montserrat', 'Montserrat', 'AppMontserrat'),
   nunito('nunito', 'Nunito', 'AppNunito'),
   quicksand('quicksand', 'Quicksand', 'AppQuicksand'),
