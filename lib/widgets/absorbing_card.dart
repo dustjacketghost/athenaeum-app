@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'glass_look.dart';
+import 'card_motion.dart';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -290,6 +291,10 @@ class AbsorbingCardState extends State<AbsorbingCard>
   String get _cardBackground => PlayerSettings.einkMode
       ? 'off'
       : tonalLook && !AppPlatform.isTv ? 'tonal' : _cardBackgroundSet;
+
+  /// What moves on this card while its book plays, over any background.
+  String get _motion =>
+      PlayerSettings.einkMode || AppPlatform.isTv ? 'off' : PlayerSettings.cardMotion.value;
   bool _speedAdjustedTime = true;
   double _progressTextScale = 1.0; // elapsed/remaining/percent text size (GH #230)
   double _savedSpeed = 1.0; // per-book or default speed for inactive display
@@ -458,9 +463,14 @@ class AbsorbingCardState extends State<AbsorbingCard>
     return _duration;
   }
 
+  String get _coverKey {
+    final ep = _episodeId;
+    return ep != null && ep.isNotEmpty ? '$_itemId-$ep' : _itemId;
+  }
+
   String? get _coverUrl {
     final lib = context.read<LibraryProvider>();
-    return lib.getCoverUrl(_itemId, width: 1200);
+    return lib.getCoverUrl(_coverKey, width: 1200);
   }
 
   int? _coverUpdatedAt(LibraryProvider lib) {
@@ -497,7 +507,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
 
   String? _currentCoverIdentity() {
     final lib = context.read<LibraryProvider>();
-    return _coverIdentity(lib.getCoverUrl(_itemId, width: 1200), lib);
+    return _coverIdentity(lib.getCoverUrl(_coverKey, width: 1200), lib);
   }
 
   @override
@@ -513,6 +523,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
     ChromecastService().addListener(_onCastChanged);
     DownloadService().addListener(_onDownloadChanged);
     PlayerSettings.settingsChanged.addListener(_reloadButtonOrder);
+    PlayerSettings.cardMotion.addListener(_onMotionChanged);
     NativeTabBar.active.addListener(_onLookChanged);
     LyricsService.instance.addListener(_onWords);
     if (_wantsWords) {
@@ -578,6 +589,10 @@ class AbsorbingCardState extends State<AbsorbingCard>
     if (mounted) setState(() {});
   }
 
+  void _onMotionChanged() {
+    if (mounted) setState(() {});
+  }
+
   void _reloadButtonOrder() {
     // The buttons read the fill themselves; the card only has to redraw them.
     if (mounted && PlayerSettings.cardButtonFill != _buttonFill) {
@@ -619,6 +634,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
     PlayerSettings.getProgressTextScale().then((v) {
       if (mounted && v != _progressTextScale) setState(() => _progressTextScale = v);
     });
+    PlayerSettings.getCardMotion();
     PlayerSettings.getCardBackground().then((v) {
       if (AppPlatform.isTv) return;
       if (mounted && v != _cardBackgroundSet) setState(() => _cardBackgroundSet = v);
@@ -850,7 +866,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
   }
 
   @override
-  String get miniItemId => _itemId;
+  String get miniItemId => _coverKey;
 
   @override
   String get miniTitle {
@@ -885,6 +901,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
     _liftTick.dispose();
     widget.player.removeListener(_onPlaybackMoved);
     PlayerSettings.settingsChanged.removeListener(_reloadButtonOrder);
+    PlayerSettings.cardMotion.removeListener(_onMotionChanged);
     NativeTabBar.active.removeListener(_onLookChanged);
     _colorSettings.removeListener(_onColorSettings);
     CoverAccents.changes.removeListener(_onCoverAccentsChanged);
@@ -1429,7 +1446,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
     // Stacks: rebuild the buttons when the account's reading help or scene skip permission loads or changes.
     context.select<AuthProvider, bool>((auth) => auth.bookOrbitMayUseReadingHelp);
     context.select<AuthProvider, bool>((auth) => auth.bookOrbitMayScanScenes);
-    final coverUrl = lib.getCoverUrl(_itemId, width: 1200);
+    final coverUrl = lib.getCoverUrl(_coverKey, width: 1200);
     final coverIdentity = _coverIdentity(coverUrl, lib);
     final isLocalCover = coverUrl != null && isLocalFilePath(coverUrl);
     _maybeRefetchOnServerChange(lib);
@@ -1603,6 +1620,20 @@ class AbsorbingCardState extends State<AbsorbingCard>
               ),
             ),
           ),
+          // Over the shade, which would otherwise hide most of it.
+          if (!desktopPresentation && cardMotionKinds.contains(_motion))
+            ListenableBuilder(
+              listenable: Listenable.merge([widget.player, ChromecastService()]),
+              builder: (_, __) => CardMotion(
+                kind: _motion,
+                coverKey: _coverBoxKey,
+                playing: _isCastingThis
+                    ? ChromecastService().isReceiverActive
+                    : _isActive && widget.player.isPlaying,
+                color: _backgroundCoverColor ?? cs.primary,
+                dark: isDark,
+              ),
+            ),
           // Layer 3: Content. Grown toward full screen it keeps clear of the
           // status and navigation bars, easing in as it reaches the edges.
           Padding(
@@ -1957,11 +1988,17 @@ class AbsorbingCardState extends State<AbsorbingCard>
 
           // The desktop player only draws a chapter bar for a book that
           // lists its chapters.
+          // An episode follows the setting even without chapters, with the
+          // buttons greyed out, so its bar looks like every other one.
+          final chapterlessEpisode = _episodeId != null &&
+              _chapters.isEmpty &&
+              !(_isActive && widget.player.chapters.isNotEmpty);
           final chapterStepsOnBar = _chapterButtonsOnBar &&
               !AppPlatform.isTv &&
               (_chapters.isNotEmpty ||
+                  _episodeId != null ||
                   (!desktopPresentation && _isActive && widget.player.chapters.isNotEmpty));
-          final canStepChapter = _isCastingThis || _isActive;
+          final canStepChapter = (_isCastingThis || _isActive) && !chapterlessEpisode;
           Widget chapterStep(bool next) => CardChapterStepButton(
                 next: next,
                 onTap: !canStepChapter
@@ -2090,7 +2127,8 @@ class AbsorbingCardState extends State<AbsorbingCard>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 12),
-                if (_titleUnderCover || episodeName != null)
+                // The bar below already names an episode that has no chapters.
+                if (_titleUnderCover || (episodeName != null && !(_episodeId != null && _chapters.isEmpty)))
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Text(
@@ -2133,7 +2171,29 @@ class AbsorbingCardState extends State<AbsorbingCard>
                   ),
                 ),
                 const SizedBox(height: 12),
-                bookBar,
+                // An episode without chapters gets the same bar the card
+                // shows, with its title in it, in place of a bare one.
+                if (_episodeId != null && _chapters.isEmpty)
+                  CardDualProgressBar(
+                    player: widget.player,
+                    accent: accent,
+                    isActive: _isActive,
+                    staticProgress: _isPodcastEpisode ? 0.0 : progress,
+                    staticDuration: _isPodcastEpisode ? widget.player.totalDuration : _effectiveDuration,
+                    chapters: _chapters,
+                    showBookBar: false,
+                    showChapterBar: true,
+                    chapterName: primaryTitle,
+                    chapterLeading: chapterStepsOnBar ? chapterStep(false) : null,
+                    chapterTrailing: chapterStepsOnBar ? chapterStep(true) : null,
+                    chapterIndex: chapterIdx,
+                    totalChapters: totalChapters,
+                    itemId: _itemId,
+                    compact: compact,
+                    libraryId: _resolveLibraryId(),
+                  )
+                else
+                  bookBar,
                 if (chapterBar != null) chapterBar,
                 SizedBox(height: compact ? 8 : 12),
                 Center(
@@ -2476,7 +2536,7 @@ class AbsorbingCardState extends State<AbsorbingCard>
   @override
   ({Widget picture, double aspect})? get backCover {
     final lib = context.read<LibraryProvider>();
-    final url = lib.getCoverUrl(_itemId, width: 1200);
+    final url = lib.getCoverUrl(_coverKey, width: 1200);
     if (url == null) return null;
     Widget image(BoxFit fit) => isLocalFilePath(url)
         ? Image.file(File(url), fit: fit, errorBuilder: (_, __, ___) => CoverPlaceholder(title: _title, author: _author))

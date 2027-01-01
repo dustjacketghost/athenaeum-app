@@ -31,6 +31,7 @@ import 'swipe_action.dart';
 import '../stacks/status/reading_status.dart';
 import '../stacks/status/cover_status_badge.dart' show rememberUnfinished;
 import '../stacks/explicit/explicit_title.dart';
+import '../utils/episode_key.dart';
 import '../utils/local_path.dart';
 import '../utils/app_platform.dart';
 import '../utils/haptics.dart';
@@ -594,7 +595,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
         final metadata = media['metadata'] as Map<String, dynamic>? ?? {};
         final title = metadata['title'] as String? ?? l.unknown;
         final author = metadata['authorName'] as String? ?? '';
-        final coverUrl = lib.getCoverUrl(libraryItemId);
+        final coverUrl = lib.getCoverUrl(episodeKeyFor(libraryItemId, episodeId));
         final itemKey = _itemKey(item);
 
         String? episodeTitle;
@@ -664,7 +665,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
         final metadata = media['metadata'] as Map<String, dynamic>? ?? {};
         final title = metadata['title'] as String? ?? l.unknown;
         final author = metadata['authorName'] as String? ?? '';
-        final coverUrl = lib.getCoverUrl(libraryItemId);
+        final coverUrl = lib.getCoverUrl(episodeKeyFor(libraryItemId, episodeId));
         final progressKey = episodeId != null ? '$libraryItemId-$episodeId' : libraryItemId;
         final progress = lib.getProgress(progressKey);
         final isFinished = lib.getProgressData(progressKey)?['isFinished'] == true;
@@ -788,7 +789,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
         final metadata = media['metadata'] as Map<String, dynamic>? ?? {};
         final title = metadata['title'] as String? ?? l.unknown;
         final author = metadata['authorName'] as String? ?? '';
-        final coverUrl = lib.getCoverUrl(libraryItemId);
+        final coverUrl = lib.getCoverUrl(episodeKeyFor(libraryItemId, episodeId));
         final isExplicit = PlayerSettings.showExplicitBadge && metadata['explicit'] == true;
         final progressKey = episodeId != null ? '$libraryItemId-$episodeId' : libraryItemId;
         final progress = lib.getProgress(progressKey);

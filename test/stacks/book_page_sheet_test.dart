@@ -29,6 +29,13 @@ class _SignedIn extends AuthProvider {
   bool get bookOrbitMayScanScenes => true;
 }
 
+/// Gives the page nothing for its own load, so it keeps the copy it opened with.
+class _KeepsOpenedCopy extends BookOrbitApiService {
+  _KeepsOpenedCopy({required super.baseUrl, required super.token, super.httpClient});
+  @override
+  Future<Map<String, dynamic>?> getLibraryItem(String itemId) async => null;
+}
+
 class _Online extends LibraryProvider {
   _Online([this.cover]);
   final String? cover;
@@ -128,15 +135,13 @@ Future<void> openBook(WidgetTester tester,
   tester.view.physicalSize = const Size(412 * 3, 1400 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  var bookAsks = 0;
-  final api = BookOrbitApiService(
+  final api = _KeepsOpenedCopy(
     baseUrl: 'http://orbit.test',
     token: '',
     httpClient: MockClient((req) async {
       final path = req.url.path;
       Object? body = _answers[path];
-      // The first ask is the page's own load, which keeps the copy it opened with.
-      if (path == '/api/v1/books/42' && bookAsks++ > 0) {
+      if (path == '/api/v1/books/42') {
         body = {'id': 42, 'ratingExact': 3.875, 'cawpile': null, 'lockedFields': []};
       }
       return body == null
