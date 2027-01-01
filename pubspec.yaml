@@ -257,6 +257,9 @@ flutter:
           weight: 600
         - asset: assets/fonts/ui/manrope-700.ttf
           weight: 700
+    - family: AppMarcellus
+      fonts:
+        - asset: assets/fonts/ui/marcellus-400.ttf
     - family: AppMontserrat
       fonts:
         - asset: assets/fonts/ui/montserrat-400.ttf

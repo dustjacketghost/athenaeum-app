@@ -364,6 +364,10 @@ Started 2026-12-07 from Absorb 1.15.1 (`650756f6`).
   open any part of it; shortcuts picked before keep working (`lib/stacks/releases/new_releases_hold.dart`).
   "Discover: Coming soon" opens it on that tab, for an account that has it (2026-12-30).
 
+- **Marcellus as the app's font** (2026-12-31). Settings > Appearance > Fonts
+  offers the title font for everything else too, as the website does. The text
+  uses its own copy of the file (`assets/fonts/ui/marcellus-400.ttf`), which
+  says it is regular, so Flutter still draws bold words bold; titles keep theirs.
 - **Discover** (2026-12-29). The website's Discover page in the app, in place of
   the New Releases page (`lib/stacks/discover/`; server calls in
   `lib/services/stacks_discover_api.dart`). Tabs: For you (suggestions from

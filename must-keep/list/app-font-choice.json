@@ -3,12 +3,13 @@
   "name": "Choosing the app's font",
   "kind": "feature",
   "area": "Icons and look",
-  "what": "Settings > Appearance > Fonts changes the font of the whole app, with a preview on the last book.",
+  "what": "Settings > Appearance > Fonts changes the font of the whole app, with a preview on the last book. Marcellus is one of the fonts.",
   "prs": [
     120
   ],
   "since": "2026-12-29",
   "files": [
+    "assets/fonts/ui/marcellus-400.ttf",
     "lib/stacks/brand/app_font.dart",
     "lib/stacks/fonts/fonts_screen.dart",
     "lib/stacks/fonts/recent_book.dart",
@@ -62,7 +63,8 @@
       "file": "pubspec.yaml",
       "text": [
         "ui_font_licenses",
-        "AppSourceSerif"
+        "AppSourceSerif",
+        "AppMarcellus"
       ]
     }
   ]

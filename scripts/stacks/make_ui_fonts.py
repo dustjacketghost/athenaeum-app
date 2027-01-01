@@ -6,7 +6,8 @@
 They are the website's interface fonts (packages/types/src/theme.ts,
 INTERFACE_FONT_IDS), in the Latin and Latin Extended letters Google Fonts
 serves; the phone's own font draws any other. Needs fontTools. Only the names
-inside the files change, as the licenses ask.
+inside the files change, as the licenses ask, and Marcellus is drawn 10% larger
+like the titles (make_title_font.py), because it is small for its size.
 """
 
 import io
@@ -34,7 +35,10 @@ FONTS = {
     "raleway": "Raleway",
     "ubuntu": "Ubuntu",
     "source-serif": "Source Serif 4",
+    "marcellus": "Marcellus",
 }
+# Marcellus has one weight; Flutter draws its bold.
+WEIGHTS = {"ubuntu": [400, 500, 700], "marcellus": [400]}
 STYLES = {400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold"}
 
 
@@ -47,7 +51,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     texts = []
     for number, (key, name) in enumerate(FONTS.items(), 1):
-        weights = [w for w in STYLES if key != "ubuntu" or w != 600]
+        weights = WEIGHTS.get(key, list(STYLES))
         css = get(
             "https://fonts.googleapis.com/css?family="
             f"{name.replace(' ', '+')}:{','.join(map(str, weights))}&subset=latin,latin-ext"
@@ -73,12 +77,14 @@ def main():
                 if record.nameID in names:
                     record.string = names[record.nameID]
             font["OS/2"].usWeightClass = weight
+            if key == "marcellus":
+                font["head"].unitsPerEm = round(font["head"].unitsPerEm / 1.1)
             path = OUT / f"{key}-{weight}.ttf"
             font.save(path)
             print(f"{path.name}: {path.stat().st_size} bytes")
         texts.append(
             f"{name}\n\nOne of the app's fonts (assets/fonts/ui/{key}-*.ttf). Its shapes are the\n"
-            "same; the name inside the files was changed.\n\n"
+            f"same; the name inside the files was changed{', and it is drawn 10% larger' if key == 'marcellus' else ''}.\n\n"
             f"{copyright_line}\n\n{UFL if key == 'ubuntu' else OFL}\n"
         )
     LICENSES.write_text(("\n" + "-" * 80 + "\n").join(texts))
